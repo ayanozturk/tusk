@@ -392,6 +392,13 @@
       ]
     },
     {
+      "id": "function-template-nullable-structured-return",
+      "capability": "generic return inference through a nullable iterable PHPDoc parameter",
+      "file": "function-template-nullable-structured-return.php",
+      "engineCodes": ["A.RETURN.TYPE"],
+      "phpstanIdentifiers": ["return.type"]
+    },
+    {
       "id": "method-template-structured-return-clean",
       "capability": "structured method-template returns through inherited, interface, named and static calls",
       "file": "method-template-structured-return-clean.php",
