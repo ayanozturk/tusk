@@ -1080,13 +1080,10 @@ const callSiteTemplateInferenceDepthLimit = 32
 // null arm. Other unions may match the same argument in multiple ways and
 // must not contribute a template binding here.
 func parseNullableCallSiteGeneric(raw string) (GenericInstance, bool) {
-	if strings.HasPrefix(raw, "?") {
-		return parseExactGenericTypeFromString(strings.TrimSpace(raw[1:]))
-	}
-	if instance, ok := parseExactGenericTypeFromString(raw); ok {
-		return instance, true
-	}
 	parts := splitTopLevelTypes(raw, '|')
+	if len(parts) == 1 {
+		return parseExactGenericTypeFromString(strings.TrimSpace(strings.TrimPrefix(raw, "?")))
+	}
 	if len(parts) != 2 {
 		return GenericInstance{}, false
 	}
