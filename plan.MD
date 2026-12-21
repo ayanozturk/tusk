@@ -58,6 +58,10 @@ regression fixtures and clean controls and adds none in those families. The
 remaining source locations and release-wide diagnostic gate stay open in
 [reviewed corpus quality](docs/reviewed-corpus-quality.md).
 
+### Nullable structured parameter slice
+
+- [ ] Verify nullable generic call-site inference against the pinned PHPStan 2.2.16 level-3 pack and reviewed corpora. The scoped implementation preserves the conservative gate for other unions; the 57-case engine baseline includes a clean and wrong return in one new fixture. Do not treat this as general union inference or full parity.
+
 ## Deferred release work
 
 - The full-analyser 1.0 release is not authorized by this reprioritization. Continue its separate correctness, reviewed-corpus quality, performance/resource, compatibility, packaging, and publication gates only after this roadmap item is completed or the user changes priority again.
