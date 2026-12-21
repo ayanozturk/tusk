@@ -208,3 +208,30 @@ function wrong(callable $factory): int {
 		t.Fatalf("want only the string-returning callable mismatches, got %#v", issues)
 	}
 }
+
+func TestFunctionTemplateBindingFromNullableGenericParameters(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		param string
+		want  string
+	}{
+		{"nullable shorthand", "?list<Value>", "string"},
+		{"null last", "list<Value>|null", "string"},
+		{"null first", "null|list<Value>", "string"},
+		{"competing generic arms", "list<Value>|list<int>", "mixed"},
+		{"unhandled scalar union", "list<Value>|string", "mixed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			function := ResolvedFunction{
+				TemplateParams: []string{"Value"},
+				Params:         []ResolvedParam{{Name: "values", Type: tc.param}},
+			}
+			scope := &functionScope{}
+			scope.setGenericContext("values", GenericInstance{ClassName: "list", TypeArguments: []string{"string"}})
+			got := bindCallSiteFunctionTemplates(function, []ast.Node{&ast.VariableNode{Name: "values"}}, scope, nil)["Value"]
+			if got != tc.want {
+				t.Fatalf("template binding = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
