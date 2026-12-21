@@ -82,7 +82,9 @@ direct arguments join their inferred types; unresolved or structurally unknown
 bindings use a bound or `mixed`. Supported unannotated arrows and simple closures infer returns in isolated
 parameter/capture scopes. Method template binding preserves arbitrary declared
 template names and inherited callback metadata, and shares structured generic
-inference with functions. Clean/mismatch fixtures cover inherited, interface,
+inference with functions. A known generic argument can bind a template through
+one nullable generic parameter arm such as `list<Value>|null`; non-null unions
+with competing arms stay conservative. Clean/mismatch fixtures cover inherited, interface,
 named, and static method returns from known iterable generic arguments; unit
 tests also cover nested generic arguments and variadic joins. A binding outside
 its declared bound retains the bound for return inference, while the call still
