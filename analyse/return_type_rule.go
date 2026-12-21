@@ -1076,9 +1076,31 @@ func inferDeclaredCallSiteTemplates(params []ResolvedParam, args []ast.Node, sco
 
 const callSiteTemplateInferenceDepthLimit = 32
 
+// parseNullableCallSiteGeneric accepts exactly one generic arm and an optional
+// null arm. Other unions may match the same argument in multiple ways and
+// must not contribute a template binding here.
+func parseNullableCallSiteGeneric(raw string) (GenericInstance, bool) {
+	if strings.HasPrefix(raw, "?") {
+		return parseExactGenericTypeFromString(strings.TrimSpace(raw[1:]))
+	}
+	if instance, ok := parseExactGenericTypeFromString(raw); ok {
+		return instance, true
+	}
+	parts := splitTopLevelTypes(raw, '|')
+	if len(parts) != 2 {
+		return GenericInstance{}, false
+	}
+	for i, part := range parts {
+		if strings.EqualFold(strings.TrimSpace(part), "null") {
+			return parseExactGenericTypeFromString(stripBalancedOuterTypeParens(strings.TrimSpace(parts[1-i])))
+		}
+	}
+	return GenericInstance{}, false
+}
+
 func inferStructuredCallSiteTemplates(raw string, expr ast.Node, scope *functionScope, ctx *AnalysisContext, declared map[string]string, inferred map[string]Type) {
 	raw = stripBalancedOuterTypeParens(strings.TrimSpace(raw))
-	expected, ok := parseExactGenericTypeFromString(raw)
+	expected, ok := parseNullableCallSiteGeneric(raw)
 	if !ok {
 		return
 	}
