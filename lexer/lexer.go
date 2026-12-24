@@ -928,6 +928,30 @@ func (l *Lexer) lexNumber(pos token.Position) token.Token {
 	return token.Token{Type: token.T_LNUMBER, Literal: num, Pos: pos, End: end}
 }
 
+// tokenCapacitySample is the maximum initial reservation for a large input.
+const tokenCapacitySample = 512
+
+// sampledTokenCapacity estimates a one-time growth from the token density
+// observed so far. Source density can change abruptly, so bound speculative
+// space relative to the size-only estimate. A fixed ceiling would force
+// repeated reallocations for large generated or minified PHP files.
+func sampledTokenCapacity(srcLen, consumed, sizeHint int) int {
+	const minCapacity = tokenCapacitySample + tokenCapacitySample/2
+	if consumed <= 0 {
+		return minCapacity
+	}
+
+	// Keep fractional density and round independently of the platform's int
+	// size. Clamp before converting to avoid overflow for enormous inputs.
+	const headroom = tokenCapacitySample + tokenCapacitySample/4
+	estimate := float64(headroom)*float64(srcLen)/float64(consumed) + 16
+	limit := max(minCapacity, sizeHint+sizeHint/2)
+	if estimate >= float64(limit) {
+		return limit
+	}
+	return max(minCapacity, int(estimate))
+}
+
 // LexAll returns every significant token with trivia attached, through T_EOF.
 func LexAll(src []byte) []token.Token {
 	toks, _ := LexAllContext(nil, src)
@@ -942,11 +966,8 @@ func LexAll(src []byte) []token.Token {
 func LexAllContext(ctx context.Context, src []byte) ([]token.Token, error) {
 	l := NewFileBytes(src)
 	l.setCancelContext(ctx)
-	// Pre-size to a conservative estimate (real PHP source averages well
-	// under 8 bytes/token including trivia-carrying tokens) so the common
-	// case never triggers a growslice reallocation+copy of the accumulated
-	// token.Token structs - this runs once per file on every parse.
-	toks := make([]token.Token, 0, len(src)/8+16)
+	sizeHint := len(src)/8 + 16
+	toks := make([]token.Token, 0, min(sizeHint, tokenCapacitySample))
 	for {
 		if err := l.cancelled(); err != nil {
 			return toks, err
@@ -961,6 +982,14 @@ func LexAllContext(ctx context.Context, src []byte) ([]token.Token, error) {
 			// Drop the in-flight token: scanners may have emitted a partial
 			// chunk before observing cancellation.
 			return toks, err
+		}
+		if len(toks) == tokenCapacitySample && cap(toks) == tokenCapacitySample && tok.Type != token.T_EOF {
+			// Sample the committed prefix. The current token might contain a
+			// long comment, string or HTML block, so don't include it.
+			consumed := toks[tokenCapacitySample-1].End.Offset
+			grown := make([]token.Token, len(toks), sampledTokenCapacity(len(src), consumed, sizeHint))
+			copy(grown, toks)
+			toks = grown
 		}
 		toks = append(toks, tok)
 		if tok.Type == token.T_EOF {
