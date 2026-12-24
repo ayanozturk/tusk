@@ -1976,14 +1976,23 @@ func genericArgumentTypeAccepts(expectedRaw string, expr ast.Node, scope *functi
 		if !expectedOK || !actualOK {
 			return false, false
 		}
-		if len(expected.TypeArguments) == 1 {
-			return phpDocTypeIsSubtype(actualValue.String(), expected.TypeArguments[0], ft, ctx), true
+		var expectedValueText string
+		switch len(expected.TypeArguments) {
+		case 1:
+			expectedValueText = expected.TypeArguments[0]
+		case 2:
+			if !phpDocTypeIsSubtype(actualKey.String(), expectedKey.String(), ft, ctx) {
+				return false, true
+			}
+			expectedValueText = expectedValue.String()
+		default:
+			return false, false
 		}
-		if len(expected.TypeArguments) == 2 {
-			return phpDocTypeIsSubtype(actualKey.String(), expectedKey.String(), ft, ctx) &&
-				phpDocTypeIsSubtype(actualValue.String(), expectedValue.String(), ft, ctx), true
+		if phpDocTypeIsSubtype(actualValue.String(), expectedValueText, ft, ctx) {
+			return true, true
 		}
-		return false, false
+		_, expectedRawValue, _ := rawIterableTemplateTypes(expected)
+		return nullableArrayValueAcceptsList(expectedRawValue, actual, ft, ctx), true
 	}
 
 	actualRaw := genericInstanceTypeString(actual)
@@ -1996,6 +2005,40 @@ func genericArgumentTypeAccepts(expectedRaw string, expr ast.Node, scope *functi
 	}
 	expectedRaw = genericInstanceTypeString(expected)
 	return phpDocTypeIsSubtype(actualRaw, expectedRaw, ft, ctx), true
+}
+
+// The native view of a PHPDoc list parameter may normalize its inner list to
+// array. A known list still fits that nullable array arm, but the Type
+// projection loses the raw nested shape needed to compare keys and values.
+// Keep this fallback restricted to one nullable array arm and one known list
+// arm; other unions and generic container relationships use the existing path.
+func nullableArrayValueAcceptsList(expectedRaw string, actual GenericInstance, ft FileTypeContext, ctx *AnalysisContext) bool {
+	expectedRaw = stripBalancedOuterTypeParens(strings.TrimSpace(expectedRaw))
+	if !strings.HasPrefix(expectedRaw, "?") && len(splitTopLevelTypes(expectedRaw, '|')) != 2 {
+		return false
+	}
+	expected, ok := parseNullableCallSiteGeneric(expectedRaw)
+	if !ok || !strings.EqualFold(expected.ClassName, "array") {
+		return false
+	}
+	_, actualRaw, ok := rawIterableTemplateTypes(actual)
+	if !ok {
+		return false
+	}
+	list, ok := parseNullableCallSiteGeneric(stripBalancedOuterTypeParens(strings.TrimSpace(actualRaw)))
+	if !ok || len(list.TypeArguments) != 1 ||
+		(!strings.EqualFold(list.ClassName, "list") && !strings.EqualFold(list.ClassName, "non-empty-list")) {
+		return false
+	}
+	switch len(expected.TypeArguments) {
+	case 1:
+		return phpDocTypeIsSubtype(list.TypeArguments[0], expected.TypeArguments[0], ft, ctx)
+	case 2:
+		return phpDocTypeIsSubtype("int", expected.TypeArguments[0], ft, ctx) &&
+			phpDocTypeIsSubtype(list.TypeArguments[0], expected.TypeArguments[1], ft, ctx)
+	default:
+		return false
+	}
 }
 
 func genericInstanceTypeString(instance GenericInstance) string {

@@ -17,6 +17,29 @@ func hasArgTypeIssue(issues []AnalysisIssue) bool {
 	return false
 }
 
+func TestNullableNestedArrayArgumentListBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name, expected, actual string
+		accept                 bool
+	}{
+		{"nested compatible list", "array<int, string>|null", "list<string>", true},
+		{"nested compatible nullable list", "?array<string>", "?list<string>", true},
+		{"nested compatible nullable union", "null|array<string>", "list<string>|null", true},
+		{"wrong key", "?array<string, string>", "list<string>", false},
+		{"wrong element", "array<string>|null", "list<int>", false},
+		{"other actual union", "?array<string>", "list<string>|int", false},
+		{"other expected union", "array<string>|int", "list<string>", false},
+		{"unrelated inner generic", "?array<string>", "Collection<string>", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			actual := GenericInstance{ClassName: "list", TypeArguments: []string{tc.actual}}
+			if got := nullableArrayValueAcceptsList(tc.expected, actual, FileTypeContext{}, nil); got != tc.accept {
+				t.Fatalf("compatibility of %s with %s = %v, want %v", tc.actual, tc.expected, got, tc.accept)
+			}
+		})
+	}
+}
+
 func TestArgumentTypeRuleStartsAtPHPStanLevel5(t *testing.T) {
 	const source = `<?php
 function acceptInt(int $value): void {}
