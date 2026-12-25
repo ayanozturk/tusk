@@ -94,7 +94,7 @@ func checkTypeReference(filename string, pos ast.Position, subject, raw string, 
 }
 
 func referencedClassTypes(raw string, ft FileTypeContext) []string {
-	typ := ParseType(raw)
+	typ := ParseType(normalizeTypeWithContext(raw, ft))
 	if typ.IsEmpty() {
 		return nil
 	}
@@ -107,7 +107,7 @@ func referencedClassTypes(raw string, ft FileTypeContext) []string {
 		if isSpecialClassName(name) || isPHPDocLiteralOrRangeBound(name) {
 			continue
 		}
-		refs = append(refs, ft.resolveClassLike(name))
+		refs = append(refs, name)
 	}
 	return refs
 }

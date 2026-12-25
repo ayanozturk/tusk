@@ -292,3 +292,43 @@ class C {
 		t.Fatalf("expected preserved gap to report zero issues, got %d: %+v", len(got), got)
 	}
 }
+
+func TestCheckTypeReferenceIssuesPreservesLeadingBackslashGlobalTypes(t *testing.T) {
+	files := map[string]string{
+		"global.php": `<?php
+class RG_Generic_TranslationService {}
+class RG_Retailer_Service {}
+`,
+		"namespaced.php": `<?php
+namespace RG\SmartHub;
+
+class Consumer {
+    private \RG_Generic_TranslationService $translationService;
+    private ?\RG_Retailer_Service $retailerService = null;
+    private \MissingGlobal $missingGlobal;
+    private MissingLocal $missingLocal;
+
+    public function handle(\RG_Generic_TranslationService|\RG_Retailer_Service $svc): ?\RG_Generic_TranslationService {
+        return null;
+    }
+}
+`,
+	}
+	issues := runAnalysisLevelOnFiles(t, files, 0)
+	var symbolIssues []AnalysisIssue
+	for _, iss := range issues {
+		if iss.Code == level0SymbolsCode {
+			symbolIssues = append(symbolIssues, iss)
+		}
+	}
+	if len(symbolIssues) != 2 {
+		t.Fatalf("expected exactly 2 unknown class issues (MissingGlobal and RG\\SmartHub\\MissingLocal), got %#v", symbolIssues)
+	}
+	if !hasIssueContaining(symbolIssues, level0SymbolsCode, "Property $missingGlobal references unknown class MissingGlobal.") {
+		t.Fatalf("expected global FQN \\MissingGlobal to stay in global namespace, got %#v", symbolIssues)
+	}
+	if !hasIssueContaining(symbolIssues, level0SymbolsCode, `Property $missingLocal references unknown class RG\SmartHub\MissingLocal.`) {
+		t.Fatalf("expected unqualified MissingLocal to resolve under RG\\SmartHub, got %#v", symbolIssues)
+	}
+}
+

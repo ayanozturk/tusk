@@ -276,6 +276,9 @@ func normalizeTypeExpressionWithContext(raw string, ctx FileTypeContext) string 
 	}
 	atom, ok := normalizeTypeAtom(canonical)
 	if ok && atom.kind == typeKindClass {
+		if isPHPDocLiteralOrRangeBound(canonical) {
+			return canonical
+		}
 		if strings.HasPrefix(raw, `\`) {
 			return ctx.resolveClassLike(`\` + canonical)
 		}
