@@ -62,3 +62,36 @@ new NoConstructor(1);
 		t.Fatalf("level 1 should report unknown magic members, got %#v", levelOne)
 	}
 }
+
+func TestLevel1CoreResolvesDefineConstants(t *testing.T) {
+	files := map[string]string{
+		"constants.php": `<?php
+define('TOP_LEVEL_CONST', 1);
+if (!defined('GUARDED_CONST')) {
+    define('GUARDED_CONST', 2);
+}
+defined('OR_GUARDED_CONST') || define('OR_GUARDED_CONST', 3);
+`,
+		"usage.php": `<?php
+namespace App;
+
+function readAll(): int {
+    return TOP_LEVEL_CONST + GUARDED_CONST + OR_GUARDED_CONST;
+}
+
+function readMissing(): int {
+    return UNDEFINED_GLOBAL_CONST;
+}
+`,
+	}
+	issues := runAnalysisLevelOnFiles(t, files, 1)
+	for _, name := range []string{"TOP_LEVEL_CONST", "GUARDED_CONST", "OR_GUARDED_CONST"} {
+		if hasIssueContaining(issues, level1CoreCode, name) {
+			t.Fatalf("expected define() constant %s to resolve, got %#v", name, issues)
+		}
+	}
+	if !hasIssueContaining(issues, level1CoreCode, "UNDEFINED_GLOBAL_CONST") {
+		t.Fatalf("expected genuinely undefined constant to still be reported, got %#v", issues)
+	}
+}
+

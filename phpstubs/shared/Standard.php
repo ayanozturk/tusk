@@ -865,3 +865,195 @@ function vprintf(...$args) {}
 function vsprintf(...$args) {}
 function wordwrap(...$args) {}
 function zend_version(...$args) {}
+
+const ENT_NOQUOTES = 0;
+const ENT_COMPAT = 0;
+const ENT_IGNORE = 0;
+const ENT_DISALLOWED = 0;
+const ENT_HTML401 = 0;
+const ENT_XML1 = 0;
+const ENT_XHTML = 0;
+const E_ERROR = 0;
+const E_WARNING = 0;
+const E_PARSE = 0;
+const E_NOTICE = 0;
+const E_CORE_ERROR = 0;
+const E_CORE_WARNING = 0;
+const E_COMPILE_ERROR = 0;
+const E_COMPILE_WARNING = 0;
+const E_USER_ERROR = 0;
+const E_USER_WARNING = 0;
+const E_USER_NOTICE = 0;
+const E_STRICT = 0;
+const E_RECOVERABLE_ERROR = 0;
+const E_DEPRECATED = 0;
+const E_USER_DEPRECATED = 0;
+const E_ALL = 0;
+const JSON_HEX_TAG = 0;
+const JSON_HEX_AMP = 0;
+const JSON_HEX_APOS = 0;
+const JSON_HEX_QUOT = 0;
+const JSON_FORCE_OBJECT = 0;
+const JSON_NUMERIC_CHECK = 0;
+const JSON_PARTIAL_OUTPUT_ON_ERROR = 0;
+const JSON_INVALID_UTF8_IGNORE = 0;
+const JSON_INVALID_UTF8_SUBSTITUTE = 0;
+const JSON_UNESCAPED_LINE_TERMINATORS = 0;
+const JSON_OBJECT_AS_ARRAY = 0;
+const JSON_ERROR_DEPTH = 0;
+const JSON_ERROR_STATE_MISMATCH = 0;
+const JSON_ERROR_CTRL_CHAR = 0;
+const JSON_ERROR_SYNTAX = 0;
+const JSON_ERROR_UTF8 = 0;
+const INPUT_GET = 0;
+const INPUT_POST = 0;
+const INPUT_COOKIE = 0;
+const INPUT_SERVER = 0;
+const INPUT_ENV = 0;
+const FILTER_VALIDATE_INT = 0;
+const FILTER_VALIDATE_FLOAT = 0;
+const FILTER_VALIDATE_URL = 0;
+const FILTER_VALIDATE_REGEXP = 0;
+const FILTER_VALIDATE_DOMAIN = 0;
+const FILTER_VALIDATE_MAC = 0;
+const FILTER_DEFAULT = 0;
+const FILTER_UNSAFE_RAW = 0;
+const FILTER_SANITIZE_EMAIL = 0;
+const FILTER_SANITIZE_ENCODED = 0;
+const FILTER_SANITIZE_NUMBER_FLOAT = 0;
+const FILTER_SANITIZE_NUMBER_INT = 0;
+const FILTER_SANITIZE_SPECIAL_CHARS = 0;
+const FILTER_SANITIZE_FULL_SPECIAL_CHARS = 0;
+const FILTER_SANITIZE_URL = 0;
+const FILTER_SANITIZE_STRING = 0;
+const FILTER_FLAG_ALLOW_FRACTION = 0;
+const FILTER_FLAG_ALLOW_THOUSAND = 0;
+const FILTER_FLAG_ALLOW_SCIENTIFIC = 0;
+const FILTER_FLAG_NO_PRIV_RANGE = 0;
+const FILTER_FLAG_NO_RES_RANGE = 0;
+const FILTER_FLAG_STRIP_LOW = 0;
+const FILTER_FLAG_STRIP_HIGH = 0;
+const FILTER_FLAG_ENCODE_LOW = 0;
+const FILTER_FLAG_ENCODE_HIGH = 0;
+const FILTER_FLAG_ENCODE_AMP = 0;
+const FILTER_NULL_ON_FAILURE = 0;
+const PHP_URL_SCHEME = 0;
+const PHP_URL_HOST = 0;
+const PHP_URL_PORT = 0;
+const PHP_URL_USER = 0;
+const PHP_URL_PASS = 0;
+const PHP_URL_PATH = 0;
+const PHP_URL_QUERY = 0;
+const PHP_URL_FRAGMENT = 0;
+const SEEK_SET = 0;
+const SEEK_CUR = 0;
+const SORT_REGULAR = 0;
+const SORT_NUMERIC = 0;
+const SORT_STRING = 0;
+const SORT_LOCALE_STRING = 0;
+const SORT_NATURAL = 0;
+const SORT_FLAG_CASE = 0;
+const SORT_ASC = 0;
+const SORT_DESC = 0;
+const CASE_LOWER = 0;
+const CASE_UPPER = 0;
+const STR_PAD_BOTH = 0;
+const COUNT_NORMAL = 0;
+const COUNT_RECURSIVE = 0;
+const FILE_IGNORE_NEW_LINES = 0;
+const FILE_SKIP_EMPTY_LINES = 0;
+const FILE_USE_INCLUDE_PATH = 0;
+const GLOB_MARK = 0;
+const GLOB_NOSORT = 0;
+const GLOB_NOCHECK = 0;
+const GLOB_NOESCAPE = 0;
+const GLOB_BRACE = 0;
+const GLOB_ONLYDIR = 0;
+const GLOB_ERR = 0;
+const PATHINFO_DIRNAME = 0;
+const PATHINFO_BASENAME = 0;
+const PATHINFO_ALL = 0;
+const DEBUG_BACKTRACE_PROVIDE_OBJECT = 0;
+const DEBUG_BACKTRACE_IGNORE_ARGS = 0;
+const PREG_PATTERN_ORDER = 0;
+const PREG_UNMATCHED_AS_NULL = 0;
+const PREG_SPLIT_DELIM_CAPTURE = 0;
+const PREG_SPLIT_OFFSET_CAPTURE = 0;
+const PREG_GREP_INVERT = 0;
+const EXTR_OVERWRITE = 0;
+const EXTR_SKIP = 0;
+const EXTR_PREFIX_SAME = 0;
+const EXTR_PREFIX_ALL = 0;
+const EXTR_PREFIX_INVALID = 0;
+const EXTR_IF_EXISTS = 0;
+const EXTR_PREFIX_IF_EXISTS = 0;
+const EXTR_REFS = 0;
+const SIGTERM = 0;
+const SIGHUP = 0;
+const SIGQUIT = 0;
+const SIGKILL = 0;
+const SIGUSR1 = 0;
+const SIGUSR2 = 0;
+const SIGALRM = 0;
+const SIGCHLD = 0;
+const SIGPIPE = 0;
+const SOAP_1_1 = 0;
+const SOAP_1_2 = 0;
+const SOAP_PERSISTENCE_SESSION = 0;
+const SOAP_PERSISTENCE_REQUEST = 0;
+const SOAP_ENC_OBJECT = 0;
+const SOAP_ENC_ARRAY = 0;
+const SOAP_RPC = 0;
+const SOAP_DOCUMENT = 0;
+const SOAP_ENCODED = 0;
+const SOAP_LITERAL = 0;
+const WSDL_CACHE_NONE = 0;
+const WSDL_CACHE_DISK = 0;
+const WSDL_CACHE_MEMORY = 0;
+const WSDL_CACHE_BOTH = 0;
+
+function bind_textdomain_codeset(...$args) {}
+function bindtextdomain(...$args) {}
+function class_implements(...$args) {}
+function class_parents(...$args) {}
+function class_uses(...$args) {}
+function debug_backtrace(...$args) {}
+function debug_print_backtrace(...$args) {}
+function dgettext(...$args) {}
+function dngettext(...$args) {}
+function filter_has_var(...$args) {}
+function filter_input(...$args) {}
+function filter_input_array(...$args) {}
+function filter_var_array(...$args) {}
+function finfo_buffer(...$args) {}
+function finfo_close(...$args) {}
+function finfo_file(...$args) {}
+function finfo_open(...$args) {}
+function gettext(...$args) {}
+function iconv(...$args) {}
+function iconv_mime_decode(...$args) {}
+function iconv_mime_encode(...$args) {}
+function iconv_strlen(...$args) {}
+function iconv_strpos(...$args) {}
+function iconv_strrpos(...$args) {}
+function iconv_substr(...$args) {}
+function mime_content_type(...$args) {}
+function ngettext(...$args) {}
+function openssl_cipher_iv_length(...$args) {}
+function openssl_csr_new(...$args) {}
+function openssl_csr_sign(...$args) {}
+function openssl_get_cipher_methods(...$args) {}
+function openssl_pkey_export(...$args) {}
+function openssl_random_pseudo_bytes(...$args) {}
+function openssl_x509_export(...$args) {}
+function openssl_x509_read(...$args) {}
+function pcntl_alarm(...$args) {}
+function pcntl_async_signals(...$args) {}
+function pcntl_fork(...$args) {}
+function pcntl_signal(...$args) {}
+function pcntl_signal_dispatch(...$args) {}
+function pcntl_wait(...$args) {}
+function pcntl_waitpid(...$args) {}
+function property_exists(...$args) {}
+function spl_object_hash(...$args) {}
+function textdomain(...$args) {}

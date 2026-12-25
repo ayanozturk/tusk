@@ -1,6 +1,7 @@
 package analyse
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ayanozturk/tusk/ast"
@@ -310,3 +311,31 @@ func parsePropertyAssignmentFactFixture(t *testing.T, source string) ([]ast.Node
 	}
 	return nodes, assignment.Right
 }
+
+func TestUntypedPropertyWithDefaultValueDoesNotInferNarrowType(t *testing.T) {
+	php := `<?php
+	class LegacyChart {
+		var $picture = null;
+		var $errorReporting = false;
+		public $label = "";
+
+		public function init($flag = false): void {
+			$this->picture = imagecreatetruecolor(100, 100);
+			$this->errorReporting = true;
+			$this->label = 42;
+			if ($flag) {
+				imagefilledrectangle($this->picture, 0, 0, 10, 10, 0);
+			}
+		}
+	}`
+	issues := analysePHP(t, php)
+	if hasPropertyTypeIssue(issues) {
+		t.Fatalf("expected no A.PROP.TYPE issue for untyped properties with default values, got: %#v", issues)
+	}
+	for _, issue := range issues {
+		if issue.Code == "A.ARG.TYPE" && strings.Contains(issue.Message, "got null") {
+			t.Fatalf("expected untyped property default null not to cause A.ARG.TYPE got null, got: %#v", issues)
+		}
+	}
+}
+

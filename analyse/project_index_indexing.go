@@ -102,8 +102,88 @@ func (idx *ProjectIndex) indexNodes(filename string, nodes []ast.Node, ft FileTy
 			idx.addFunction(fn)
 		case *ast.ConstantNode:
 			idx.addGlobalConstant(filename, ft.resolveClassLike(n.Name))
+		case *ast.ExpressionStmt, *ast.FunctionCallNode, *ast.FunctionCall, *ast.IfNode, *ast.BlockNode:
+			idx.indexDefineCallsInStmt(filename, n)
 		}
 	}
+}
+
+func (idx *ProjectIndex) indexDefineCallsInStmt(filename string, node ast.Node) {
+	switch n := node.(type) {
+	case *ast.ExpressionStmt:
+		idx.indexDefineCallsInExpr(filename, n.Expr)
+	case *ast.FunctionCallNode, *ast.FunctionCall, *ast.BinaryExpr:
+		idx.indexDefineCallsInExpr(filename, n)
+	case *ast.BlockNode:
+		for _, stmt := range n.Statements {
+			idx.indexDefineCallsInStmt(filename, stmt)
+		}
+	case *ast.IfNode:
+		for _, stmt := range n.Body {
+			idx.indexDefineCallsInStmt(filename, stmt)
+		}
+		for _, elif := range n.ElseIfs {
+			if elif == nil {
+				continue
+			}
+			for _, stmt := range elif.Body {
+				idx.indexDefineCallsInStmt(filename, stmt)
+			}
+		}
+		if n.Else != nil {
+			for _, stmt := range n.Else.Body {
+				idx.indexDefineCallsInStmt(filename, stmt)
+			}
+		}
+	}
+}
+
+func (idx *ProjectIndex) indexDefineCallsInExpr(filename string, node ast.Node) {
+	switch n := node.(type) {
+	case *ast.FunctionCallNode:
+		if ident, ok := n.Name.(*ast.IdentifierNode); ok && strings.EqualFold(strings.TrimPrefix(ident.Value, `\`), "define") {
+			if constName, ok := defineConstantNameArg(n.Args); ok {
+				idx.addGlobalConstant(filename, constName)
+			}
+		}
+	case *ast.FunctionCall:
+		if strings.EqualFold(strings.TrimPrefix(n.Name, `\`), "define") {
+			if constName, ok := defineConstantNameArg(n.Arguments); ok {
+				idx.addGlobalConstant(filename, constName)
+			}
+		}
+	case *ast.BinaryExpr:
+		idx.indexDefineCallsInExpr(filename, n.Left)
+		idx.indexDefineCallsInExpr(filename, n.Right)
+	}
+}
+
+func defineConstantNameArg(args []ast.Node) (string, bool) {
+	if len(args) == 0 {
+		return "", false
+	}
+	var first ast.Node = args[0]
+	for _, arg := range args {
+		if named, ok := arg.(*ast.NamedArgumentNode); ok && named.Name == "constant_name" {
+			first = named.Value
+			break
+		}
+	}
+	if named, ok := first.(*ast.NamedArgumentNode); ok {
+		if named.Name != "constant_name" {
+			return "", false
+		}
+		first = named.Value
+	}
+	raw, ok := stringLiteralValue(first)
+	if !ok {
+		return "", false
+	}
+	name := strings.TrimPrefix(strings.TrimSpace(raw), `\`)
+	if name == "" {
+		return "", false
+	}
+	return name, true
 }
 
 func enumCaseLiteralType(value ast.Node) string {

@@ -1104,8 +1104,15 @@ func atomsCompatibleWithContext(declared, actual typeAtom, scope *functionScope,
 		if declared.key == "object" {
 			return true
 		}
-		if declared.key == "callable" && isClosureType(actual.display) {
-			return true
+		if declared.key == "callable" {
+			if isClosureType(actual.display) {
+				return true
+			}
+			if ctx != nil && ctx.Resolver != nil {
+				if _, ok := ctx.Resolver.ResolveMethod(eraseGenericArgs(actual.display), "__invoke"); ok {
+					return true
+				}
+			}
 		}
 		if declared.key == "iterable" {
 			return classHierarchyCompatible("Traversable", actual.display, scope, ctx)

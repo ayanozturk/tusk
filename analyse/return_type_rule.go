@@ -1653,9 +1653,6 @@ func newFunctionScopeWithContext(ctx *AnalysisContext, class *ast.ClassNode, fn 
 				}
 			}
 		}
-		if paramType.IsEmpty() && param.DefaultValue != nil {
-			paramType = inferType(param.DefaultValue, scope, nil)
-		}
 		if !paramType.IsEmpty() {
 			scope.setVariable(param.Name, paramType)
 			if returnType := ParseType(normalizeTemplateAwareType(rawCallableReturnType(documentedType), typeCtx, templates)); !returnType.IsEmpty() {
@@ -1835,9 +1832,6 @@ func buildClassScopeDataWithSeen(class *ast.ClassNode, typeCtx FileTypeContext, 
 					}
 				}
 			}
-		}
-		if propertyType.IsEmpty() && property.DefaultValue != nil {
-			propertyType = inferType(property.DefaultValue, scope, nil)
 		}
 		if !propertyType.IsEmpty() {
 			data.propertyDecls[property.Name] = propertyType
@@ -2351,9 +2345,6 @@ func promotedClassProperties(class *ast.ClassNode, typeCtx FileTypeContext, scop
 						paramType = documentedType
 					}
 				}
-			}
-			if paramType.IsEmpty() && param.DefaultValue != nil {
-				paramType = inferType(param.DefaultValue, scope, nil)
 			}
 			if paramType.IsEmpty() {
 				continue

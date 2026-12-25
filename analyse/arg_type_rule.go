@@ -1959,6 +1959,38 @@ func argumentExpectedTypeAcceptsActual(expected, actual Type, scope *functionSco
 	return expected.AcceptsWithContext(actual, scope, ctx)
 }
 
+func isCallableArrayExpr(filename string, expr ast.Node, scope *functionScope, ctx *AnalysisContext) bool {
+	arr, ok := expr.(*ast.ArrayNode)
+	if !ok || len(arr.Elements) != 2 {
+		return false
+	}
+	var values [2]ast.Node
+	for i, elem := range arr.Elements {
+		if item, ok := elem.(*ast.ArrayItemNode); ok {
+			if item.Key != nil {
+				return false
+			}
+			values[i] = item.Value
+		} else {
+			values[i] = elem
+		}
+		if values[i] == nil {
+			return false
+		}
+	}
+	// Element 1 must be a method name (string or unknown/mixed).
+	methodType := inferArgumentTypeWithFacts(filename, values[1], scope, ctx)
+	if !methodType.IsEmpty() && !methodType.hasBuiltin("mixed") && !ParseType("string").AcceptsWithContext(methodType, scope, ctx) {
+		return false
+	}
+	// Element 0 must be an object, class-string/string, or unknown/mixed.
+	targetType := inferArgumentTypeWithFacts(filename, values[0], scope, ctx)
+	if targetType.IsEmpty() || targetType.hasBuiltin("mixed") {
+		return true
+	}
+	return ParseType("object|string").AcceptsWithContext(targetType, scope, ctx)
+}
+
 func genericArgumentTypeAccepts(expectedRaw string, expr ast.Node, scope *functionScope, ctx *AnalysisContext) (bool, bool) {
 	expected, ok := parseExactGenericTypeFromString(strings.TrimSpace(expectedRaw))
 	if !ok {
@@ -2160,7 +2192,9 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 			}
 		}
 		genericCompatible, hasGenericContract := genericArgumentTypeAccepts(param.Type, argExpr, scope, ctx)
-		if !signatureMismatch && (!hasGenericContract || genericCompatible) && argumentExpectedTypeAcceptsActual(expected, actual, scope, ctx) {
+		if !signatureMismatch && (!hasGenericContract || genericCompatible) &&
+			(argumentExpectedTypeAcceptsActual(expected, actual, scope, ctx) ||
+				(expected.hasBuiltin("callable") && isCallableArrayExpr(filename, argExpr, scope, ctx))) {
 			usedParams[paramIndex] = struct{}{}
 			continue
 		}

@@ -82,3 +82,30 @@ func TestProjectIndexLoadsBaselineExtensionFunctions(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectIndexLoadsExtendedStandardGDCurlAndSimpleXMLStubs(t *testing.T) {
+	idx := NewProjectIndex()
+	for _, fn := range []string{
+		"imagettftext", "imagettfbbox", "imageftbbox", "imagefilledpolygon", "imagecopymerge",
+		"curl_init", "curl_setopt", "curl_exec", "curl_close",
+		"simplexml_load_string", "simplexml_load_file",
+		"property_exists", "spl_object_hash", "debug_backtrace", "filter_input",
+		"iconv_strlen", "class_implements", "mime_content_type", "pcntl_signal", "dgettext",
+	} {
+		if !idx.FunctionExists(fn) {
+			t.Errorf("expected bundled function stub %q", fn)
+		}
+	}
+	for _, c := range []string{
+		"ENT_NOQUOTES", "E_ALL", "JSON_HEX_TAG", "CURLOPT_URL", "CURLOPT_RETURNTRANSFER",
+		"FILTER_VALIDATE_EMAIL", "PHP_URL_PATH", "SIGTERM", "IMAGETYPE_PNG",
+	} {
+		if !idx.ConstantExists(c) {
+			t.Errorf("expected bundled constant stub %q", c)
+		}
+	}
+	if _, ok := idx.ResolveClass("CurlHandle"); !ok {
+		t.Error("expected bundled class stub CurlHandle")
+	}
+}
+

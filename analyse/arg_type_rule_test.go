@@ -3363,3 +3363,49 @@ function invalid(): void { requireArrayKey(new stdClass()); }
 		t.Fatalf("expected class-template return assertion to remain T, got %#v", returnIssues)
 	}
 }
+
+func TestCallableParameterAcceptsCallableArrayAndInvokableObject(t *testing.T) {
+	const source = `<?php
+class Handler {
+    public function onEvent(): void {}
+    public static function create(): self { return new self(); }
+}
+
+class Invokable {
+    public function __invoke(): void {}
+}
+
+class NotInvokable {}
+
+function register(callable $callback): void {}
+
+function valid(Handler $handler, Invokable $invokable): void {
+    register([$handler, 'onEvent']);
+    register([Handler::class, 'create']);
+    register(['Handler', 'create']);
+    register($invokable);
+}
+
+function invalid(NotInvokable $plain): void {
+    register([1, 2]);
+    register(['Handler', 123]);
+    register($plain);
+}
+`
+	issues := runAnalysisLevelOnFiles(t, map[string]string{"callable-arrays.php": source}, 5)
+	var mismatches []AnalysisIssue
+	for _, issue := range issues {
+		if issue.Code == "A.ARG.TYPE" {
+			mismatches = append(mismatches, issue)
+		}
+	}
+	if len(mismatches) != 3 {
+		t.Fatalf("expected only the 3 invalid callable arguments to fail, got %#v", mismatches)
+	}
+	for _, issue := range mismatches {
+		if issue.Line < 23 {
+			t.Fatalf("expected valid callable arguments not to report A.ARG.TYPE, got %#v", mismatches)
+		}
+	}
+}
+
