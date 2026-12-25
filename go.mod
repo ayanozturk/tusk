@@ -2,6 +2,6 @@ module github.com/ayanozturk/tusk
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require gopkg.in/yaml.v2 v2.4.0
