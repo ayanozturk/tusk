@@ -8,7 +8,7 @@
 
 - **Introduced at this level:** 5 registered levelled rules: `A.PROP.TYPE`, `A.RETURN.NEVER`, `A.RETURN.TYPE`, `A.RETURN.VOID`, and `Level3.ThrowType`.
 - **Cumulative registered levelled rules:** 26. The assignment, binary-operation, void-purity, method, and PHPDoc rules from level 2 are cumulative and are not introduced here.
-- **Checked-in differential pack:** 56 cases in `testdata/diagnostic-differential-level3`.
+- **Checked-in differential pack:** 58 cases in `testdata/diagnostic-differential-level3`.
 
 ## Registered rules, one by one
 
@@ -82,8 +82,21 @@ direct arguments join their inferred types; unresolved or structurally unknown
 bindings use a bound or `mixed`. Supported unannotated arrows and simple closures infer returns in isolated
 parameter/capture scopes. Method template binding preserves arbitrary declared
 template names and inherited callback metadata, and shares structured generic
-inference with functions. Clean/mismatch fixtures cover inherited, interface,
-named, and static method returns from known iterable generic arguments; unit
+inference with functions. A known generic argument can bind a template through
+one nullable generic parameter arm such as `list<Value>|null` or a nullable
+generic nested inside a matching container, such as `list<list<Value>|null>`.
+A known nullable nested argument like `list<?list<string>>` binds `Value` to
+`string` when the corresponding parameter arm also permits null and uses the
+same list type (including its normalized one-argument `array` form). Null-only
+arguments, unsupported nullable container shapes, and a nullable argument
+against a non-null parameter do not infer a nested binding. Other unions,
+including arms that may bind the same template, stay conservative.
+For a mismatch at the sole return of a direct named function call whose result
+is a declared template, the diagnostic points to the return statement.
+Diagnostics that summarize several possible return types still use the function
+declaration.
+Clean/mismatch fixtures cover inherited, interface, named, and static method
+returns from known iterable generic arguments; unit
 tests also cover nested generic arguments and variadic joins. A binding outside
 its declared bound retains the bound for return inference, while the call still
 reports the invalid argument. Unsupported generic structures and complex callback
