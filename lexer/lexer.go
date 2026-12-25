@@ -32,6 +32,10 @@ func asciiString(c rune) string {
 type Lexer struct {
 	// Only whole-file lexing batches trivia. Streaming callers can copy a Lexer.
 	bulk bool
+	// When exactStrings is true, text() allocates exact-sized strings instead
+	// of slicing a 4 KiB bulk window, avoiding retaining source chunks in
+	// long-lived symbol/usage indexes.
+	exactStrings bool
 	// Whole-file lexing shares immutable text within a bounded window.
 	// A retained literal cannot pin a large source buffer.
 	window      string
@@ -198,6 +202,15 @@ func (l *Lexer) LineTable() token.LineTable {
 	return l.lines
 }
 
+// SetExactStrings controls whether bulk lexing allocates exact-sized token
+// strings instead of slicing a shared 4 KiB window. Enable this when parsed
+// token texts will be retained in long-lived workspace indexes.
+func (l *Lexer) SetExactStrings(v bool) {
+	if l != nil {
+		l.exactStrings = v
+	}
+}
+
 func (l *Lexer) text(start, end int) string {
 	if start < 0 {
 		start = 0
@@ -209,7 +222,7 @@ func (l *Lexer) text(start, end int) string {
 		return ""
 	}
 	const textWindow = 4096
-	if l.bulk && end-start > 1 && end-start <= textWindow {
+	if l.bulk && !l.exactStrings && end-start > 1 && end-start <= textWindow {
 		if start < l.windowStart || end-l.windowStart > len(l.window) {
 			l.windowStart = start
 			l.window = string(l.input[start : start+min(textWindow, len(l.input)-start)])

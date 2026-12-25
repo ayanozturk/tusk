@@ -1,6 +1,7 @@
 package analyse
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -672,3 +673,31 @@ class Foo {
 		t.Fatalf("references mode should bind ->p: %+v", refs.Uses)
 	}
 }
+
+func TestProjectUsageGraphBucketTransitions(t *testing.T) {
+	g := NewProjectUsageGraph()
+	for i := range 12 {
+		uri := fmt.Sprintf("file:///f%d.php", i)
+		g.PutFile(uri, []NameUse{
+			{Written: "Foo", Resolved: `App\Foo`, Kind: "class"},
+			{Written: "Foo", Resolved: `App\Foo`, Kind: "type"},
+		})
+	}
+	if got := len(g.FindByResolved(`App\Foo`)); got != 24 {
+		t.Fatalf("FindByResolved count = %d, want 24", got)
+	}
+	// Replace one file with a single use and remove another.
+	g.PutFile("file:///f0.php", []NameUse{{Written: "Foo", Resolved: `App\Foo`, Kind: "class"}})
+	g.RemoveFile("file:///f1.php")
+	if got := len(g.FindByResolved(`App\Foo`)); got != 21 {
+		t.Fatalf("after update/remove FindByResolved count = %d, want 21", got)
+	}
+	// Remove all remaining files and verify clean teardown.
+	for i := range 12 {
+		g.RemoveFile(fmt.Sprintf("file:///f%d.php", i))
+	}
+	if got := len(g.FindByResolved(`App\Foo`)); got != 0 {
+		t.Fatalf("after full remove FindByResolved count = %d, want 0", got)
+	}
+}
+

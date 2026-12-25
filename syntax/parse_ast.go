@@ -69,6 +69,15 @@ func LowerAST(res *ParseResult) []ast.Node {
 	return lowerFromResult(res)
 }
 
+// LowerForIndex lowers a declaration-tier ParseResult to classic AST nodes,
+// skipping pure top-level data/return arrays that contribute no symbols.
+func LowerForIndex(res *ParseResult) []ast.Node {
+	if res == nil || res.File == nil {
+		return nil
+	}
+	return LowerFileForIndex(res.File.Root, res.File)
+}
+
 func lowerFromResult(res *ParseResult) []ast.Node {
 	if res == nil || res.File == nil {
 		return nil

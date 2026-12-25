@@ -48,21 +48,104 @@ type UsageGraph struct {
 type ProjectUsageGraph struct {
 	mu    sync.RWMutex
 	byURI map[string][]NameUse
-	// byResolve is lower(resolved) -> URI -> uses in that file. Partitioning
-	// by URI makes PutFile/RemoveFile's per-file removal an O(1) map delete
-	// instead of a full scan-and-copy of every use ever recorded for that
-	// resolved name across the whole project: a popular symbol (a common
-	// base class, a widely-used interface) can accumulate uses from
-	// thousands of files, and a flat []NameUse bucket made removing one
-	// file's uses cost O(project-wide uses of that symbol) - repeated once
-	// per file on every re-index, which is O(n^2) over the whole workspace.
-	byResolve map[string]map[string][]NameUse
+	// byResolve maps lower(resolved) -> set of URIs that contain at least one
+	// use of that symbol. Storing URIs instead of duplicating []NameUse slices
+	// per (symbol, uri) avoids ~1 GiB of redundant maps and slices on large
+	// workspaces while keeping RemoveFile O(1) for popular symbols via set
+	// promotion.
+	byResolve map[string]uriBucket
+}
+
+const uriBucketMapThreshold = 8
+
+type uriBucket struct {
+	single string
+	many   []string
+	set    map[string]struct{}
+}
+
+func (b *uriBucket) add(uri string) {
+	if b.set != nil {
+		b.set[uri] = struct{}{}
+		return
+	}
+	if b.single == "" && len(b.many) == 0 {
+		b.single = uri
+		return
+	}
+	if b.single != "" {
+		if b.single == uri {
+			return
+		}
+		b.many = []string{b.single, uri}
+		b.single = ""
+		return
+	}
+	for _, existing := range b.many {
+		if existing == uri {
+			return
+		}
+	}
+	if len(b.many) >= uriBucketMapThreshold {
+		b.set = make(map[string]struct{}, len(b.many)+1)
+		for _, existing := range b.many {
+			b.set[existing] = struct{}{}
+		}
+		b.set[uri] = struct{}{}
+		b.many = nil
+		return
+	}
+	b.many = append(b.many, uri)
+}
+
+func (b *uriBucket) remove(uri string) bool {
+	if b.set != nil {
+		delete(b.set, uri)
+		return len(b.set) == 0
+	}
+	if b.single != "" {
+		if b.single == uri {
+			b.single = ""
+			return true
+		}
+		return false
+	}
+	for i, existing := range b.many {
+		if existing == uri {
+			last := len(b.many) - 1
+			b.many[i] = b.many[last]
+			b.many[last] = ""
+			b.many = b.many[:last]
+			if len(b.many) == 1 {
+				b.single = b.many[0]
+				b.many = nil
+			}
+			return len(b.many) == 0 && b.single == ""
+		}
+	}
+	return len(b.many) == 0
+}
+
+func (b *uriBucket) forEach(fn func(uri string)) {
+	if b.single != "" {
+		fn(b.single)
+		return
+	}
+	if b.set != nil {
+		for uri := range b.set {
+			fn(uri)
+		}
+		return
+	}
+	for _, uri := range b.many {
+		fn(uri)
+	}
 }
 
 func NewProjectUsageGraph() *ProjectUsageGraph {
 	return &ProjectUsageGraph{
 		byURI:     make(map[string][]NameUse),
-		byResolve: make(map[string]map[string][]NameUse),
+		byResolve: make(map[string]uriBucket),
 	}
 }
 
@@ -82,15 +165,19 @@ func (g *ProjectUsageGraph) PutFile(uri string, uses []NameUse) {
 		copied[i].URI = uri
 	}
 	g.byURI[uri] = copied
+	seen := make(map[string]struct{}, min(len(copied), 16))
 	for _, u := range copied {
-		if r := strings.ToLower(strings.TrimPrefix(u.Resolved, `\`)); r != "" {
-			byURI := g.byResolve[r]
-			if byURI == nil {
-				byURI = make(map[string][]NameUse)
-				g.byResolve[r] = byURI
-			}
-			byURI[uri] = append(byURI[uri], u)
+		r := strings.ToLower(strings.TrimPrefix(u.Resolved, `\`))
+		if r == "" {
+			continue
 		}
+		if _, dup := seen[r]; dup {
+			continue
+		}
+		seen[r] = struct{}{}
+		bucket := g.byResolve[r]
+		bucket.add(uri)
+		g.byResolve[r] = bucket
 	}
 }
 
@@ -106,11 +193,12 @@ func (g *ProjectUsageGraph) RemoveFile(uri string) {
 
 func (g *ProjectUsageGraph) removeFileLocked(uri string) {
 	old := g.byURI[uri]
-	delete(g.byURI, uri)
 	if len(old) == 0 {
+		delete(g.byURI, uri)
 		return
 	}
-	seen := make(map[string]struct{}, len(old))
+	delete(g.byURI, uri)
+	seen := make(map[string]struct{}, min(len(old), 16))
 	for _, u := range old {
 		r := strings.ToLower(strings.TrimPrefix(u.Resolved, `\`))
 		if r == "" {
@@ -120,10 +208,14 @@ func (g *ProjectUsageGraph) removeFileLocked(uri string) {
 			continue
 		}
 		seen[r] = struct{}{}
-		byURI := g.byResolve[r]
-		delete(byURI, uri)
-		if len(byURI) == 0 {
+		bucket, ok := g.byResolve[r]
+		if !ok {
+			continue
+		}
+		if bucket.remove(uri) {
 			delete(g.byResolve, r)
+		} else {
+			g.byResolve[r] = bucket
 		}
 	}
 }
@@ -146,10 +238,18 @@ func (g *ProjectUsageGraph) FindByResolved(name string) []NameUse {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
 	key := strings.ToLower(strings.TrimPrefix(name, `\`))
-	var out []NameUse
-	for _, uses := range g.byResolve[key] {
-		out = append(out, uses...)
+	bucket, ok := g.byResolve[key]
+	if !ok {
+		return nil
 	}
+	var out []NameUse
+	bucket.forEach(func(uri string) {
+		for _, u := range g.byURI[uri] {
+			if strings.EqualFold(strings.TrimPrefix(u.Resolved, `\`), key) {
+				out = append(out, u)
+			}
+		}
+	})
 	return out
 }
 
@@ -168,9 +268,16 @@ func (g *ProjectUsageGraph) FindMatching(needle NameUse) []NameUse {
 	}
 	g.mu.RLock()
 	defer g.mu.RUnlock()
+	bucket, ok := g.byResolve[resolved]
+	if !ok {
+		return nil
+	}
 	var out []NameUse
-	for _, uses := range g.byResolve[resolved] {
-		for _, u := range uses {
+	bucket.forEach(func(uri string) {
+		for _, u := range g.byURI[uri] {
+			if !strings.EqualFold(strings.TrimPrefix(u.Resolved, `\`), resolved) {
+				continue
+			}
 			if needle.Kind != "" && u.Kind != "" && !kindsCompatible(needle.Kind, u.Kind) {
 				continue
 			}
@@ -179,7 +286,7 @@ func (g *ProjectUsageGraph) FindMatching(needle NameUse) []NameUse {
 			}
 			out = append(out, u)
 		}
-	}
+	})
 	return out
 }
 

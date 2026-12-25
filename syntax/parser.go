@@ -159,11 +159,25 @@ func parseCompactFast(src []byte) *ParseResult {
 }
 
 func parseCompactForIndex(src []byte) *ParseResult {
+	return ParseCompactForIndexWithContext(nil, src)
+}
+
+// ParseCompactForIndexWithContext parses with declaration-tier optimizations
+// (SkipFunctionBodies, skipped top-level return arrays, compact streaming
+// token window, and pooled fast interner) plus cooperative context
+// cancellation. Callers should defer res.Release() once finished with the CST.
+func ParseCompactForIndexWithContext(ctx context.Context, src []byte) *ParseResult {
 	noteParseInvocation()
 	bp := getCompactTokenBuf()
+	l := lexer.NewFileStream(src)
+	l.SetExactStrings(true)
+	if ctx != nil {
+		l.SetCancelContext(ctx)
+	}
 	p := &Parser{
 		src:                src,
-		lex:                lexer.NewFileStream(src),
+		ctx:                ctx,
+		lex:                l,
 		compact:            true,
 		SkipFunctionBodies: true,
 		skipReturnArrays:   true,
