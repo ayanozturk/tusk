@@ -109,3 +109,34 @@ func TestProjectIndexLoadsExtendedStandardGDCurlAndSimpleXMLStubs(t *testing.T) 
 	}
 }
 
+func TestProjectIndexLoadsMemcachedStubs(t *testing.T) {
+	idx := NewProjectIndex()
+	for _, cls := range []string{"Memcached", "MemcachedServer", "MemcachedException"} {
+		if _, ok := idx.ResolveClass(cls); !ok {
+			t.Errorf("expected bundled class stub %q", cls)
+		}
+	}
+	for _, method := range []string{
+		"__construct", "get", "getMulti", "set", "setMulti", "add", "replace",
+		"delete", "deleteMulti", "cas", "increment", "decrement", "touch",
+		"addServer", "addServers", "getResultCode", "getResultMessage",
+		"setOption", "setOptions", "getOption", "flush", "quit", "checkKey",
+	} {
+		if _, ok := idx.ResolveMethod("Memcached", method); !ok {
+			t.Errorf("expected bundled method Memcached::%s", method)
+		}
+	}
+	if _, ok := idx.ResolveMethod("MemcachedServer", "run"); !ok {
+		t.Error("expected bundled method MemcachedServer::run")
+	}
+	for _, constant := range []string{
+		"OPT_COMPRESSION", "OPT_SERIALIZER", "OPT_BINARY_PROTOCOL",
+		"RES_SUCCESS", "RES_NOTFOUND", "RES_STORED", "RES_DATA_EXISTS",
+		"SERIALIZER_PHP", "SERIALIZER_IGBINARY", "GET_EXTENDED",
+	} {
+		if _, ok := idx.ResolveConstant("Memcached", constant); !ok {
+			t.Errorf("expected bundled class constant Memcached::%s", constant)
+		}
+	}
+}
+

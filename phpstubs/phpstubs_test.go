@@ -36,7 +36,7 @@ func TestSharedStubsAreBundled(t *testing.T) {
 	if len(names) == 0 {
 		t.Fatal("expected shared stubs")
 	}
-	want := []string{"Standard", "Reflection", "Json", "SimpleXML", "Mbstring", "Pdo", "Ddtrace"}
+	want := []string{"Standard", "Reflection", "Json", "SimpleXML", "Mbstring", "Pdo", "Ddtrace", "Memcached"}
 	have := map[string]bool{}
 	for _, n := range names {
 		have[n] = true
