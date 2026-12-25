@@ -526,4 +526,16 @@ func TestReadonlyAnonymousClass(t *testing.T) {
 	}
 }
 
+func TestDollarCurlyVariableVariableStatementPreservesBlockBalance(t *testing.T) {
+	src := "<?php\nclass C {\n    public function f(array $aValues): void {\n        foreach (['A'] as $sFieldName) {\n            if (!empty($aValues[$sFieldName])) {\n                ${'o' . $sFieldName} = 1;\n            }\n        }\n        foreach ($aValues['sSubType'] as $sSubType) {\n            switch ($sSubType) {\n                case 'NORMAL':\n                    break;\n            }\n        }\n    }\n}\n"
+	res := Parse([]byte(src))
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("expected 0 parse diagnostics, got %v", res.Diagnostics)
+	}
+	if got := Print(res.File.Root); got != src {
+		t.Fatalf("lossless round-trip mismatch:\ngot:  %q\nwant: %q", got, src)
+	}
+}
+
+
 

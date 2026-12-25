@@ -443,7 +443,7 @@ func (p *Parser) tryParseStructured() *GreenNode {
 		tt == token.T_TRUE, tt == token.T_FALSE, tt == token.T_NULL,
 		tt == token.T_FUNCTION, tt == token.T_FN:
 		return p.parseExpressionStmt()
-	case tt == token.T_ILLEGAL && p.tok().Literal == "$":
+	case tt == token.T_DOLLAR_OPEN_CURLY_BRACES, tt == token.T_ILLEGAL && p.tok().Literal == "$":
 		return p.parseExpressionStmt()
 	case tt == token.T_STRING && p.typeAt(p.i+1) == token.T_COLON:
 		return p.parseLabelStmt()
