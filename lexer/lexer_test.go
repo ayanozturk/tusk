@@ -29,6 +29,39 @@ func TestLexerObjectOperator(t *testing.T) {
 	}
 }
 
+func TestLookupKeywordCaseInsensitiveZeroAlloc(t *testing.T) {
+	cases := []struct {
+		ident string
+		want  token.TokenType
+	}{
+		{"if", token.T_IF},
+		{"IF", token.T_IF},
+		{"Function", token.T_FUNCTION},
+		{"REQUIRE_ONCE", token.T_REQUIRE_ONCE},
+		{"a", token.T_STRING},
+		{"SomeVeryLongClassName", token.T_STRING},
+		{"UserService", token.T_STRING},
+		{"café", token.T_STRING},
+	}
+	for _, tc := range cases {
+		tok := LookupKeyword(tc.ident, token.Position{})
+		if tok.Type != tc.want || tok.Literal != tc.ident {
+			t.Fatalf("LookupKeyword(%q) = (%v, %q), want (%v, %q)", tc.ident, tok.Type, tok.Literal, tc.want, tc.ident)
+		}
+	}
+	allocs := testing.AllocsPerRun(100, func() {
+		if LookupKeyword("Function", token.Position{}).Type != token.T_FUNCTION {
+			t.Fatal("expected T_FUNCTION")
+		}
+		if LookupKeyword("UserService", token.Position{}).Type != token.T_STRING {
+			t.Fatal("expected T_STRING")
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("expected 0 allocs for LookupKeyword, got %v", allocs)
+	}
+}
+
 func TestLexerDocComment(t *testing.T) {
 	lex := New("/** doc */$x")
 	tok := lex.NextToken()

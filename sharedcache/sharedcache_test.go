@@ -234,3 +234,33 @@ func TestClearTokenCacheConcurrent(t *testing.T) {
 	wg.Wait()
 	ClearTokenCache()
 }
+
+func TestSplitLinesCachedCRLFAndTrailingNewlines(t *testing.T) {
+	ClearLinesCache()
+	defer ClearLinesCache()
+
+	cases := []struct {
+		name string
+		in   string
+		want []string
+	}{
+		{name: "single", in: "hello", want: []string{"hello"}},
+		{name: "lf", in: "a\nb\nc", want: []string{"a", "b", "c"}},
+		{name: "crlf_trailing", in: "a\r\nb\r\n", want: []string{"a", "b", ""}},
+		{name: "trailing_cr", in: "a\r", want: []string{"a"}},
+		{name: "empty_lines", in: "\n\r\n\n", want: []string{"", "", "", ""}},
+	}
+	for _, tc := range cases {
+		b := []byte(tc.in)
+		got := SplitLinesCached(b)
+		if len(got) != len(tc.want) {
+			t.Fatalf("%s: len=%d want %d (%#v vs %#v)", tc.name, len(got), len(tc.want), got, tc.want)
+		}
+		for i := range tc.want {
+			if got[i] != tc.want[i] {
+				t.Fatalf("%s: line %d = %q, want %q", tc.name, i, got[i], tc.want[i])
+			}
+		}
+		DeleteCachedLines(b)
+	}
+}

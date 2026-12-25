@@ -58,6 +58,15 @@ func (r *RedNode) Kind() Kind {
 	return r.Green.kind
 }
 
+// ChildCount returns the number of green children directly under r without
+// allocating RedNode wrappers.
+func (r *RedNode) ChildCount() int {
+	if r == nil || r.Green == nil {
+		return 0
+	}
+	return len(r.Green.children)
+}
+
 func (r *RedNode) Span() Span {
 	if r == nil || r.Green == nil {
 		return Span{}

@@ -10,11 +10,14 @@ import (
 // KindAttributeList), take the last T_DOC_COMMENT in its LeadingTrivia, and
 // parse it via ExtractPHPDocFromComment.
 func leadingDocFromNode(n *RedNode) *ast.PHPDocNode {
-	tokNode := firstSignificantToken(n)
-	if tokNode == nil || tokNode.Green == nil {
+	if n == nil || n.Green == nil {
 		return nil
 	}
-	tok := tokNode.Green.token
+	foundGreen, foundOff := findFirstSignificantToken(n.Green, n.Offset)
+	if foundGreen == nil {
+		return nil
+	}
+	tok := foundGreen.token
 	if tok == nil {
 		return nil
 	}
@@ -26,7 +29,7 @@ func leadingDocFromNode(n *RedNode) *ast.PHPDocNode {
 	if doc == nil {
 		return nil
 	}
-	doc.Pos = spanStart(tokNode.File, tokNode.Span())
+	doc.Pos = spanStart(n.File, Span{Start: foundOff, End: foundOff + foundGreen.width})
 	return doc
 }
 

@@ -35,6 +35,10 @@ func appendLanguageArrayIssuesFromCST(filename string, arr *syntax.RedNode, issu
 		firstInt    int64
 		seenInt     map[int64]struct{}
 	)
+	sizeHint := arr.ChildCount() / 2
+	if sizeHint < 4 {
+		sizeHint = 4
+	}
 	syntax.ForEachArrayElementKey(arr, func(el, key *syntax.RedNode) bool {
 		if s, ok := syntax.LiteralStringValue(key); ok {
 			if !hasFirstStr {
@@ -48,7 +52,7 @@ func appendLanguageArrayIssuesFromCST(filename string, arr *syntax.RedNode, issu
 						fmt.Sprintf("Array has %s duplicate key.", strconv.Quote(s))))
 					return true
 				}
-				seenStr = make(map[string]struct{}, 4)
+				seenStr = make(map[string]struct{}, sizeHint)
 				seenStr[firstStr] = struct{}{}
 				seenStr[s] = struct{}{}
 				return true
@@ -73,7 +77,7 @@ func appendLanguageArrayIssuesFromCST(filename string, arr *syntax.RedNode, issu
 						fmt.Sprintf("Array has %s duplicate key.", strconv.FormatInt(v, 10))))
 					return true
 				}
-				seenInt = make(map[int64]struct{}, 4)
+				seenInt = make(map[int64]struct{}, sizeHint)
 				seenInt[firstInt] = struct{}{}
 				seenInt[v] = struct{}{}
 				return true

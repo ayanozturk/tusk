@@ -1,11 +1,10 @@
 package sharedcache
 
 import (
+	"bytes"
 	"os"
 	"sync"
 	"sync/atomic"
-
-	"github.com/ayanozturk/tusk/token"
 )
 
 var fileContentCache sync.Map
@@ -85,11 +84,24 @@ func SplitLinesCached(content []byte) []string {
 		atomic.AddInt64(&linesCacheCount, 1)
 	}
 
-	table := token.NewLineTable(content)
-	lines := make([]string, len(table))
-	for i := range table {
-		lines[i] = string(table.LineBytes(content, i+1))
+	src := string(content)
+	lines := make([]string, 0, bytes.Count(content, []byte{'\n'})+1)
+	start := 0
+	for i := 0; i < len(src); i++ {
+		if src[i] == '\n' {
+			end := i
+			if end > start && src[end-1] == '\r' {
+				end--
+			}
+			lines = append(lines, src[start:end])
+			start = i + 1
+		}
 	}
+	end := len(src)
+	if end > start && src[end-1] == '\r' {
+		end--
+	}
+	lines = append(lines, src[start:end])
 	linesCache.Store(key, linesCacheEntry{
 		length:    len(content),
 		firstByte: first,

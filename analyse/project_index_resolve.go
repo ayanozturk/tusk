@@ -582,12 +582,18 @@ func buildClassLineage(idx *ProjectIndex, className string) []string {
 }
 
 func (idx *ProjectIndex) resolveKnownClassSuffix(key string) (ResolvedClass, bool) {
-	parts := strings.Split(strings.TrimPrefix(key, `\`), `\`)
-	for i := 1; i < len(parts)-1; i++ {
-		suffix := strings.Join(parts[i:], `\`)
-		if class, ok := idx.Classes[suffix]; ok && strings.Contains(suffix, `\`) {
+	s := strings.TrimPrefix(key, `\`)
+	for {
+		sep := strings.IndexByte(s, '\\')
+		if sep < 0 {
+			return ResolvedClass{}, false
+		}
+		s = s[sep+1:]
+		if strings.IndexByte(s, '\\') < 0 {
+			return ResolvedClass{}, false
+		}
+		if class, ok := idx.Classes[s]; ok {
 			return class, true
 		}
 	}
-	return ResolvedClass{}, false
 }

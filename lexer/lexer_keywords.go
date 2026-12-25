@@ -1,8 +1,6 @@
 package lexer
 
 import (
-	"strings"
-
 	"github.com/ayanozturk/tusk/token"
 )
 
@@ -84,14 +82,47 @@ var keywordTokenMap = map[string]token.TokenType{
 	"never":        token.T_NEVER,
 }
 
+const (
+	minKeywordLen = 2
+	maxKeywordLen = 12
+)
+
 // LookupKeyword returns the token for ident. Kind is canonical; Literal keeps
 // the original spelling (Function vs function) for rename/format.
 func LookupKeyword(ident string, pos token.Position) token.Token {
+	n := len(ident)
+	if n < minKeywordLen || n > maxKeywordLen {
+		return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
+	}
 	if tokType, ok := keywordTokenMap[ident]; ok {
 		return token.Token{Type: tokType, Literal: ident, Pos: pos}
 	}
-	lower := strings.ToLower(ident)
-	if tokType, ok := keywordTokenMap[lower]; ok {
+	firstUpper := -1
+	for i := 0; i < n; i++ {
+		c := ident[i]
+		if c >= 'A' && c <= 'Z' {
+			firstUpper = i
+			break
+		}
+		if c >= 0x80 {
+			return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
+		}
+	}
+	if firstUpper < 0 {
+		return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
+	}
+	var buf [maxKeywordLen]byte
+	copy(buf[:firstUpper], ident[:firstUpper])
+	for i := firstUpper; i < n; i++ {
+		c := ident[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		} else if c >= 0x80 {
+			return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
+		}
+		buf[i] = c
+	}
+	if tokType, ok := keywordTokenMap[string(buf[:n])]; ok {
 		return token.Token{Type: tokType, Literal: ident, Pos: pos}
 	}
 	return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
