@@ -276,7 +276,7 @@ func normalizeTypeExpressionWithContext(raw string, ctx FileTypeContext) string 
 	}
 	atom, ok := normalizeTypeAtom(canonical)
 	if ok && atom.kind == typeKindClass {
-		if strings.HasPrefix(raw, `\`) && strings.EqualFold(canonical, "Closure") {
+		if strings.HasPrefix(raw, `\`) {
 			return ctx.resolveClassLike(`\` + canonical)
 		}
 		return ctx.resolveClassLike(canonical)

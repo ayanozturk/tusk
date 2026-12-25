@@ -9,22 +9,37 @@ import (
 // parser never sees T_WHITESPACE / T_COMMENT / T_DOC_COMMENT as lookahead.
 func (l *Lexer) collectLeadingTrivia() []token.Token {
 	var trivia []token.Token
+	if l.bulk {
+		trivia = l.triviaBlock[:0]
+	}
+scan:
 	for {
 		if l.atEOF() {
 			break
 		}
+		var tr token.Token
 		switch {
 		case l.char == ' ' || l.char == '\t' || l.char == '\n' || l.char == '\r':
-			trivia = append(trivia, l.lexWhitespaceTrivia())
+			tr = l.lexWhitespaceTrivia()
 		case l.char == '/' && (l.peekChar() == '/' || l.peekChar() == '*'):
-			trivia = append(trivia, l.lexCommentTrivia())
+			tr = l.lexCommentTrivia()
 		case l.char == '#' && l.peekChar() != '[':
-			trivia = append(trivia, l.lexHashCommentTrivia())
+			tr = l.lexHashCommentTrivia()
 		default:
-			return trivia
+			break scan
 		}
+		if l.bulk && cap(trivia) == 0 {
+			trivia = make([]token.Token, 0, 32)
+		}
+		trivia = append(trivia, tr)
 	}
-	return trivia
+	if len(trivia) == 0 {
+		return nil
+	}
+	if l.bulk {
+		l.triviaBlock = trivia[len(trivia):cap(trivia)]
+	}
+	return trivia[:len(trivia):len(trivia)]
 }
 
 func (l *Lexer) lexWhitespaceTrivia() token.Token {

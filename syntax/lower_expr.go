@@ -166,14 +166,7 @@ func lowerVariableExpr(n *RedNode, file *File) ast.Node {
 	name := ""
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if isGreenTokenType(green, token.T_VARIABLE) {
-			tt, ok := green.Token()
-			if ok {
-				lit := tt.Literal
-				if lit == "" {
-					lit = greenTokenLiteral(green)
-				}
-				name = stripVarDollar(lit)
-			}
+			name = stripVarDollar(green.token.Literal)
 			return false
 		}
 		return true
@@ -189,16 +182,11 @@ func lowerVariableExpr(n *RedNode, file *File) ast.Node {
 
 func lowerLiteralExpr(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
-	var litTok token.Token
-	var haveTok bool
+	var litTok *greenToken
 	var nameLit ast.Node
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.IsToken() {
-			tok, ok := green.Token()
-			if ok {
-				litTok = tok
-				haveTok = true
-			}
+			litTok = green.token
 			return false
 		}
 		if isNameKind(green.Kind()) {
@@ -211,7 +199,7 @@ func lowerLiteralExpr(n *RedNode, file *File) ast.Node {
 	if nameLit != nil {
 		return nameLit
 	}
-	if !haveTok {
+	if litTok == nil {
 		return nil
 	}
 	lit := litTok.Literal
@@ -252,10 +240,7 @@ func lowerBinaryExpr(n *RedNode, file *File) ast.Node {
 	var op string
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.IsToken() {
-			tok, ok := green.Token()
-			if ok {
-				op = strings.TrimSpace(tok.Literal)
-			}
+			op = strings.TrimSpace(green.token.Literal)
 			return true
 		}
 		k := green.Kind()
@@ -289,10 +274,7 @@ func lowerAssignExpr(n *RedNode, file *File) ast.Node {
 	var op string
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.IsToken() {
-			tok, ok := green.Token()
-			if ok {
-				op = strings.TrimSpace(tok.Literal)
-			}
+			op = strings.TrimSpace(green.token.Literal)
 			return true
 		}
 		k := green.Kind()
@@ -360,8 +342,8 @@ func lowerCallExpr(n *RedNode, file *File) ast.Node {
 		argNodes = lowerArgListFromGreen(file, argsGreen, argsOff)
 	}
 	if haveBuiltin {
-		tt, ok := builtinGreen.Token()
-		if !ok {
+		tt := builtinGreen.token
+		if tt == nil {
 			return nil
 		}
 		namePos, nameEnd := nodePosGreen(file, builtinGreen, builtinOff)
@@ -534,8 +516,8 @@ func lowerNamedArgFromGreen(file *File, green *GreenNode, offset int) ast.Node {
 	var haveExpr bool
 	forEachChildDescGreen(green, offset, func(g *GreenNode, off int) bool {
 		if g.IsToken() {
-			tt, ok := g.Token()
-			if !ok {
+			tt := g.token
+			if tt == nil {
 				return true
 			}
 			if isContextualIdent(tt.Type, tt.Literal) {
@@ -584,8 +566,8 @@ func splitMemberAccess(n *RedNode, file *File) (object ast.Node, member string) 
 	var objOff int
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.Kind() == KindToken {
-			tt, ok := green.Token()
-			if !ok {
+			tt := green.token
+			if tt == nil {
 				return true
 			}
 			switch tt.Type {
@@ -632,10 +614,7 @@ func lowerUnaryExpr(n *RedNode, file *File) ast.Node {
 	var operandOff int
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.IsToken() {
-			tok, ok := green.Token()
-			if ok {
-				op = strings.TrimSpace(tok.Literal)
-			}
+			op = strings.TrimSpace(green.token.Literal)
 			return true
 		}
 		k := green.Kind()
@@ -663,10 +642,8 @@ func lowerCastExpr(n *RedNode, file *File) ast.Node {
 	seenOpen := false
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.IsToken() {
-			tt, ok := green.Token()
-			if !ok {
-				return true
-			}
+			tt := green.token
+
 			switch tt.Type {
 			case token.T_LPAREN:
 				seenOpen = true
@@ -776,10 +753,7 @@ func splitStaticMemberAccessParts(n *RedNode, file *File) (class, member string,
 			return false
 		default:
 			if green.IsToken() {
-				tok, ok := green.Token()
-				if ok {
-					member = strings.TrimSpace(tok.Literal)
-				}
+				member = strings.TrimSpace(green.token.Literal)
 			}
 		}
 		return true
@@ -818,10 +792,8 @@ func lowerYieldExpr(n *RedNode, file *File) ast.Node {
 	}
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.IsToken() {
-			tt, ok := green.Token()
-			if !ok {
-				return true
-			}
+			tt := green.token
+
 			// T_YIELD_FROM is never actually produced by the lexer (no
 			// keyword table entry maps to it) - real "yield from" lexes as
 			// plain T_YIELD followed by a separate T_STRING("from") token,
@@ -1181,10 +1153,8 @@ func lowerTernaryExpr(n *RedNode, file *File) ast.Node {
 	var elseOff int
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.IsToken() {
-			tt, ok := green.Token()
-			if !ok {
-				return true
-			}
+			tt := green.token
+
 			switch tt.Type {
 			case token.T_QUESTION:
 				seenQ = true

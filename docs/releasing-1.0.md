@@ -12,7 +12,7 @@ Security baseline: Go 1.26 is the minimum supported line; release and CI builds 
 | Go API and module contract | Supported Go toolchain range, public packages/symbols, compatibility policy, module path, and dependency licenses reviewed | Minimum Go 1.26 with patched Go 1.26.12 builds is documented in [compatibility-1.0.md](compatibility-1.0.md); Tusk and PHP Strom server `govulncheck` report zero reachable findings; the repository/module rename to `github.com/ayanozturk/tusk` is delivered and PHP Strom is pinned to it; dependency license review remains open |
 | Platform support | CI builds every declared OS/architecture and runs tests on declared native validation hosts; release archives are reproducible and contain the expected executable and license | CI passed at `82b69e45`: all six OS/architecture builds plus Linux/amd64 tests and vet ([Test run](https://github.com/ayanozturk/tusk/actions/runs/37450678558)). Native execution on every target and release archive reproducibility remain open |
 | Parser correctness | Lossless identity, gold trees, Zend token parity, corpus identity/accounting, and malformed-input fuzz gates pass | Passed locally on Go 1.23.12/Linux amd64: full tests, race suite, lexer token parity, all four 2-minute fuzz smoke runs, and identity/accounting at 100% for Symfony (10,028/10,028 files; 80,347,084 bytes) and WordPress (3,188/3,188 files; 36,103,588 bytes). CI parser/PHPDoc fuzz jobs also passed at `82b69e45` ([Security fuzz run](https://github.com/ayanozturk/tusk/actions/runs/37450678621)) |
-| Analyzer correctness | Full tests, race suite, exact differential fixtures, reviewed-corpus quality thresholds, and complete corpus accounting pass | Pinned fixture gates pass; the latest changed packs match 52 level-3 and 103 level-5 cases exactly. One unsupported level-0 case retains its reference diagnostic. The 1,775-file PSL source corpus has complete file accounting but fails diagnostic quality review, with thousands of unresolved differences. See [reviewed corpus quality](reviewed-corpus-quality.md), [analyser capability matrix](analyser-capability-matrix.md), and roadmap release gate |
+| Analyzer correctness | Full tests, race suite, exact differential fixtures, reviewed-corpus quality thresholds, and complete corpus accounting pass | Pinned fixture gates pass; the latest changed packs match 52 level-3 and 103 level-5 cases exactly. All 114 level-0 fixtures match the 2.2.5 reference. The 1,775-file PSL source corpus has complete file accounting but fails diagnostic quality review, with thousands of unresolved differences. See [reviewed corpus quality](reviewed-corpus-quality.md), [analyser capability matrix](analyser-capability-matrix.md), and roadmap release gate |
 | CLI and PHP Strom integration | Installation/config migration guide, exit-code contract, supported integration version, and pinned-module plus sibling-development tests pass | Open; see [PHP Strom integration review](phpstrom-integration-review.md) |
 | Performance and resources | Every change preserves or improves our best accepted process-cold CLI and engine results: at least 10 repetitions on identical pinned workloads, CV ≤5%, complete file/diagnostic parity, and no time or peak-memory regression beyond measurement noise | Open; establish fresh best-result baselines for the release workload set, then maintain the rolling record |
 | Release package | Changelog, known limitations, migration guidance, dependency/license notices, checksums, and rollback instructions reviewed | Open |
@@ -34,6 +34,13 @@ make build
 ./tusk --help
 ```
 
+### Native contract and index checks
+
+- Verify keyed uses of `analyse.ResolvedParam` in both parser and editor builds.
+- Verify old index cache rejection after the format 17 change.
+- Run the level-0 differential gate, including clean widening and narrowed
+  input cases, and the builtin index isolation and rule registration tests.
+
 ### Latest correctness-gate evidence
 
 On 2026-10-06, Go 1.23.12 on Linux/amd64 passed `go test ./...`, `go vet ./...`,
@@ -54,7 +61,7 @@ The fuzz commands are scheduled smoke checks, not exhaustive proof. Also run the
 
 1. [x] Freeze the release scope and supported compatibility contract in [compatibility-1.0.md](compatibility-1.0.md) and the user guides.
 2. Complete every gate and attach evidence to the release candidate commit.
-3. Review changelog, known limitations, module API changes, configuration migration, and release archives.
+3. Run `go test -race ./syntax -run TestDocument` for snapshot isolation, lazy views and edit equivalence. Review changelog, known limitations, module API changes, configuration migration, and release archives.
 4. Prepare the `v1.0.0` tag and verify the Go module proxy can resolve it.
 5. Present the exact tag, artifacts, checksums, and notes for final approval before publishing.
 

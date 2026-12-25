@@ -431,11 +431,13 @@ func checkRequiredMethodImplementations(filename, className string, pos ast.Posi
 		return
 	}
 	required := map[string]ResolvedMethod{}
-	for _, iface := range class.Implements {
-		collectAbstractMethods(resolver, iface, required)
-	}
+	// Concrete parent methods can satisfy abstract ancestors. They must
+	// never remove a contract introduced by the current class.
 	for _, parent := range class.Extends {
 		collectUnimplementedParentAbstractMethods(resolver, parent, required)
+	}
+	for _, iface := range class.Implements {
+		collectAbstractMethods(resolver, iface, required)
 	}
 	for _, method := range required {
 		implemented, ok := findConcreteClassMethod(resolver, className, method.Name)
@@ -451,6 +453,12 @@ func checkRequiredMethodImplementations(filename, className string, pos ast.Posi
 }
 
 func checkRequiredMethodSignature(filename string, pos ast.Position, className string, required, implemented ResolvedMethod, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	if implemented.Declaration.File == filename && implemented.Declaration.Start.Line > 0 {
+		pos = implemented.Declaration.Start
+	}
+	if required.IsStatic != implemented.IsStatic {
+		*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Method %s::%s() must preserve the inherited static modifier.", className, implemented.Name)))
+	}
 	requiredMin, requiredMax, requiredVariadic := parameterBounds(required.Params)
 	implementedMin, implementedMax, implementedVariadic := parameterBounds(implemented.Params)
 	if implementedMin > requiredMin {
@@ -464,15 +472,21 @@ func checkRequiredMethodSignature(filename string, pos ast.Position, className s
 			break
 		}
 		implementedParam := implemented.Params[idx]
+		if requiredParam.IsByRef != implementedParam.IsByRef {
+			*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Parameter %d of method %s::%s() must preserve the inherited pass-by-reference mode.", idx+1, className, implemented.Name)))
+		}
+		if !nativeParameterCompatible(requiredParam.NativeType, implementedParam.NativeType, ctx) {
+			*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Parameter %d of method %s::%s() narrows inherited type %s to %s.", idx+1, className, implemented.Name, requiredParam.NativeType, implementedParam.NativeType)))
+		}
 		if requiredParam.Name != "" && implementedParam.Name != "" && requiredParam.Name != implementedParam.Name {
 			*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Parameter %d of method %s::%s() is named $%s, expected $%s.", idx+1, className, implemented.Name, implementedParam.Name, requiredParam.Name)))
 		}
 	}
-	// Native return-type covariance is a PHP engine (fatal-error) rule, not a
-	// PHPDoc one: PHP only enforces it when both the ancestor and the
-	// implementation declare a native return type. Comparing PHPDoc-derived
-	// types here would flag implementations that PHP itself accepts, e.g. an
-	// ancestor with only a PHPDoc `@return X[]` imposes no native contract.
+	// An inherited native return type cannot be omitted. PHPDoc alone
+	// supplies no native contract, and internal methods may have tentative types.
+	if required.NativeReturnType != "" && implemented.NativeReturnType == "" && required.Declaration.File != "" && !strings.HasPrefix(required.Declaration.File, "phpstub:") {
+		*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Method %s::%s() omits inherited native return type %s.", className, implemented.Name, required.NativeReturnType)))
+	}
 	if required.NativeReturnType != "" && implemented.NativeReturnType != "" && !returnTypeCompatible(required.NativeReturnType, implemented.NativeReturnType, ctx) {
 		*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Return type %s of method %s::%s() is not compatible with inherited return type %s.", implemented.NativeReturnType, className, implemented.Name, required.NativeReturnType)))
 	}
@@ -550,4 +564,51 @@ func findConcreteClassMethod(resolver SymbolResolver, className, methodName stri
 		return ResolvedMethod{}, false
 	}
 	return method, true
+}
+
+// PHP method declarations require every inherited input to remain legal.
+// Call-site scalar coercions (such as int to float) do not apply here.
+// Defer unresolved, context-relative and intersection contracts.
+func nativeParameterCompatible(required, implemented string, ctx *AnalysisContext) bool {
+	if required == "" || implemented == "" || strings.EqualFold(required, implemented) || implemented == "mixed" || strings.ContainsAny(required, "&()") || strings.ContainsAny(implemented, "&()") {
+		return true
+	}
+	old, newType := ParseType(required), ParseType(implemented)
+	for _, a := range old.atoms {
+		accepted := false
+		for _, b := range newType.atoms {
+			if nativeAtomAccepted(a, b, ctx) {
+				accepted = true
+				break
+			}
+		}
+		if !accepted {
+			return false
+		}
+	}
+	return true
+}
+
+func nativeAtomAccepted(input, target typeAtom, ctx *AnalysisContext) bool {
+	if input.key == target.key {
+		return true
+	}
+	for _, a := range []typeAtom{input, target} {
+		switch strings.ToLower(a.display) {
+		case "self", "parent", "static":
+			return true
+		}
+		if a.kind == typeKindClass && (ctx == nil || ctx.Resolver == nil || !ctx.Resolver.ClassExists(a.display)) {
+			return true
+		}
+	}
+	switch target.display {
+	case "bool":
+		return input.display == "true" || input.display == "false"
+	case "object":
+		return input.kind == typeKindClass
+	case "iterable":
+		return input.display == "array" || input.kind == typeKindClass && classHierarchyCompatible("Traversable", input.display, nil, ctx)
+	}
+	return input.kind == typeKindClass && target.kind == typeKindClass && classHierarchyCompatible(target.display, input.display, nil, ctx)
 }

@@ -45,7 +45,8 @@ func writeGreen(b *strings.Builder, g *GreenNode, src []byte, off *int) {
 			b.Write(src[*off:end])
 		} else if g.token != nil {
 			// Fallback for hand-built tokens without a backing source span.
-			writeTokenFallback(b, *g.token, src)
+			tok, _ := g.Token()
+			writeTokenFallback(b, tok, src)
 		}
 		*off = end
 		return

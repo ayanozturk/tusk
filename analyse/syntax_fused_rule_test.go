@@ -57,7 +57,7 @@ func restoreAnalysisRuleRegistry(t *testing.T) {
 	for k, v := range analysisRuleRegistrySnapshot {
 		analysisRuleRegistry[k] = v
 	}
-	sortedRuleCodesDirty = true
+	ruleEntriesDirty = true
 }
 
 // TestRunAnalysisRulesWithContextCST drives the WHOLE registered-rule

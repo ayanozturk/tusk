@@ -12,6 +12,7 @@ The long-term target is a production-grade, full PHP static analyzer. The active
 
 ## Features
 
+- **AI integration** — [Connect an MCP client](docs/mcp.md) to check PHP, infer types, trace callers and callees, assess change impact, follow definitions and references across files, search rules, preview validated whitespace fixes and method renames and validate multi-file edits locally. Use `-root PATH -cache` for persistent navigation and add `-watch` on Linux to speed up repeated queries and refresh individual changed PHP files. Use `tusk_search` to find implementations and signatures, then `tusk_context` for a symbol summary. Project diagnostics reuse unaffected results in memory. Build with `go build -o tusk-mcp ./cmd/tusk-mcp`.
 - **PHP parsing:** a lossless concrete syntax tree with a PHP 8.3 grammar baseline and selected PHP 8.4 syntax, source-preserving trivia, AST lowering, and source positions. See the [1.0 compatibility contract](docs/compatibility-1.0.md) for supported scope and known boundaries.
 - **Editor support:** tolerant parsing with error nodes, reusable parse results, and the shared analysis engine used by the [PHP Strom language server](https://github.com/ayanozturk/vscode-php-strom).
 - **Project analysis:** cross-file symbol resolution, PHPDoc types and aliases, generic and shape types, argument/return/property checks, and control-flow narrowing and joins.
@@ -98,6 +99,10 @@ go run . -config path/to/tusk.yaml analyze
 For the style checker, omit `analyze` or pass `style`. The equivalent Make target is `make run ARGS="-config path/to/tusk.yaml analyze"`.
 
 ### Static analysis
+
+[Required method checks](docs/rules/level-0.md#required-method-signatures)
+cover selected native parameter, reference, static and return contracts.
+See the [Go API and index cache notes](docs/compatibility-1.0.md) before upgrading.
 
 Run project-aware static analysis for the files selected by the resolved config:
 
@@ -334,6 +339,35 @@ func main() {
     printer.PrintAST(nodes, 0)
 }
 ```
+
+### Editing PHP documents
+
+Use `syntax.ParseDocument` for repeated edits or queries on the same file.
+The snapshot owns its input. Reads are safe concurrently. Treat all returned
+views as read-only.
+
+```go
+doc := syntax.ParseDocument([]byte("<?php function f() { return 1; }"))
+fn := doc.FunctionAt(21) // lower just f
+next, err := doc.Edit(syntax.Span{Start: 28, End: 29}, []byte("42"))
+if err != nil {
+    panic(err)
+}
+fmt.Println(fn.Name, syntax.Print(next.Root()))
+nodes := next.AST() // lower and cache the complete AST on demand
+fmt.Println(len(nodes))
+```
+
+Offsets are zero-based bytes and the end is exclusive. An edit inside a
+function or method can reuse unchanged subtrees. A signature change, a
+damaged boundary or a snapshot with diagnostics triggers a new parse.
+Each edit copies the source and rebuilds line offsets. AST positions and
+caches belong to a single snapshot. Release old snapshots when no longer needed.
+
+`doc.Root()` and `doc.Diagnostics()` need no AST. `doc.Tokens()` lexes once on
+demand and caches the positioned stream. The compact document leaves
+`doc.Root().File.Tokens` nil. Use `syntax.Parse` or `syntax.ParseAndLower`
+when an existing caller expects that field to be populated.
 
 ## Project Structure
 

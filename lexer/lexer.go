@@ -30,15 +30,22 @@ func asciiString(c rune) string {
 }
 
 type Lexer struct {
-	input    []byte
-	lines    token.LineTable
-	pos      int
-	readPos  int
-	char     rune // Unicode-aware current character
-	size     int  // Size of last rune read
-	line     int
-	column   int
-	inString bool // Tracks if currently inside a string
+	// Only whole-file lexing batches trivia. Streaming callers can copy a Lexer.
+	bulk bool
+	// Whole-file lexing shares immutable text within a bounded window.
+	// A retained literal cannot pin a large source buffer.
+	window      string
+	windowStart int
+	triviaBlock []token.Token
+	input       []byte
+	lines       token.LineTable
+	pos         int
+	readPos     int
+	char        rune // Unicode-aware current character
+	size        int  // Size of last rune read
+	line        int
+	column      int
+	inString    bool // Tracks if currently inside a string
 	// Pending significant tokens: short bursts from encapsed/heredoc steps
 	// (e.g. $var[0] → several tokens) and <?= echo expansion. Never holds an
 	// entire heredoc/encapsed body.
@@ -200,15 +207,22 @@ func (l *Lexer) text(start, end int) string {
 	if start >= end {
 		return ""
 	}
+	const textWindow = 4096
+	if l.bulk && end-start > 1 && end-start <= textWindow {
+		if start < l.windowStart || end-l.windowStart > len(l.window) {
+			l.windowStart = start
+			l.window = string(l.input[start : start+min(textWindow, len(l.input)-start)])
+		}
+		return l.window[start-l.windowStart : end-l.windowStart]
+	}
 	return string(l.input[start:end])
 }
 
-func (l *Lexer) finishToken(tok token.Token) token.Token {
+func (l *Lexer) finishToken(tok *token.Token) {
 	if tok.End.Line != 0 || tok.End.Column != 0 || tok.End.Offset != 0 {
-		return tok
+		return
 	}
 	tok.End = token.Position{Line: l.line, Column: l.column, Offset: l.pos}
-	return tok
 }
 
 // readChar reads the next rune from input and advances position, supporting Unicode.
@@ -622,10 +636,26 @@ func (l *Lexer) readOctalNumber() (string, bool) {
 // readIdentifier reads a PHP identifier (supports Unicode)
 func (l *Lexer) readIdentifier() string {
 	start := l.pos
+	l.skipIdentifier()
+	return l.text(start, l.pos)
+}
+
+// Advance whole ASCII runs without decoding and updating positions for
+// every byte. Non-ASCII characters still count as one column per decoded rune.
+func (l *Lexer) skipIdentifier() {
 	for isLetter(l.char) || isDigit(l.char) {
+		i := l.readPos
+		for i < len(l.input) {
+			c := l.input[i]
+			if c != '_' && (c|32 < 'a' || c|32 > 'z') && (c < '0' || c > '9') {
+				break
+			}
+			i++
+		}
+		l.column += i - l.readPos
+		l.readPos = i
 		l.readChar()
 	}
-	return l.text(start, l.pos)
 }
 
 func (l *Lexer) NextToken() token.Token {
@@ -637,7 +667,8 @@ func (l *Lexer) NextToken() token.Token {
 		}
 		return tok
 	}
-	tok := l.finishToken(l.scanToken())
+	tok := l.scanToken()
+	l.finishToken(&tok)
 	if tok.Type != token.T_EOF {
 		l.lastSignificant = tok.Type
 	}
@@ -945,11 +976,19 @@ func sampledTokenCapacity(srcLen, consumed, sizeHint int) int {
 	// size. Clamp before converting to avoid overflow for enormous inputs.
 	const headroom = tokenCapacitySample + tokenCapacitySample/4
 	estimate := float64(headroom)*float64(srcLen)/float64(consumed) + 16
-	limit := max(minCapacity, sizeHint+sizeHint/2)
+	limit := max(minCapacity, sizeHint*2)
 	if estimate >= float64(limit) {
 		return limit
 	}
 	return max(minCapacity, int(estimate))
+}
+
+// NewFileStream returns a single-pass lexer with batched trivia and shared
+// text windows. Do not copy the lexer or rewind it while consuming the stream.
+func NewFileStream(src []byte) *Lexer {
+	l := NewFileBytes(src)
+	l.bulk = true
+	return l
 }
 
 // LexAll returns every significant token with trivia attached, through T_EOF.
@@ -964,10 +1003,10 @@ func LexAll(src []byte) []token.Token {
 // comments, inline HTML). A nil context disables cancellation checks and
 // preserves LexAll's existing behavior.
 func LexAllContext(ctx context.Context, src []byte) ([]token.Token, error) {
-	l := NewFileBytes(src)
+	l := NewFileStream(src)
 	l.setCancelContext(ctx)
 	sizeHint := len(src)/8 + 16
-	toks := make([]token.Token, 0, min(sizeHint, tokenCapacitySample))
+	toks := make([]token.Token, 0, min(len(src)/6+16, tokenCapacitySample))
 	for {
 		if err := l.cancelled(); err != nil {
 			return toks, err

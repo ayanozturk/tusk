@@ -129,9 +129,7 @@ func (l *Lexer) lexGreater(pos token.Position) token.Token {
 func (l *Lexer) lexDollar(pos token.Position) token.Token {
 	l.readChar()
 	if isLetter(l.char) {
-		for isLetter(l.char) || isDigit(l.char) {
-			l.readChar()
-		}
+		l.skipIdentifier()
 		return token.Token{Type: token.T_VARIABLE, Literal: l.text(pos.Offset, l.pos), Pos: pos}
 	}
 	if l.char == '{' {

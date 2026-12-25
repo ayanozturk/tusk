@@ -383,3 +383,17 @@ function gen() {
 		t.Fatal("expected a key for yield $k => $v")
 	}
 }
+
+func TestParsedColumnPaths(t *testing.T) {
+	for _, line := range []string{"abc", "aé文", "a\xffb"} {
+		src := []byte("<?php\n" + line)
+		f := Parse(src).File
+		if f.asciiOnly != (line == "abc") {
+			t.Fatalf("unexpected column path for %q", line)
+		}
+		pos := positionAt(f, len(src))
+		if pos.Line != 2 || pos.Column != 4 {
+			t.Fatalf("%q: %+v", line, pos)
+		}
+	}
+}

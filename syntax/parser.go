@@ -12,14 +12,16 @@ import (
 type Parser struct {
 	src                []byte
 	tokens             []token.Token
+	base               int // absolute token index at the start of the compact window
+	compact            bool
 	i                  int
 	intern             *Interner
 	diags              []Diagnostic
 	ctx                context.Context
 	cancelled          bool
 	SkipFunctionBodies bool // when true, function/method bodies stay KindTokenList blobs
-	// lex is non-nil for index-tier streaming parse: tokens are pulled on
-	// demand and SkipFunctionBodies spans advance the lexer without retaining
+	// Streaming parses pull tokens on demand. In index mode,
+	// SkipFunctionBodies spans advance the lexer without retaining
 	// body-interior tokens (no LexAll of function/method bodies).
 	lex *lexer.Lexer
 }
@@ -78,7 +80,6 @@ func ParseWithContext(ctx context.Context, src []byte, opts ParseOptions) *Parse
 	noteParseInvocation()
 	p := &Parser{
 		src:                src,
-		intern:             NewInterner(src),
 		ctx:                ctx,
 		SkipFunctionBodies: opts.SkipFunctionBodies,
 	}
@@ -95,9 +96,24 @@ func ParseWithContext(ctx context.Context, src []byte, opts ParseOptions) *Parse
 			p.recordCancellation(lexErr)
 		}
 	}
+	p.intern = newInterner(src, len(p.tokens))
+	return p.parseFile()
+}
+
+func parseCompact(src []byte) *ParseResult {
+	noteParseInvocation()
+	p := &Parser{src: src, lex: lexer.NewFileStream(src), compact: true,
+		tokens: make([]token.Token, 0, min(256, len(src)/6+16)),
+		intern: newInterner(src, min(len(src)/7, 4096))}
+	return p.parseFile()
+}
+
+func (p *Parser) parseFile() *ParseResult {
+	src := p.src
 	var items []*GreenNode
 
 	for !p.at(token.T_EOF) {
+		p.discardConsumed()
 		if g := p.tryParseStructured(); g != nil {
 			items = append(items, g)
 			continue
@@ -108,33 +124,57 @@ func ParseWithContext(ctx context.Context, src []byte, opts ParseOptions) *Parse
 	items = append(items, p.bump())
 
 	green := p.intern.Node(KindFile, items...)
+	if p.compact {
+		p.tokens = nil
+	}
 	f := &File{
-		Source: src,
-		Lines:  token.NewLineTable(src),
-		Green:  green,
-		Tokens: p.tokens,
+		Source:    src,
+		asciiOnly: sourceIsASCII(src),
+		Lines:     token.NewLineTable(src),
+		Green:     green,
+		Tokens:    p.tokens,
 	}
 	BindRed(f)
 	return &ParseResult{File: f, Diagnostics: p.diags, PHPVersion: "8.3"}
 }
 
+// Only release tokens at a committed statement or declaration boundary.
+// Keep lookahead and absolute cursor values intact for enclosing productions.
+func (p *Parser) discardConsumed() {
+	if !p.compact || p.i-p.base < 128 {
+		return
+	}
+	n := copy(p.tokens, p.tokens[p.i-p.base:])
+	clear(p.tokens[n:])
+	p.tokens = p.tokens[:n]
+	p.base = p.i
+}
+
+// Avoid copying the entire token for lookahead on a buffered file.
+func (p *Parser) currentType() token.TokenType {
+	if p.ctx == nil && p.i-p.base < len(p.tokens) {
+		return p.tokens[p.i-p.base].Type
+	}
+	return p.tok().Type
+}
+
 func (p *Parser) at(tt token.TokenType) bool {
-	return p.tok().Type == tt
+	return p.currentType() == tt
 }
 
 func (p *Parser) pullToken() {
-	if p.lex == nil || p.i < len(p.tokens) {
+	if p.lex == nil || p.i-p.base < len(p.tokens) {
 		return
 	}
 	p.pullThrough(p.i)
 }
 
-// pullThrough ensures tokens[0..=idx] are available when streaming.
+// pullThrough ensures tokens[base..=idx] are available when streaming.
 func (p *Parser) pullThrough(idx int) {
 	if p.lex == nil {
 		return
 	}
-	for len(p.tokens) <= idx {
+	for len(p.tokens) <= idx-p.base {
 		if len(p.tokens) > 0 && p.tokens[len(p.tokens)-1].Type == token.T_EOF {
 			return
 		}
@@ -166,17 +206,24 @@ func (p *Parser) pullThrough(idx int) {
 	}
 }
 
+func (p *Parser) typeAt(i int) token.TokenType {
+	if i >= p.base && i-p.base < len(p.tokens) {
+		return p.tokens[i-p.base].Type
+	}
+	return p.tokenAt(i).Type
+}
+
 // tokenAt returns tokens[i], pulling from the streaming lexer as needed.
 func (p *Parser) tokenAt(i int) token.Token {
-	if i < 0 {
+	if i < p.base {
 		return token.Token{Type: token.T_EOF}
 	}
 	p.pullThrough(i)
-	if i >= len(p.tokens) {
+	if i-p.base >= len(p.tokens) {
 		pos := p.currentPosition()
 		return token.Token{Type: token.T_EOF, Pos: pos, End: pos}
 	}
-	return p.tokens[i]
+	return p.tokens[i-p.base]
 }
 
 func (p *Parser) tok() token.Token {
@@ -187,16 +234,16 @@ func (p *Parser) tok() token.Token {
 		}
 	}
 	p.pullToken()
-	if p.i >= len(p.tokens) {
+	if p.i-p.base >= len(p.tokens) {
 		pos := p.currentPosition()
 		return token.Token{Type: token.T_EOF, Pos: pos, End: pos}
 	}
-	return p.tokens[p.i]
+	return p.tokens[p.i-p.base]
 }
 
 func (p *Parser) currentPosition() token.Position {
-	if p.i < len(p.tokens) {
-		return p.tokens[p.i].Pos
+	if p.i-p.base < len(p.tokens) {
+		return p.tokens[p.i-p.base].Pos
 	}
 	if len(p.tokens) > 0 {
 		return p.tokens[len(p.tokens)-1].End
@@ -217,6 +264,14 @@ func (p *Parser) recordCancellation(err error) {
 }
 
 func (p *Parser) bump() *GreenNode {
+	if p.ctx == nil && p.i-p.base < len(p.tokens) {
+		t := &p.tokens[p.i-p.base]
+		p.i++
+		if t.Literal == "" {
+			return p.intern.Token(*t)
+		}
+		return p.intern.internToken(t)
+	}
 	tok := p.tok()
 	p.i++
 	return p.intern.Token(tok)
@@ -228,7 +283,7 @@ func (p *Parser) expect(tt token.TokenType) *GreenNode {
 	}
 	pos := p.tok().Pos.Offset
 	p.diags = append(p.diags, Diagnostic{
-		Message: "expected " + tt.String() + ", got " + p.tok().Type.String(),
+		Message: "expected " + tt.String() + ", got " + p.currentType().String(),
 		Span:    Span{Start: pos, End: pos},
 	})
 	miss := token.Token{Type: tt, Pos: p.tok().Pos, End: p.tok().Pos}
@@ -241,82 +296,83 @@ func (p *Parser) errorf(msg string) {
 }
 
 func (p *Parser) tryParseStructured() *GreenNode {
+	tt := p.currentType()
 	switch {
-	case p.at(token.T_ATTRIBUTE):
+	case tt == token.T_ATTRIBUTE:
 		return p.parseAttributeList()
-	case p.at(token.T_NAMESPACE):
+	case tt == token.T_NAMESPACE:
 		return p.parseNamespaceDecl()
-	case p.at(token.T_USE):
+	case tt == token.T_USE:
 		return p.parseUseDecl()
 	case p.isClassLikeStart():
 		return p.parseClassLikeDecl()
 	case p.isFunctionStart():
 		return p.parseFunctionDecl()
-	case p.at(token.T_CONST):
+	case tt == token.T_CONST:
 		return p.parseConstDecl()
-	case p.at(token.T_DECLARE):
+	case tt == token.T_DECLARE:
 		return p.parseDeclareStmt()
-	case p.at(token.T_GLOBAL):
+	case tt == token.T_GLOBAL:
 		return p.parseGlobalStmt()
-	case p.at(token.T_STATIC) && p.tokenAt(p.i+1).Type == token.T_VARIABLE:
+	case tt == token.T_STATIC && p.typeAt(p.i+1) == token.T_VARIABLE:
 		return p.parseStaticVarStmt()
-	case p.at(token.T_ECHO):
+	case tt == token.T_ECHO:
 		return p.parseEchoStmt()
-	case p.at(token.T_OPEN_TAG_WITH_ECHO):
+	case tt == token.T_OPEN_TAG_WITH_ECHO:
 		return p.parseShortEchoStmt()
-	case p.at(token.T_RETURN):
+	case tt == token.T_RETURN:
 		return p.parseReturnStmt()
-	case p.at(token.T_IF):
+	case tt == token.T_IF:
 		return p.parseIfStmt()
-	case p.at(token.T_WHILE):
+	case tt == token.T_WHILE:
 		return p.parseWhileStmt()
-	case p.at(token.T_DO):
+	case tt == token.T_DO:
 		return p.parseDoWhileStmt()
-	case p.at(token.T_FOR):
+	case tt == token.T_FOR:
 		return p.parseForStmt()
-	case p.at(token.T_FOREACH):
+	case tt == token.T_FOREACH:
 		return p.parseForeachStmt()
-	case p.at(token.T_SWITCH):
+	case tt == token.T_SWITCH:
 		return p.parseSwitchStmt()
-	case p.at(token.T_MATCH):
+	case tt == token.T_MATCH:
 		return p.parseMatchExprStmt()
-	case p.at(token.T_TRY):
+	case tt == token.T_TRY:
 		return p.parseTryStmt()
-	case p.at(token.T_BREAK):
+	case tt == token.T_BREAK:
 		return p.parseBreakStmt()
-	case p.at(token.T_CONTINUE):
+	case tt == token.T_CONTINUE:
 		return p.parseContinueStmt()
-	case p.at(token.T_THROW):
+	case tt == token.T_THROW:
 		return p.parseThrowStmt()
-	case p.at(token.T_GOTO):
+	case tt == token.T_GOTO:
 		return p.parseGotoStmt()
-	case p.at(token.T_UNSET):
+	case tt == token.T_UNSET:
 		return p.parseUnsetStmt()
-	case p.at(token.T_VARIABLE), p.at(token.T_INC), p.at(token.T_DEC),
-		p.at(token.T_NEW), p.at(token.T_CLONE), p.at(token.T_PRINT),
-		p.at(token.T_LIST), p.at(token.T_ARRAY), p.at(token.T_LBRACKET),
-		p.at(token.T_LPAREN), p.at(token.T_LNUMBER), p.at(token.T_DNUMBER),
-		p.at(token.T_PLUS), p.at(token.T_MINUS), p.at(token.T_NOT), p.at(token.T_TILDE),
-		p.at(token.T_AT), p.at(token.T_AMPERSAND), p.at(token.T_YIELD), p.at(token.T_YIELD_FROM),
-		p.at(token.T_INCLUDE), p.at(token.T_INCLUDE_ONCE), p.at(token.T_REQUIRE), p.at(token.T_REQUIRE_ONCE),
-		p.at(token.T_ISSET), p.at(token.T_EMPTY), p.at(token.T_EXIT), p.at(token.T_DIE),
-		p.at(token.T_TRUE), p.at(token.T_FALSE), p.at(token.T_NULL),
-		p.at(token.T_FUNCTION), p.at(token.T_FN):
+	case tt == token.T_VARIABLE, tt == token.T_INC, tt == token.T_DEC,
+		tt == token.T_NEW, tt == token.T_CLONE, tt == token.T_PRINT,
+		tt == token.T_LIST, tt == token.T_ARRAY, tt == token.T_LBRACKET,
+		tt == token.T_LPAREN, tt == token.T_LNUMBER, tt == token.T_DNUMBER,
+		tt == token.T_PLUS, tt == token.T_MINUS, tt == token.T_NOT, tt == token.T_TILDE,
+		tt == token.T_AT, tt == token.T_AMPERSAND, tt == token.T_YIELD, tt == token.T_YIELD_FROM,
+		tt == token.T_INCLUDE, tt == token.T_INCLUDE_ONCE, tt == token.T_REQUIRE, tt == token.T_REQUIRE_ONCE,
+		tt == token.T_ISSET, tt == token.T_EMPTY, tt == token.T_EXIT, tt == token.T_DIE,
+		tt == token.T_TRUE, tt == token.T_FALSE, tt == token.T_NULL,
+		tt == token.T_FUNCTION, tt == token.T_FN:
 		return p.parseExpressionStmt()
-	case p.at(token.T_ILLEGAL) && p.tok().Literal == "$":
+	case tt == token.T_ILLEGAL && p.tok().Literal == "$":
 		return p.parseExpressionStmt()
-	case p.at(token.T_STRING) && p.tokenAt(p.i+1).Type == token.T_COLON:
+	case tt == token.T_STRING && p.typeAt(p.i+1) == token.T_COLON:
 		return p.parseLabelStmt()
 	case p.isNameStart():
 		// Function/const calls and bare names as expression statements.
 		return p.parseExpressionStmt()
-	case p.at(token.T_CONSTANT_ENCAPSED_STRING):
+	case tt == token.T_CONSTANT_ENCAPSED_STRING:
 		return p.parseExpressionStmt()
-	case p.at(token.T_CONSTANT_STRING) && (p.tok().Literal == "\"" || p.tok().Literal == "`"):
+	case tt == token.T_CONSTANT_STRING && (p.tok().Literal == "\"" || p.tok().Literal == "`"):
 		return p.parseExpressionStmt()
-	case p.at(token.T_START_HEREDOC) || p.at(token.T_START_NOWDOC):
+	case tt == token.T_START_HEREDOC || tt == token.T_START_NOWDOC:
 		return p.parseExpressionStmt()
-	case p.at(token.T_SEMICOLON):
+	case tt == token.T_SEMICOLON:
 		return p.intern.Node(KindEmptyStmt, p.bump())
 	default:
 		return nil
@@ -335,14 +391,14 @@ func (p *Parser) isModifierToken(tt token.TokenType) bool {
 
 func (p *Parser) skipModifierTokens(i int) int {
 	for {
-		tt := p.tokenAt(i).Type
+		tt := p.typeAt(i)
 		if tt == token.T_EOF || !p.isModifierToken(tt) {
 			return i
 		}
 		if (tt == token.T_PUBLIC || tt == token.T_PROTECTED || tt == token.T_PRIVATE) &&
-			p.tokenAt(i+1).Type == token.T_LPAREN &&
-			p.tokenAt(i+2).Type == token.T_STRING && p.tokenAt(i+2).Literal == "set" &&
-			p.tokenAt(i+3).Type == token.T_RPAREN {
+			p.typeAt(i+1) == token.T_LPAREN &&
+			p.typeAt(i+2) == token.T_STRING && p.tokenAt(i+2).Literal == "set" &&
+			p.typeAt(i+3) == token.T_RPAREN {
 			i += 4
 			continue
 		}
@@ -352,7 +408,7 @@ func (p *Parser) skipModifierTokens(i int) int {
 
 func (p *Parser) isClassLikeStart() bool {
 	i := p.skipModifierTokens(p.i)
-	switch p.tokenAt(i).Type {
+	switch p.typeAt(i) {
 	case token.T_CLASS, token.T_INTERFACE, token.T_TRAIT, token.T_ENUM:
 		return true
 	default:
@@ -362,17 +418,17 @@ func (p *Parser) isClassLikeStart() bool {
 
 func (p *Parser) isFunctionStart() bool {
 	i := p.skipModifierTokens(p.i)
-	return p.tokenAt(i).Type == token.T_FUNCTION
+	return p.typeAt(i) == token.T_FUNCTION
 }
 
 func (p *Parser) parseModifierList() *GreenNode {
 	var parts []*GreenNode
-	for p.isModifierToken(p.tok().Type) {
-		tt := p.tok().Type
+	for p.isModifierToken(p.currentType()) {
+		tt := p.currentType()
 		if (tt == token.T_PUBLIC || tt == token.T_PROTECTED || tt == token.T_PRIVATE) &&
-			p.tokenAt(p.i+1).Type == token.T_LPAREN &&
-			p.tokenAt(p.i+2).Type == token.T_STRING && p.tokenAt(p.i+2).Literal == "set" &&
-			p.tokenAt(p.i+3).Type == token.T_RPAREN {
+			p.typeAt(p.i+1) == token.T_LPAREN &&
+			p.typeAt(p.i+2) == token.T_STRING && p.tokenAt(p.i+2).Literal == "set" &&
+			p.typeAt(p.i+3) == token.T_RPAREN {
 			parts = append(parts, p.bump())
 			parts = append(parts, p.bump())
 			parts = append(parts, p.bump())
@@ -396,7 +452,7 @@ func (p *Parser) parseModifierList() *GreenNode {
 // A narrower hardcoded allowlist here previously meant such a reference
 // failed to parse at all ("expected T_RBRACKET, got T_ENUM").
 func (p *Parser) isNameStart() bool {
-	tt := p.tok().Type
+	tt := p.currentType()
 	if tt == token.T_NS_SEPARATOR || tt == token.T_NAMESPACE {
 		return true
 	}
@@ -450,10 +506,10 @@ func (p *Parser) parseName() *GreenNode {
 }
 
 func (p *Parser) isPrimitiveType() bool {
-	if p.tok().Type != token.T_STRING && p.tok().Type != token.T_ARRAY &&
-		p.tok().Type != token.T_CALLABLE && p.tok().Type != token.T_MIXED &&
-		p.tok().Type != token.T_NEVER && p.tok().Type != token.T_TRUE &&
-		p.tok().Type != token.T_FALSE && p.tok().Type != token.T_NULL {
+	if p.currentType() != token.T_STRING && p.currentType() != token.T_ARRAY &&
+		p.currentType() != token.T_CALLABLE && p.currentType() != token.T_MIXED &&
+		p.currentType() != token.T_NEVER && p.currentType() != token.T_TRUE &&
+		p.currentType() != token.T_FALSE && p.currentType() != token.T_NULL {
 		return false
 	}
 	switch lowercase(p.tok().Literal) {
@@ -516,7 +572,7 @@ func (p *Parser) parseTypeAtom() *GreenNode {
 		close := p.expect(token.T_RPAREN)
 		return p.intern.Node(KindParenthesizedType, open, inner, close)
 	}
-	if p.at(token.T_CALLABLE) && p.tokenAt(p.i+1).Type == token.T_LPAREN {
+	if p.at(token.T_CALLABLE) && p.typeAt(p.i+1) == token.T_LPAREN {
 		return p.parseCallableType()
 	}
 	if p.isPrimitiveType() && !p.at(token.T_NS_SEPARATOR) {
@@ -609,7 +665,7 @@ func (p *Parser) parseUseClause() *GreenNode {
 	// Group-use prefix ends with `\`; the lexer emits T_BACKSLASH (not
 	// T_NS_SEPARATOR) immediately before `{`.
 	if p.at(token.T_BACKSLASH) || p.at(token.T_NS_SEPARATOR) {
-		if p.tokenAt(p.i+1).Type == token.T_LBRACE {
+		if p.typeAt(p.i+1) == token.T_LBRACE {
 			clauseParts = append(clauseParts, p.bump())
 			clauseParts = append(clauseParts, p.parseUseGroup())
 			return p.intern.Node(KindUseClause, clauseParts...)
@@ -725,7 +781,7 @@ func (p *Parser) parseInterpolatedString() *GreenNode {
 			parts = append(parts, p.bump())
 			break
 		}
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_ENCAPSED_AND_WHITESPACE:
 			parts = append(parts, p.intern.Node(KindStringPart, p.bump()))
 		case token.T_VARIABLE:
@@ -766,7 +822,7 @@ func (p *Parser) parseHeredoc() *GreenNode {
 	var parts []*GreenNode
 	parts = append(parts, start)
 	for !p.at(token.T_EOF) && !p.at(token.T_END_HEREDOC) && !p.at(token.T_END_NOWDOC) {
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_ENCAPSED_AND_WHITESPACE:
 			parts = append(parts, p.intern.Node(KindStringPart, p.bump()))
 		case token.T_VARIABLE:
@@ -830,7 +886,7 @@ func (p *Parser) parseIdentName() *GreenNode {
 }
 
 func (p *Parser) atIdentName() bool {
-	return isContextualIdent(p.tok().Type, p.tok().Literal)
+	return isContextualIdent(p.currentType(), p.tok().Literal)
 }
 
 // isContextualIdent reports whether a token is usable as a PHP identifier in
@@ -868,7 +924,7 @@ func (p *Parser) parseClassLikeDecl() *GreenNode {
 		parts = append(parts, mods)
 	}
 	var kind Kind
-	switch p.tok().Type {
+	switch p.currentType() {
 	case token.T_CLASS:
 		kind = KindClassDecl
 	case token.T_INTERFACE:
@@ -955,6 +1011,7 @@ func (p *Parser) parseBraceDelimitedList(kind Kind, tryItem func() *GreenNode) *
 	var parts []*GreenNode
 	parts = append(parts, p.expect(token.T_LBRACE))
 	for !p.at(token.T_RBRACE) && !p.at(token.T_EOF) {
+		p.discardConsumed()
 		if item := tryItem(); item != nil {
 			parts = append(parts, item)
 			continue
@@ -981,7 +1038,7 @@ func (p *Parser) tryParseMember() *GreenNode {
 	}
 	// Look past modifiers for member kind.
 	i := p.skipModifierTokens(p.i)
-	switch p.tokenAt(i).Type {
+	switch p.typeAt(i) {
 	case token.T_FUNCTION:
 		return p.parseFunctionDecl()
 	case token.T_CONST:
@@ -1128,7 +1185,7 @@ func (p *Parser) parseDeclareStmt() *GreenNode {
 	depth := 1
 	var dirParts []*GreenNode
 	for !p.at(token.T_EOF) && depth > 0 {
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_LPAREN:
 			depth++
 		case token.T_RPAREN:
@@ -1571,7 +1628,7 @@ func (p *Parser) parseUntilCaseSep() *GreenNode {
 		if depth == 0 && (p.at(token.T_COLON) || p.at(token.T_SEMICOLON)) {
 			break
 		}
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_LPAREN, token.T_LBRACKET, token.T_LBRACE:
 			depth++
 		case token.T_RPAREN, token.T_RBRACKET, token.T_RBRACE:
@@ -1602,7 +1659,7 @@ func (p *Parser) parseCaseBody(alt bool) []*GreenNode {
 			continue
 		}
 		// Track nested braces so `case 1: { ... }` does not close the switch.
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_LBRACE:
 			depth++
 		case token.T_RBRACE:
@@ -1675,7 +1732,7 @@ func (p *Parser) parseUntilMatchArmEnd() *GreenNode {
 		if depth == 0 && (p.at(token.T_COMMA) || p.at(token.T_RBRACE)) {
 			break
 		}
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_LPAREN, token.T_LBRACKET, token.T_LBRACE:
 			depth++
 		case token.T_RPAREN, token.T_RBRACKET, token.T_RBRACE:
@@ -1766,7 +1823,7 @@ func (p *Parser) parseClassConstDecl() *GreenNode {
 		parts = append(parts, mods)
 	}
 	parts = append(parts, p.expect(token.T_CONST))
-	if p.isTypeStart() && !(p.at(token.T_STRING) && p.tokenAt(p.i+1).Type == token.T_ASSIGN) {
+	if p.isTypeStart() && !(p.at(token.T_STRING) && p.typeAt(p.i+1) == token.T_ASSIGN) {
 		// Speculative typed const: const Type NAME = ...
 		save := p.i
 		typ := p.parseType()
@@ -1848,10 +1905,10 @@ func (p *Parser) parsePropertyHookList() *GreenNode {
 //	[&] name [( params )] ( ; | => expr ; | { stmts } )
 func (p *Parser) parsePropertyHook() *GreenNode {
 	i := p.i
-	if p.tokenAt(i).Type == token.T_AMPERSAND {
+	if p.typeAt(i) == token.T_AMPERSAND {
 		i++
 	}
-	if p.tokenAt(i).Type != token.T_STRING {
+	if p.typeAt(i) != token.T_STRING {
 		return nil
 	}
 	var parts []*GreenNode
@@ -1890,7 +1947,7 @@ func (p *Parser) parseUntilCommaOrSemi() *GreenNode {
 		if depth == 0 && (p.at(token.T_COMMA) || p.at(token.T_SEMICOLON)) {
 			break
 		}
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_LPAREN, token.T_LBRACKET, token.T_LBRACE:
 			depth++
 		case token.T_RPAREN, token.T_RBRACKET, token.T_RBRACE:
@@ -1970,7 +2027,7 @@ func (p *Parser) nextIsIntersectionType() bool {
 	if !p.at(token.T_AMPERSAND) {
 		return false
 	}
-	next := p.tokenAt(p.i + 1).Type
+	next := p.typeAt(p.i + 1)
 	if next == token.T_EOF || next == token.T_VARIABLE || next == token.T_ELLIPSIS {
 		return false
 	}
@@ -2016,7 +2073,7 @@ func (p *Parser) parseBalancedBlock() *GreenNode {
 		// Count those opens so SkipFunctionBodies does not treat the
 		// interpolation closer as the end of the method/function body
 		// (which would eject later members as top-level functions).
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_LBRACE, token.T_CURLY_OPEN, token.T_DOLLAR_OPEN_CURLY_BRACES:
 			depth++
 		case token.T_RBRACE:

@@ -15,11 +15,7 @@ func greenTokenLiteral(g *GreenNode) string {
 	if g == nil || !g.IsToken() {
 		return ""
 	}
-	tok, ok := g.Token()
-	if !ok {
-		return ""
-	}
-	return tok.Literal
+	return g.token.Literal
 }
 
 func firstGreenTokenLiteral(green *GreenNode, offset int) string {
@@ -59,10 +55,7 @@ func lowerModifiers(n *RedNode) ast.ModifierList {
 		if !g.IsToken() {
 			continue
 		}
-		tok, ok := g.Token()
-		if !ok {
-			continue
-		}
+		tok := g.token
 		switch tok.Type {
 		case token.T_PUBLIC, token.T_PROTECTED, token.T_PRIVATE,
 			token.T_STATIC, token.T_FINAL, token.T_ABSTRACT, token.T_READONLY, token.T_VAR:
@@ -86,8 +79,7 @@ func isTokenType(n *RedNode, tt token.TokenType) bool {
 	if n == nil || n.Green == nil || !n.Green.IsToken() {
 		return false
 	}
-	tok, ok := n.Green.Token()
-	return ok && tok.Type == tt
+	return n.Green.TokenType() == tt
 }
 
 func tokenLiteral(n *RedNode) string {
@@ -95,8 +87,8 @@ func tokenLiteral(n *RedNode) string {
 		return ""
 	}
 	if n.Green != nil && n.Green.IsToken() {
-		tok, ok := n.Green.Token()
-		if ok && tok.Literal != "" {
+		tok := n.Green.token
+		if tok.Literal != "" {
 			return tok.Literal
 		}
 	}

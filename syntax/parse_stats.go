@@ -4,7 +4,7 @@ import "sync/atomic"
 
 var parseInvocations atomic.Uint64
 
-// ParseInvocationCount returns how many times ParseWithContext completed a parse
+// ParseInvocationCount counts full-file parse invocations, including compact parses,
 // since process start or the last ResetParseInvocationCount call.
 func ParseInvocationCount() uint64 { return parseInvocations.Load() }
 

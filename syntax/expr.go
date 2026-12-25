@@ -99,7 +99,7 @@ func isAssignOp(tt token.TokenType) bool {
 }
 
 func (p *Parser) peekType(n int) token.TokenType {
-	return p.tokenAt(p.i + n).Type
+	return p.typeAt(p.i + n)
 }
 
 func (p *Parser) peekLit(n int) string {
@@ -120,7 +120,7 @@ func (p *Parser) parseExprBp(minPrec int) *GreenNode {
 }
 
 func (p *Parser) parsePrefixExpr() *GreenNode {
-	switch p.tok().Type {
+	switch p.currentType() {
 	case token.T_PLUS, token.T_MINUS, token.T_NOT, token.T_TILDE, token.T_AT,
 		token.T_INC, token.T_DEC, token.T_AMPERSAND:
 		op := p.bump()
@@ -246,7 +246,8 @@ func (p *Parser) parseCastExpr() *GreenNode {
 
 func (p *Parser) parseInfixExpr(left *GreenNode, minPrec int) *GreenNode {
 	for {
-		if p.at(token.T_QUESTION) {
+		opTok := p.currentType()
+		if opTok == token.T_QUESTION {
 			prec := precTernary
 			if minPrec > prec {
 				break
@@ -254,11 +255,10 @@ func (p *Parser) parseInfixExpr(left *GreenNode, minPrec int) *GreenNode {
 			left = p.parseTernaryExpr(left)
 			continue
 		}
-		prec, ok := exprPrec(p.tok().Type)
+		prec, ok := exprPrec(opTok)
 		if !ok || prec < minPrec {
 			break
 		}
-		opTok := p.tok().Type
 		op := p.bump()
 		nextMin := prec + 1
 		if exprRightAssoc(opTok) {
@@ -319,7 +319,7 @@ func (p *Parser) parseInstanceofRHS() *GreenNode {
 
 func (p *Parser) parsePostfixExpr(expr *GreenNode) *GreenNode {
 	for {
-		switch p.tok().Type {
+		switch p.currentType() {
 		case token.T_INC, token.T_DEC:
 			expr = p.intern.Node(KindUnaryExpr, expr, p.bump())
 		case token.T_OBJECT_OPERATOR:
@@ -372,7 +372,7 @@ func (p *Parser) parseMemberAccess(expr *GreenNode, kind Kind) *GreenNode {
 }
 
 func (p *Parser) parseMemberName() *GreenNode {
-	switch p.tok().Type {
+	switch p.currentType() {
 	case token.T_STRING, token.T_VARIABLE:
 		return p.bump()
 	case token.T_LBRACE:
@@ -505,7 +505,7 @@ func (p *Parser) parseCallArg() *GreenNode {
 }
 
 func (p *Parser) parsePrimaryExpr() *GreenNode {
-	switch p.tok().Type {
+	switch p.currentType() {
 	case token.T_VARIABLE:
 		v := p.bump()
 		return p.intern.Node(KindVariableExpr, v)

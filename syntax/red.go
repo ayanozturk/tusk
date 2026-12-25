@@ -9,11 +9,13 @@ import (
 
 // File is the red root for a parsed source file.
 type File struct {
-	Source []byte
-	Lines  token.LineTable
-	Green  *GreenNode
-	Tokens []token.Token
-	Root   *RedNode
+	bodies    *sync.Map // document-only cache of lowered function bodies by offset
+	asciiOnly bool      // set only when the entire source is known to be ASCII
+	Source    []byte
+	Lines     token.LineTable
+	Green     *GreenNode
+	Tokens    []token.Token
+	Root      *RedNode
 
 	// runeColCache memoizes the last (line, byteOffsetWithinLine, runeColumn)
 	// computed by positionAt, so a forward pass over many nodes on the same

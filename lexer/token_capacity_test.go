@@ -78,13 +78,38 @@ func TestSampledTokenCapacityBounds(t *testing.T) {
 	}{
 		{"no progress", 1 << 20, 0, 768},
 		{"sparse prefix", 1 << 20, 1 << 19, 1296},
-		{"dense prefix, short tail", 4096, 512, 792},
-		{"oversized dense prefix", maxInt, 512, (maxInt/8 + 16) * 3 / 2},
+		{"dense prefix, short tail", 4096, 512, 1056},
+		{"oversized dense prefix", maxInt, 512, (maxInt/8 + 16) * 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := sampledTokenCapacity(tc.srcLen, tc.consumed, tc.srcLen/8+16); got != tc.want {
 				t.Fatalf("read %d of %d bytes: capacity = %d, want %d", tc.consumed, tc.srcLen, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestTriviaBlockIsolation(t *testing.T) {
+	src := []byte("<?php " + strings.Repeat(" $x /* comment */ ;\n", 80))
+	toks := LexAll(src)
+	l := NewFileBytes(src)
+	for i, tok := range toks {
+		if !reflect.DeepEqual(tok, l.NextToken()) {
+			t.Fatalf("trivia differs at token %d", i)
+		}
+		if cap(tok.LeadingTrivia) != len(tok.LeadingTrivia) {
+			t.Fatal("append could overwrite adjacent trivia")
+		}
+	}
+}
+
+func TestIdentifierColumnsAndOwnedText(t *testing.T) {
+	for _, name := range []string{"Ab0_9éXyz", "xyz\xffTail", strings.Repeat("a", 4095), strings.Repeat("b", 4100)} {
+		src := []byte("<?php $" + name + ";")
+		toks := LexAll(src)
+		clear(src)
+		if len(toks) != 4 || toks[1].Literal != "$"+name || toks[2].Pos.Column != 8+len([]rune(name)) || toks[2].Pos.Offset != 7+len(name) {
+			t.Fatalf("wrong spelling or position after %d bytes: %+v", len(name), toks)
+		}
 	}
 }
