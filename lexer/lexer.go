@@ -37,6 +37,7 @@ type Lexer struct {
 	window      string
 	windowStart int
 	triviaBlock []token.Token
+	triviaArena *triviaArena
 	input       []byte
 	lines       token.LineTable
 	pos         int
@@ -293,10 +294,17 @@ func (l *Lexer) SkipBalancedCurlyBlock() bool {
 // skipped without counting interior braces, matching Zend brace matching for
 // function/method bodies without allocating body-interior tokens.
 func (l *Lexer) SkipBalancedCurlyBlockWithEnd() (token.Position, bool) {
+	return l.SkipBalancedBlockWithEnd('{', '}')
+}
+
+// SkipBalancedBlockWithEnd advances through a balanced open/close delimiter
+// span (e.g. '{'/'}', '['/']', '('/')') without allocating interior tokens,
+// respecting PHP strings, comments, heredocs, and inline HTML.
+func (l *Lexer) SkipBalancedBlockWithEnd(open, close rune) (token.Position, bool) {
 	// Drop any peeked token so the byte cursor matches real input.
 	l.hasPeeked = false
 	depth := 0
-	if l.char != '{' {
+	if l.char != open {
 		depth = 1
 	}
 	for !l.atEOF() {
@@ -332,9 +340,9 @@ func (l *Lexer) SkipBalancedCurlyBlockWithEnd() (token.Position, bool) {
 				l.skipCloseTagAndInlineHTML()
 				continue
 			}
-		case '{':
+		case open:
 			depth++
-		case '}':
+		case close:
 			depth--
 			l.readChar()
 			if depth == 0 {
@@ -988,7 +996,22 @@ func sampledTokenCapacity(srcLen, consumed, sizeHint int) int {
 func NewFileStream(src []byte) *Lexer {
 	l := NewFileBytes(src)
 	l.bulk = true
+	l.triviaArena = acquireTriviaArena()
 	return l
+}
+
+// Release returns reusable trivia slab buffers acquired by NewFileStream to an
+// internal pool. Callers must not access tokens previously returned by this
+// lexer after calling Release. Calling Release on a non-stream or already
+// released lexer is a no-op.
+func (l *Lexer) Release() {
+	if l == nil || l.triviaArena == nil {
+		return
+	}
+	a := l.triviaArena
+	l.triviaArena = nil
+	l.triviaBlock = nil
+	a.release()
 }
 
 // LexAll returns every significant token with trivia attached, through T_EOF.

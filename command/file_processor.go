@@ -224,7 +224,8 @@ func processFileForStyle(file string, rules []string, matcher *overrides.Compile
 }
 
 func parseAndAnalyzeStyleFile(path string, content []byte, rules []string, matcher *overrides.Compiled, project *analyse.ProjectIndex) parseAnalysisResult {
-	nodes, res := syntax.ParseAndLower(content)
+	nodes, res := syntax.ParseCompactAndLower(content)
+	defer res.Release()
 	parseErrors := syntaxDiagnosticStrings(content, res.Diagnostics)
 	if len(parseErrors) > 0 {
 		return parseAnalysisResult{errors: len(parseErrors)}

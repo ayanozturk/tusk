@@ -13,7 +13,7 @@ func checkSymbolOnNode(filename string, node ast.Node, class *ast.ClassNode, cur
 		if className == "" || isSpecialClassName(className) {
 			return
 		}
-		resolved, ok := ctx.Resolver.ResolveClass(className)
+		resolved, ok := resolveClassView(ctx.Resolver, className)
 		if !ok {
 			if guards.hasClass(className) {
 				return
@@ -50,7 +50,7 @@ func checkSymbolOnNode(filename string, node ast.Node, class *ast.ClassNode, cur
 			if isSpecialClassName(resolvedClass) {
 				return
 			}
-			if _, ok := ctx.Resolver.ResolveClass(resolvedClass); !ok {
+			if _, ok := resolveClassView(ctx.Resolver, resolvedClass); !ok {
 				if guards.hasClass(resolvedClass) {
 					return
 				}
@@ -96,7 +96,7 @@ func checkSymbolOnNode(filename string, node ast.Node, class *ast.ClassNode, cur
 			}
 			method, ok := resolveMethodView(ctx.Resolver, className, n.Method)
 			if !ok {
-				if resolvedClass, classOK := ctx.Resolver.ResolveClass(className); classOK && resolvedClass.Kind == "trait" {
+				if resolvedClass, classOK := resolveClassView(ctx.Resolver, className); classOK && resolvedClass.Kind == "trait" {
 					return
 				}
 				if guards.hasMethod(className, n.Method) {
@@ -130,7 +130,7 @@ func checkSymbolOnNode(filename string, node ast.Node, class *ast.ClassNode, cur
 		if isSpecialClassName(className) || strings.HasPrefix(className, "$") {
 			return
 		}
-		resolvedClass, ok := ctx.Resolver.ResolveClass(className)
+		resolvedClass, ok := resolveClassView(ctx.Resolver, className)
 		if !ok {
 			if n.Const == "class" {
 				return
@@ -187,7 +187,7 @@ func checkSymbolOnNode(filename string, node ast.Node, class *ast.ClassNode, cur
 			if classHasMagicMember(ctx.Resolver, className, "__get") && !analysisLevelAtLeast(ctx, 1) {
 				return
 			}
-			if resolvedClass, classOK := ctx.Resolver.ResolveClass(className); classOK && resolvedClass.Kind == "trait" {
+			if resolvedClass, classOK := resolveClassView(ctx.Resolver, className); classOK && resolvedClass.Kind == "trait" {
 				return
 			}
 			*issues = append(*issues, issueSpan(filename, n, level0SymbolsCode, fmt.Sprintf("Access to an undefined property %s::$%s.", className, n.Property)))
@@ -225,7 +225,7 @@ func enumCaseReceiverClassName(object ast.Node, class *ast.ClassNode, ft FileTyp
 	if isSpecialClassName(className) || strings.HasPrefix(className, "$") {
 		return ""
 	}
-	resolved, ok := ctx.Resolver.ResolveClass(className)
+	resolved, ok := resolveClassView(ctx.Resolver, className)
 	if !ok || resolved.Kind != "enum" {
 		return ""
 	}

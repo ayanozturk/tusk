@@ -3,12 +3,19 @@ package analyse
 import (
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 )
 
 const (
-	identLowerCacheMaxEntries  = 8192
-	identLowerCacheMaxKeyBytes = 1 << 19
+	identLowerCacheMaxEntries     = 8192
+	identLowerCacheMaxKeyBytes    = 1 << 19
+	identLowerSyncCacheMaxEntries = 131072
+)
+
+var (
+	identLowerSyncCache sync.Map
+	identLowerSyncCount atomic.Int32
 )
 
 type boundedStringCache struct {
@@ -96,8 +103,7 @@ func (c *shardedStringCache) store(key, value string) {
 
 // asciiLowerIdent lowercases PHP identifiers without the unicode.ToLower
 // tables. Non-ASCII input falls back to strings.ToLower. Already-lowercase
-// ASCII is returned unchanged and does not allocate. Mixed-case ASCII results
-// are interned so repeated lookups reuse one lowered string.
+// ASCII is returned unchanged and does not allocate.
 func asciiLowerIdent(s string) string {
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -105,11 +111,13 @@ func asciiLowerIdent(s string) string {
 			return strings.ToLower(s)
 		}
 		if c >= 'A' && c <= 'Z' {
-			if cached, ok := identLowerCache.load(s); ok {
-				return cached
+			if len(s) <= 128 {
+				if cached, ok := identLowerSyncCache.Load(s); ok {
+					return cached.(string)
+				}
 			}
 			b := make([]byte, len(s))
-			copy(b, s)
+			copy(b, s[:i])
 			b[i] = c + ('a' - 'A')
 			for j := i + 1; j < len(s); j++ {
 				cj := s[j]
@@ -118,11 +126,17 @@ func asciiLowerIdent(s string) string {
 				}
 				if cj >= 'A' && cj <= 'Z' {
 					b[j] = cj + ('a' - 'A')
+				} else {
+					b[j] = cj
 				}
 			}
-			lowered := bytesAsString(b)
-			identLowerCache.store(s, lowered)
-			return lowered
+			lower := bytesAsString(b)
+			if len(s) <= 128 && identLowerSyncCount.Load() < identLowerSyncCacheMaxEntries {
+				if _, loaded := identLowerSyncCache.LoadOrStore(s, lower); !loaded {
+					identLowerSyncCount.Add(1)
+				}
+			}
+			return lower
 		}
 	}
 	return s

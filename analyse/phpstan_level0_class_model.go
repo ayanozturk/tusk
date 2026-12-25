@@ -27,7 +27,7 @@ func appendClassModelOnNode(filename string, node ast.Node, ft FileTypeContext, 
 		}
 		if n.Extends != "" {
 			parentName := ft.resolveClassLike(n.Extends)
-			if parent, ok := ctx.Resolver.ResolveClass(parentName); !ok {
+			if parent, ok := resolveClassView(ctx.Resolver, parentName); !ok {
 				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s extends unknown class %s.", className, parentName)))
 			} else if parent.Kind != "class" {
 				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s extends %s %s.", className, parent.Kind, parent.Name)))
@@ -46,7 +46,7 @@ func appendClassModelOnNode(filename string, node ast.Node, ft FileTypeContext, 
 		}
 		for _, implemented := range n.Implements {
 			ifaceName := ft.resolveClassLike(implemented)
-			if iface, ok := ctx.Resolver.ResolveClass(ifaceName); !ok {
+			if iface, ok := resolveClassView(ctx.Resolver, ifaceName); !ok {
 				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s implements unknown interface %s.", className, ifaceName)))
 			} else if iface.Kind != "interface" {
 				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s implements %s %s.", className, iface.Kind, iface.Name)))
@@ -61,7 +61,7 @@ func appendClassModelOnNode(filename string, node ast.Node, ft FileTypeContext, 
 		interfaceName := ft.resolveClassLike(n.Name)
 		for _, parent := range n.Extends {
 			parentName := ft.resolveClassLike(parent)
-			if resolved, ok := ctx.Resolver.ResolveClass(parentName); !ok {
+			if resolved, ok := resolveClassView(ctx.Resolver, parentName); !ok {
 				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Interface %s extends unknown interface %s.", interfaceName, parentName)))
 			} else if resolved.Kind != "interface" {
 				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Interface %s extends %s %s.", interfaceName, resolved.Kind, resolved.Name)))
@@ -71,7 +71,7 @@ func appendClassModelOnNode(filename string, node ast.Node, ft FileTypeContext, 
 	case *ast.TraitUseNode:
 		for _, trait := range n.Traits {
 			traitName := ft.resolveClassLike(trait)
-			if resolved, ok := ctx.Resolver.ResolveClass(traitName); !ok {
+			if resolved, ok := resolveClassView(ctx.Resolver, traitName); !ok {
 				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Trait %s not found.", traitName)))
 			} else if resolved.Kind != "trait" {
 				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("%s %s used as trait.", titleKind(resolved.Kind), resolved.Name)))
@@ -170,7 +170,7 @@ func checkReadonlyClassProperties(filename, className string, class *ast.ClassNo
 		}
 		if class.Extends != "" {
 			parentName := ""
-			if resolved, ok := ctx.Resolver.ResolveClass(className); ok && len(resolved.Extends) > 0 {
+			if resolved, ok := resolveClassView(ctx.Resolver, className); ok && len(resolved.Extends) > 0 {
 				parentName = resolved.Extends[0]
 			}
 			if parentName == "" {
@@ -302,7 +302,7 @@ func finalMethodInAncestorsSeen(resolver SymbolResolver, className, methodName s
 		return ResolvedMethod{}, false
 	}
 	seen[key] = struct{}{}
-	class, ok := resolver.ResolveClass(className)
+	class, ok := resolveClassView(resolver, className)
 	if !ok {
 		return ResolvedMethod{}, false
 	}
@@ -330,7 +330,7 @@ func finalConstantInAncestorsSeen(resolver SymbolResolver, className, constName 
 		return ResolvedConstant{}, false
 	}
 	seen[key] = struct{}{}
-	class, ok := resolver.ResolveClass(className)
+	class, ok := resolveClassView(resolver, className)
 	if !ok {
 		return ResolvedConstant{}, false
 	}
@@ -358,12 +358,12 @@ func consistentConstructorInAncestorsSeen(resolver SymbolResolver, className str
 		return ResolvedMethod{}, false
 	}
 	seen[key] = struct{}{}
-	class, ok := resolver.ResolveClass(className)
+	class, ok := resolveClassView(resolver, className)
 	if !ok {
 		return ResolvedMethod{}, false
 	}
 	for _, parent := range class.Extends {
-		if parentClass, ok := resolver.ResolveClass(parent); ok && parentClass.ConsistentConstructor {
+		if parentClass, ok := resolveClassView(resolver, parent); ok && parentClass.ConsistentConstructor {
 			constructor, ok := resolveOwnMethodView(resolver, parent, "__construct")
 			if !ok {
 				constructor = ResolvedMethod{Name: "__construct", DeclaringClass: parent, Visibility: "public"}
@@ -426,7 +426,7 @@ func checkRequiredMethodImplementations(filename, className string, pos ast.Posi
 	if resolver == nil {
 		return
 	}
-	class, ok := resolver.ResolveClass(className)
+	class, ok := resolveClassView(resolver, className)
 	if !ok || class.Kind != "class" {
 		return
 	}
@@ -509,7 +509,7 @@ func collectAbstractMethodsSeen(resolver SymbolResolver, className string, out m
 		return
 	}
 	seen[key] = struct{}{}
-	class, ok := resolver.ResolveClass(className)
+	class, ok := resolveClassView(resolver, className)
 	if !ok {
 		return
 	}
@@ -537,7 +537,7 @@ func collectUnimplementedParentAbstractMethodsSeen(resolver SymbolResolver, clas
 		return
 	}
 	seen[key] = struct{}{}
-	class, ok := resolver.ResolveClass(className)
+	class, ok := resolveClassView(resolver, className)
 	if !ok || class.Kind != "class" {
 		return
 	}

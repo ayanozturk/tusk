@@ -330,7 +330,7 @@ func enumCaseReturnMatches(declared Type, expr ast.Node, scope *functionScope, c
 	if !strings.EqualFold(className, expectedEnum) || !strings.EqualFold(fetch.Const, expectedCase) {
 		return false
 	}
-	class, ok := ctx.Resolver.ResolveClass(className)
+	class, ok := resolveClassView(ctx.Resolver, className)
 	if !ok || class.Kind != "enum" {
 		return false
 	}
@@ -960,7 +960,7 @@ func enumValuePropertyHasNonEmptyCases(expr ast.Node, scope *functionScope, ctx 
 	if !ok {
 		return false
 	}
-	class, ok := ctx.Resolver.ResolveClass(className)
+	class, ok := resolveClassView(ctx.Resolver, className)
 	if !ok || class.Kind != "enum" {
 		return false
 	}
@@ -1405,7 +1405,7 @@ func phpDocConditionalTestTypesAreKnown(raw string, typeCtx FileTypeContext, ctx
 		if ctx == nil || ctx.Resolver == nil {
 			return false
 		}
-		if _, known := ctx.Resolver.ResolveClass(name); !known {
+		if _, known := resolveClassView(ctx.Resolver, name); !known {
 			return false
 		}
 	}
@@ -1691,7 +1691,7 @@ func newFunctionScopeWithContext(ctx *AnalysisContext, class *ast.ClassNode, fn 
 			} else {
 				// Also check if the param type itself is a class that has generic parents
 				if className, ok := paramType.SingleClassName(); ok && ctx != nil && ctx.Resolver != nil {
-					if resolvedClass, ok := ctx.Resolver.ResolveClass(className); ok && len(resolvedClass.GenericParents) > 0 {
+					if resolvedClass, ok := resolveClassView(ctx.Resolver, className); ok && len(resolvedClass.GenericParents) > 0 {
 						// For now, just store the first generic parent as the primary generics
 						// This handles cases like UserRepository(extends Repository<User>)
 						if len(resolvedClass.GenericParents) > 0 {
@@ -1721,7 +1721,7 @@ func inheritedMethodParameterType(ctx *AnalysisContext, className, methodName st
 		return ""
 	}
 	seen[key] = struct{}{}
-	class, ok := ctx.Resolver.ResolveClass(className)
+	class, ok := resolveClassView(ctx.Resolver, className)
 	if !ok {
 		return ""
 	}
@@ -2999,7 +2999,7 @@ func inferClassConstFetchType(node *ast.ClassConstFetchNode, scope *functionScop
 	if ctx == nil || ctx.Resolver == nil || className == "" || isSpecialClassName(className) {
 		return MixedType()
 	}
-	if class, ok := ctx.Resolver.ResolveClass(className); ok && class.Kind == "enum" {
+	if class, ok := resolveClassView(ctx.Resolver, className); ok && class.Kind == "enum" {
 		if _, ok := ctx.Resolver.ResolveConstant(class.Name, node.Const); ok {
 			return ParseType(class.Name)
 		}
@@ -3073,7 +3073,7 @@ func inferBackedEnumCaseValueType(expr ast.Node, scope *functionScope, ctx *Anal
 	if className == "" {
 		return EmptyType()
 	}
-	class, ok := ctx.Resolver.ResolveClass(className)
+	class, ok := resolveClassView(ctx.Resolver, className)
 	if !ok || class.Kind != "enum" {
 		return EmptyType()
 	}
@@ -3293,10 +3293,30 @@ func templateNameFromParamType(raw, methodReturnType string, ctx *AnalysisContex
 
 func templateNameFromCallableParamType(raw string, ctx *AnalysisContext) string {
 	raw = strings.TrimSpace(raw)
-	if raw == "" {
+	if raw == "" || !strings.ContainsAny(raw, "(<") {
 		return ""
 	}
-	for _, part := range splitTopLevelTypes(raw, '|') {
+	parts := splitTopLevelTypesMulti(raw, '|')
+	if parts == nil {
+		part := stripBalancedOuterTypeParens(raw)
+		if ret := rawCallableReturnType(part); ret != "" {
+			if name := openTemplateParamName(ret, ctx); name != "" {
+				return name
+			}
+			if instance, ok := parseExactGenericTypeFromString(ret); ok && len(instance.TypeArguments) == 1 {
+				if name := openTemplateParamName(instance.TypeArguments[0], ctx); name != "" {
+					return name
+				}
+			}
+		}
+		if instance, ok := parseExactGenericTypeFromString(part); ok && len(instance.TypeArguments) == 1 {
+			if name := openTemplateParamName(instance.TypeArguments[0], ctx); name != "" {
+				return name
+			}
+		}
+		return ""
+	}
+	for _, part := range parts {
 		part = stripBalancedOuterTypeParens(strings.TrimSpace(part))
 		if ret := rawCallableReturnType(part); ret != "" {
 			if name := openTemplateParamName(ret, ctx); name != "" {
@@ -3318,10 +3338,17 @@ func templateNameFromCallableParamType(raw string, ctx *AnalysisContext) string 
 }
 
 func rawCallableReturnType(raw string) string {
+	if strings.IndexByte(raw, '(') < 0 {
+		return ""
+	}
 	raw = stripBalancedOuterTypeParens(strings.TrimSpace(raw))
-	parts := splitTopLevelTypes(raw, '|')
-	if len(parts) == 0 {
-		parts = []string{raw}
+	parts := splitTopLevelTypesMulti(raw, '|')
+	if parts == nil {
+		_, current, ok := phpDocCallableSignature(raw)
+		if !ok {
+			return ""
+		}
+		return current
 	}
 	result := ""
 	for _, part := range parts {
@@ -3341,7 +3368,7 @@ func genericParentBinding(resolver SymbolResolver, className, methodName string)
 	if resolver == nil {
 		return "", nil
 	}
-	resolvedClass, ok := resolver.ResolveClass(className)
+	resolvedClass, ok := resolveClassView(resolver, className)
 	if !ok || len(resolvedClass.GenericParents) == 0 {
 		return "", nil
 	}
@@ -3382,7 +3409,7 @@ func isBindableClassStringTemplate(name, methodReturnType string, ctx *AnalysisC
 		return false
 	}
 	if ctx != nil && ctx.Resolver != nil {
-		if _, ok := ctx.Resolver.ResolveClass(name); ok {
+		if _, ok := resolveClassView(ctx.Resolver, name); ok {
 			return false
 		}
 	}

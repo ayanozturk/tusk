@@ -54,7 +54,7 @@ func checkTypeReferenceOnNode(filename string, node ast.Node, ft FileTypeContext
 	case *ast.CatchNode:
 		for _, catchType := range n.Types {
 			name := ft.resolveClassLike(catchType)
-			resolved, ok := ctx.Resolver.ResolveClass(name)
+			resolved, ok := resolveClassView(ctx.Resolver, name)
 			if !ok {
 				if guards.hasClass(name) {
 					continue
@@ -68,7 +68,7 @@ func checkTypeReferenceOnNode(filename string, node ast.Node, ft FileTypeContext
 		}
 	case *ast.AttributeNode:
 		name := ft.resolveClassLike(n.Name)
-		_, ok := ctx.Resolver.ResolveClass(name)
+		_, ok := resolveClassView(ctx.Resolver, name)
 		if !ok {
 			if guards.hasClass(name) {
 				return
@@ -84,7 +84,7 @@ func checkTypeReference(filename string, pos ast.Position, subject, raw string, 
 		if isSpecialClassName(name) {
 			continue
 		}
-		if _, ok := ctx.Resolver.ResolveClass(name); !ok {
+		if _, ok := resolveClassView(ctx.Resolver, name); !ok {
 			if guards.hasClass(name) {
 				continue
 			}

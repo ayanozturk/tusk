@@ -3,6 +3,7 @@ package syntax
 import (
 	"encoding/binary"
 	"strconv"
+	"sync"
 	"unsafe"
 
 	"github.com/ayanozturk/tusk/token"
@@ -340,8 +341,12 @@ func (g *GreenNode) IsToken() bool {
 
 // Interner deduplicates identical position-independent green subtrees.
 // src is the owned file buffer used to fingerprint token text when Literal is empty.
+// When skipIntern is true, one-shot parses bypass hash-consing maps and allocate
+// directly from contiguous slabs for lower CPU and allocation overhead.
 type Interner struct {
 	src            []byte
+	skipIntern     bool
+	slabSize       int
 	nodes          map[string]*GreenNode
 	composites     map[uint64]*GreenNode
 	collisions     map[uint64][]*GreenNode
@@ -351,7 +356,159 @@ type Interner struct {
 	trivia []greenTrivia
 	greens []GreenNode
 	edges  []*GreenNode
-	keyBuf []byte // reused for Token/OpaqueSpan keys; lookup via string(buf) avoids hit alloc
+	arena  *fastArena // optional reusable slab arena for one-shot parses
+	keyBuf []byte     // reused for Token/OpaqueSpan keys; lookup via string(buf) avoids hit alloc
+}
+
+const (
+	arenaGreenSlabSize  = 256 // 256 * 64B = 16 KB (fits in lock-free mcache)
+	arenaTokenSlabSize  = 256 // 256 * 48B = 12 KB
+	arenaTriviaSlabSize = 512 // 512 * 24B = 12 KB
+	arenaEdgeSlabSize   = 512 // 512 * 8B  = 4 KB
+	arenaMaxPooledSlabs = 64  // cap retained slabs per worker arena
+)
+
+type fastArena struct {
+	greenSlabs  [][]GreenNode
+	tokenSlabs  [][]greenToken
+	triviaSlabs [][]greenTrivia
+	edgeSlabs   [][]*GreenNode
+	gIdx        int
+	tIdx        int
+	trIdx       int
+	eIdx        int
+}
+
+var fastArenaPool = sync.Pool{
+	New: func() any {
+		return &fastArena{}
+	},
+}
+
+func acquireFastArena() *fastArena {
+	return fastArenaPool.Get().(*fastArena)
+}
+
+func (a *fastArena) nextGreens() []GreenNode {
+	if a.gIdx < len(a.greenSlabs) {
+		s := a.greenSlabs[a.gIdx]
+		a.gIdx++
+		return s
+	}
+	s := make([]GreenNode, arenaGreenSlabSize)
+	a.greenSlabs = append(a.greenSlabs, s)
+	a.gIdx++
+	return s
+}
+
+func (a *fastArena) nextTokens() []greenToken {
+	if a.tIdx < len(a.tokenSlabs) {
+		s := a.tokenSlabs[a.tIdx]
+		a.tIdx++
+		return s
+	}
+	s := make([]greenToken, arenaTokenSlabSize)
+	a.tokenSlabs = append(a.tokenSlabs, s)
+	a.tIdx++
+	return s
+}
+
+func (a *fastArena) nextTrivia(minSize int) []greenTrivia {
+	if minSize <= arenaTriviaSlabSize && a.trIdx < len(a.triviaSlabs) {
+		s := a.triviaSlabs[a.trIdx]
+		a.trIdx++
+		return s
+	}
+	if minSize > arenaTriviaSlabSize {
+		return make([]greenTrivia, minSize)
+	}
+	s := make([]greenTrivia, arenaTriviaSlabSize)
+	a.triviaSlabs = append(a.triviaSlabs, s)
+	a.trIdx++
+	return s
+}
+
+func (a *fastArena) nextEdges(minSize int) []*GreenNode {
+	if minSize <= arenaEdgeSlabSize && a.eIdx < len(a.edgeSlabs) {
+		s := a.edgeSlabs[a.eIdx]
+		a.eIdx++
+		return s
+	}
+	if minSize > arenaEdgeSlabSize {
+		return make([]*GreenNode, minSize)
+	}
+	s := make([]*GreenNode, arenaEdgeSlabSize)
+	a.edgeSlabs = append(a.edgeSlabs, s)
+	a.eIdx++
+	return s
+}
+
+func (a *fastArena) release() {
+	if a == nil {
+		return
+	}
+	if len(a.greenSlabs) > arenaMaxPooledSlabs {
+		clear(a.greenSlabs[arenaMaxPooledSlabs:])
+		a.greenSlabs = a.greenSlabs[:arenaMaxPooledSlabs]
+	}
+	for i := 0; i < min(a.gIdx, len(a.greenSlabs)); i++ {
+		clear(a.greenSlabs[i])
+	}
+	a.gIdx = 0
+
+	if len(a.tokenSlabs) > arenaMaxPooledSlabs {
+		clear(a.tokenSlabs[arenaMaxPooledSlabs:])
+		a.tokenSlabs = a.tokenSlabs[:arenaMaxPooledSlabs]
+	}
+	for i := 0; i < min(a.tIdx, len(a.tokenSlabs)); i++ {
+		clear(a.tokenSlabs[i])
+	}
+	a.tIdx = 0
+
+	if len(a.triviaSlabs) > arenaMaxPooledSlabs {
+		clear(a.triviaSlabs[arenaMaxPooledSlabs:])
+		a.triviaSlabs = a.triviaSlabs[:arenaMaxPooledSlabs]
+	}
+	for i := 0; i < min(a.trIdx, len(a.triviaSlabs)); i++ {
+		clear(a.triviaSlabs[i])
+	}
+	a.trIdx = 0
+
+	if len(a.edgeSlabs) > arenaMaxPooledSlabs {
+		clear(a.edgeSlabs[arenaMaxPooledSlabs:])
+		a.edgeSlabs = a.edgeSlabs[:arenaMaxPooledSlabs]
+	}
+	for i := 0; i < min(a.eIdx, len(a.edgeSlabs)); i++ {
+		clear(a.edgeSlabs[i])
+	}
+	a.eIdx = 0
+
+	fastArenaPool.Put(a)
+}
+
+func initialSlabSize(srcLen int) int {
+	s := srcLen / 32
+	if s < 16 {
+		return 16
+	}
+	if s > 256 {
+		return 256
+	}
+	return s
+}
+
+func (in *Interner) nextSlabSize(minSize int) int {
+	s := in.slabSize
+	if s < 16 {
+		s = 32
+	}
+	if s < 256 {
+		in.slabSize = min(256, s*2)
+	}
+	if s < minSize {
+		return minSize
+	}
+	return s
 }
 
 func NewInterner(src []byte) *Interner {
@@ -363,8 +520,18 @@ func newInterner(src []byte, count int) *Interner {
 	count = min(count, 16384)
 	return &Interner{
 		src:        src,
+		slabSize:   initialSlabSize(len(src)),
 		nodes:      make(map[string]*GreenNode, count/4),
 		composites: make(map[uint64]*GreenNode, count/3),
+	}
+}
+
+func newFastInterner(src []byte) *Interner {
+	return &Interner{
+		src:        src,
+		skipIntern: true,
+		slabSize:   initialSlabSize(len(src)),
+		arena:      acquireFastArena(),
 	}
 }
 
@@ -377,6 +544,17 @@ var opaqueSpanSentinel = greenToken{Type: token.T_INLINE_HTML}
 func (in *Interner) OpaqueSpanToken(width int) *GreenNode {
 	if width < 0 {
 		width = 0
+	}
+	if in.skipIntern {
+		n := in.newGreen()
+		*n = GreenNode{
+			kind:            KindToken,
+			width:           width,
+			token:           &opaqueSpanSentinel,
+			contentStartRel: 0,
+			contentEndRel:   width,
+		}
+		return n
 	}
 	b := in.keyBuf[:0]
 	need := 2 + 20
@@ -403,7 +581,11 @@ func (in *Interner) OpaqueSpanToken(width int) *GreenNode {
 
 func (in *Interner) newGreen() *GreenNode {
 	if len(in.greens) == 0 {
-		in.greens = make([]GreenNode, 32)
+		if in.arena != nil {
+			in.greens = in.arena.nextGreens()
+		} else {
+			in.greens = make([]GreenNode, in.nextSlabSize(16))
+		}
 	}
 	n := &in.greens[0]
 	in.greens = in.greens[1:]
@@ -419,6 +601,13 @@ func (in *Interner) Token(tok token.Token) *GreenNode {
 // while looking it up and only copy fields for a new leaf.
 func (in *Interner) internToken(tok *token.Token) *GreenNode {
 	w := tok.Width() + triviaWidth(tok.LeadingTrivia) + triviaWidth(tok.TrailingTrivia)
+	if in.skipIntern {
+		t := in.storeToken(tok)
+		startRel, endRel := greenTokenContentBounds(w, t)
+		n := in.newGreen()
+		*n = GreenNode{kind: KindToken, width: w, token: t, contentStartRel: startRel, contentEndRel: endRel}
+		return n
+	}
 	in.buildTokenKey(tok, w)
 	if n, ok := in.nodes[string(in.keyBuf)]; ok {
 		return n
@@ -441,6 +630,36 @@ func (in *Interner) Missing(tok token.Token) *GreenNode {
 }
 
 func (in *Interner) Node(kind Kind, children ...*GreenNode) *GreenNode {
+	if in.skipIntern {
+		w := 0
+		contentStartRel := 0
+		hasContentStart := false
+		for _, c := range children {
+			if c != nil {
+				w += c.width
+				if !hasContentStart {
+					contentStartRel = c.contentStartRel
+					hasContentStart = true
+				}
+			}
+		}
+		var ch []*GreenNode
+		if size := len(children); size > 0 {
+			if len(in.edges) < size {
+				if in.arena != nil {
+					in.edges = in.arena.nextEdges(size)
+				} else {
+					in.edges = make([]*GreenNode, in.nextSlabSize(size)*2)
+				}
+			}
+			ch = in.edges[:size:size]
+			copy(ch, children)
+			in.edges = in.edges[size:]
+		}
+		n := in.newGreen()
+		*n = GreenNode{kind: kind, width: w, children: ch, contentStartRel: contentStartRel, contentEndRel: w}
+		return n
+	}
 	w := 0
 	h := uint64(14695981039346656037)
 	h ^= uint64(kind)
@@ -484,7 +703,7 @@ func (in *Interner) Node(kind Kind, children ...*GreenNode) *GreenNode {
 	var ch []*GreenNode
 	if size := len(children); size > 0 {
 		if len(in.edges) < size {
-			in.edges = make([]*GreenNode, max(128, size))
+			in.edges = make([]*GreenNode, max(512, size))
 		}
 		ch = in.edges[:size:size]
 		copy(ch, children)
@@ -521,10 +740,10 @@ type greenTrivia struct {
 }
 
 type greenToken struct {
-	Type    token.TokenType
 	Literal string
 	trivia  []greenTrivia
-	leading int
+	leading int32
+	Type    token.TokenType
 }
 
 func expandTrivia(items []greenTrivia) []token.Token {
@@ -541,16 +760,25 @@ func expandTrivia(items []greenTrivia) []token.Token {
 
 func (in *Interner) storeToken(tok *token.Token) *greenToken {
 	if len(in.tokens) == 0 {
-		in.tokens = make([]greenToken, 32)
+		if in.arena != nil {
+			in.tokens = in.arena.nextTokens()
+		} else {
+			in.tokens = make([]greenToken, in.nextSlabSize(16))
+		}
 	}
 	t := &in.tokens[0]
 	in.tokens = in.tokens[1:]
 	t.Type, t.Literal = tok.Type, tok.Literal
-	t.leading = len(tok.LeadingTrivia)
-	size := t.leading + len(tok.TrailingTrivia)
+	leading := len(tok.LeadingTrivia)
+	t.leading = int32(leading)
+	size := leading + len(tok.TrailingTrivia)
 	if size > 0 {
 		if len(in.trivia) < size {
-			in.trivia = make([]greenTrivia, max(32, size))
+			if in.arena != nil {
+				in.trivia = in.arena.nextTrivia(size)
+			} else {
+				in.trivia = make([]greenTrivia, in.nextSlabSize(size))
+			}
 		}
 		t.trivia = in.trivia[:size:size]
 		in.trivia = in.trivia[size:]
@@ -560,7 +788,7 @@ func (in *Interner) storeToken(tok *token.Token) *greenToken {
 		}
 		for i := range tok.TrailingTrivia {
 			tr := &tok.TrailingTrivia[i]
-			t.trivia[t.leading+i] = greenTrivia{tr.Type, tr.Literal}
+			t.trivia[leading+i] = greenTrivia{tr.Type, tr.Literal}
 		}
 	}
 	return t

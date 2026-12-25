@@ -376,7 +376,7 @@ func expandUnboundClassTemplatesExcept(raw, className string, ctx *AnalysisConte
 	if raw == "" || ctx == nil || ctx.Resolver == nil || className == "" {
 		return raw
 	}
-	class, ok := ctx.Resolver.ResolveClass(className)
+	class, ok := resolveClassView(ctx.Resolver, className)
 	if !ok || len(class.TemplateParams) == 0 {
 		return raw
 	}
@@ -414,7 +414,7 @@ func unboundTemplateArgNames(typeArgs []string, ctx *AnalysisContext) map[string
 			continue
 		}
 		if ctx != nil && ctx.Resolver != nil {
-			if _, ok := ctx.Resolver.ResolveClass(arg); ok {
+			if _, ok := resolveClassView(ctx.Resolver, arg); ok {
 				continue
 			}
 		}
@@ -434,7 +434,7 @@ func classTemplatePreserveSet(scope *functionScope, ctx *AnalysisContext) map[st
 	if scope == nil || ctx == nil || ctx.Resolver == nil || scope.className == "" {
 		return nil
 	}
-	class, ok := ctx.Resolver.ResolveClass(scope.className)
+	class, ok := resolveClassView(ctx.Resolver, scope.className)
 	if !ok || len(class.TemplateParams) == 0 {
 		return nil
 	}
@@ -475,17 +475,17 @@ func normalizeTemplateAwareTypeExpression(raw string, ctx FileTypeContext, templ
 	if projected, ok := resolvePHPDocKeyValueProjection(raw, ctx); ok {
 		return projected
 	}
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		for idx, part := range parts {
 			normalized := normalizeTemplateAwareTypeExpression(part, ctx, templates)
-			if len(splitTopLevelTypes(normalized, '&')) > 1 {
+			if hasTopLevelTypeSep(normalized, '&') {
 				normalized = "(" + normalized + ")"
 			}
 			parts[idx] = normalized
 		}
 		return strings.Join(parts, "|")
 	}
-	if parts := splitTopLevelTypes(raw, '&'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '&'); parts != nil {
 		for idx, part := range parts {
 			parts[idx] = normalizeTemplateAwareTypeExpression(part, ctx, templates)
 		}

@@ -105,7 +105,7 @@ func resolveMethodReceiverClass(className string, ctx *AnalysisContext) (Resolve
 	if ctx == nil || ctx.Resolver == nil {
 		return ResolvedClass{}, false
 	}
-	resolvedClass, ok := ctx.Resolver.ResolveClass(className)
+	resolvedClass, ok := resolveClassView(ctx.Resolver, className)
 	if !ok {
 		// Unknown receiver classes are owned by the level-0 symbol checks.
 		return ResolvedClass{}, false

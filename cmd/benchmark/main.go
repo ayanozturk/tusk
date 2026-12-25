@@ -1106,33 +1106,38 @@ func runAnalysis(parsed map[string][]ast.Node, contents map[string][]byte, proje
 	jobs := make([]job, 0, len(files))
 	for _, path := range files {
 		jobs = append(jobs, job{path: path, content: contents[path]})
+		delete(contents, path)
 	}
-	jobCh := make(chan job, workers*2)
+	// Schedule largest files first (LPT) so workers don't stall on a single
+	// huge data file at the tail of the batch.
+	sort.Slice(jobs, func(i, j int) bool {
+		return len(jobs[i].content) > len(jobs[j].content)
+	})
+	var next atomic.Int64
 	var total atomic.Int64
-	var contentsMu sync.Mutex
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for j := range jobCh {
-				nodes, res := syntax.ParseAndLower(j.content)
+			for {
+				idx := int(next.Add(1) - 1)
+				if idx >= len(jobs) {
+					return
+				}
+				j := jobs[idx]
+				jobs[idx].content = nil
+				nodes, res := syntax.ParseCompactForAnalysis(j.content)
 				ctx := snapshot.AnalysisContextForFile(j.path, nodes)
 				ctx.AnalysisLevel = level
 				ctx.Content = j.content
 				ctx.Parsed = res
 				issues := analyse.RunAnalysisRulesWithContext(j.path, nodes, ctx)
+				res.Release()
 				total.Add(int64(len(issues)))
-				contentsMu.Lock()
-				delete(contents, j.path)
-				contentsMu.Unlock()
 			}
 		}()
 	}
-	for _, j := range jobs {
-		jobCh <- j
-	}
-	close(jobCh)
 	wg.Wait()
 	return int(total.Load())
 }

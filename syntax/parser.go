@@ -3,10 +3,33 @@ package syntax
 import (
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/ayanozturk/tusk/lexer"
 	"github.com/ayanozturk/tusk/token"
 )
+
+var compactTokenBufPool = sync.Pool{
+	New: func() any {
+		buf := make([]token.Token, 0, 256)
+		return &buf
+	},
+}
+
+func getCompactTokenBuf() *[]token.Token {
+	bp := compactTokenBufPool.Get().(*[]token.Token)
+	*bp = (*bp)[:0]
+	return bp
+}
+
+func putCompactTokenBuf(bp *[]token.Token) {
+	if bp == nil || cap(*bp) > 1024 {
+		return
+	}
+	clear((*bp)[:cap(*bp)])
+	*bp = (*bp)[:0]
+	compactTokenBufPool.Put(bp)
+}
 
 // Parser builds green trees from a Zend-faithful token stream.
 type Parser struct {
@@ -20,6 +43,7 @@ type Parser struct {
 	ctx                context.Context
 	cancelled          bool
 	SkipFunctionBodies bool // when true, function/method bodies stay KindTokenList blobs
+	skipReturnArrays   bool // when true (ParseASTForIndex), top-level return [...] / return array(...) stay KindTokenList blobs
 	// Streaming parses pull tokens on demand. In index mode,
 	// SkipFunctionBodies spans advance the lexer without retaining
 	// body-interior tokens (no LexAll of function/method bodies).
@@ -84,10 +108,10 @@ func ParseWithContext(ctx context.Context, src []byte, opts ParseOptions) *Parse
 		SkipFunctionBodies: opts.SkipFunctionBodies,
 	}
 	if opts.SkipFunctionBodies {
-		l := lexer.NewFileBytes(src)
+		l := lexer.NewFileStream(src)
 		l.SetCancelContext(ctx)
 		// Decl-tier token density is far below full LexAll; avoid over-alloc.
-		p.tokens = make([]token.Token, 0, len(src)/32+16)
+		p.tokens = make([]token.Token, 0, min(256, len(src)/32+16))
 		p.lex = l
 	} else {
 		tokens, lexErr := lexer.LexAllContext(ctx, src)
@@ -102,10 +126,55 @@ func ParseWithContext(ctx context.Context, src []byte, opts ParseOptions) *Parse
 
 func parseCompact(src []byte) *ParseResult {
 	noteParseInvocation()
-	p := &Parser{src: src, lex: lexer.NewFileStream(src), compact: true,
-		tokens: make([]token.Token, 0, min(256, len(src)/6+16)),
-		intern: newInterner(src, min(len(src)/7, 4096))}
-	return p.parseFile()
+	bp := getCompactTokenBuf()
+	p := &Parser{
+		src:     src,
+		lex:     lexer.NewFileStream(src),
+		compact: true,
+		tokens:  *bp,
+		intern:  newInterner(src, len(src)/6+16),
+	}
+	res := p.parseFile()
+	*bp = p.tokens
+	putCompactTokenBuf(bp)
+	p.lex.Release()
+	return res
+}
+
+func parseCompactFast(src []byte) *ParseResult {
+	noteParseInvocation()
+	bp := getCompactTokenBuf()
+	p := &Parser{
+		src:     src,
+		lex:     lexer.NewFileStream(src),
+		compact: true,
+		tokens:  *bp,
+		intern:  newFastInterner(src),
+	}
+	res := p.parseFile()
+	*bp = p.tokens
+	putCompactTokenBuf(bp)
+	p.lex.Release()
+	return res
+}
+
+func parseCompactForIndex(src []byte) *ParseResult {
+	noteParseInvocation()
+	bp := getCompactTokenBuf()
+	p := &Parser{
+		src:                src,
+		lex:                lexer.NewFileStream(src),
+		compact:            true,
+		SkipFunctionBodies: true,
+		skipReturnArrays:   true,
+		tokens:             *bp,
+		intern:             newFastInterner(src),
+	}
+	res := p.parseFile()
+	*bp = p.tokens
+	putCompactTokenBuf(bp)
+	p.lex.Release()
+	return res
 }
 
 func (p *Parser) parseFile() *ParseResult {
@@ -124,18 +193,19 @@ func (p *Parser) parseFile() *ParseResult {
 	items = append(items, p.bump())
 
 	green := p.intern.Node(KindFile, items...)
-	if p.compact {
-		p.tokens = nil
+	var retainedTokens []token.Token
+	if !p.compact {
+		retainedTokens = p.tokens
 	}
 	f := &File{
 		Source:    src,
 		asciiOnly: sourceIsASCII(src),
 		Lines:     token.NewLineTable(src),
 		Green:     green,
-		Tokens:    p.tokens,
+		Tokens:    retainedTokens,
 	}
 	BindRed(f)
-	return &ParseResult{File: f, Diagnostics: p.diags, PHPVersion: "8.3"}
+	return &ParseResult{File: f, Diagnostics: p.diags, PHPVersion: "8.3", arena: p.intern.arena}
 }
 
 // Only release tokens at a committed statement or declaration boundary.
@@ -469,7 +539,8 @@ func (p *Parser) ParseName() *GreenNode {
 }
 
 func (p *Parser) parseName() *GreenNode {
-	var parts []*GreenNode
+	var buf [8]*GreenNode
+	parts := buf[:0]
 	kind := KindUnqualifiedName
 
 	if p.at(token.T_NAMESPACE) {
@@ -1298,7 +1369,12 @@ func (p *Parser) parseReturnStmt() *GreenNode {
 	var parts []*GreenNode
 	parts = append(parts, p.expect(token.T_RETURN))
 	if !p.at(token.T_SEMICOLON) && !p.at(token.T_EOF) {
-		if expr := p.parseExpression(); expr != nil {
+		if p.skipReturnArrays && p.lex != nil && p.at(token.T_LBRACKET) {
+			parts = append(parts, p.parseBalancedBlockSpanLexFor('[', ']'))
+		} else if p.skipReturnArrays && p.lex != nil && p.at(token.T_ARRAY) && p.typeAt(p.i+1) == token.T_LPAREN {
+			parts = append(parts, p.bump()) // array
+			parts = append(parts, p.parseBalancedBlockSpanLexFor('(', ')'))
+		} else if expr := p.parseExpression(); expr != nil {
 			parts = append(parts, expr)
 		}
 	}
@@ -2094,12 +2170,16 @@ func (p *Parser) parseBalancedBlock() *GreenNode {
 // parseBalancedBlockSpanLex advances the streaming lexer through a brace-
 // balanced body without retaining interior tokens (index-tier LexAll cut).
 func (p *Parser) parseBalancedBlockSpanLex() *GreenNode {
+	return p.parseBalancedBlockSpanLexFor('{', '}')
+}
+
+func (p *Parser) parseBalancedBlockSpanLexFor(openDelim, closeDelim rune) *GreenNode {
 	open := p.tok()
 	start := tokenCoverStart(open)
-	// Drop the already-pulled "{" from the retained decl-tier token slice;
+	// Drop the already-pulled opener from the retained decl-tier token slice;
 	// the opaque green covers its full width including leading trivia.
-	p.tokens = p.tokens[:p.i]
-	end, ok := p.lex.SkipBalancedCurlyBlockWithEnd()
+	p.tokens = p.tokens[:p.i-p.base]
+	end, ok := p.lex.SkipBalancedBlockWithEnd(openDelim, closeDelim)
 	if err := p.lex.Cancelled(); err != nil {
 		p.recordCancellation(err)
 	}

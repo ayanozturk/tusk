@@ -182,7 +182,7 @@ func RunAnalysisRulesWithContext(filename string, nodes []ast.Node, ctx *Analysi
 	// facts and compatibility paths can use it without a second parse.
 	if len(nodes) == 0 && len(ctx.Content) > 0 && ctx.Parsed == nil {
 		var res *syntax.ParseResult
-		nodes, res = syntax.ParseAndLower(ctx.Content)
+		nodes, res = syntax.ParseCompactForAnalysis(ctx.Content)
 		ctx.Parsed = res
 		ctx.syntaxLower = nil
 		ctx.preLowered = nil

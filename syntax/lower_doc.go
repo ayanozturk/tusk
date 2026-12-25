@@ -41,37 +41,35 @@ func firstSignificantToken(n *RedNode) *RedNode {
 	if n.Green.IsToken() {
 		return n
 	}
-	var foundGreen *GreenNode
-	var foundOff int
-	var search func(green *GreenNode, offset int) bool
-	search = func(green *GreenNode, offset int) bool {
-		if green == nil {
-			return false
-		}
-		if green.IsToken() {
-			foundGreen, foundOff = green, offset
-			return true
-		}
-		off := offset
-		for _, g := range green.children {
-			if g == nil {
-				continue
-			}
-			if g.Kind() == KindAttributeList {
-				off += g.width
-				continue
-			}
-			if search(g, off) {
-				return true
-			}
-			off += g.width
-		}
-		return false
-	}
-	if !search(n.Green, n.Offset) {
+	foundGreen, foundOff := findFirstSignificantToken(n.Green, n.Offset)
+	if foundGreen == nil {
 		return nil
 	}
 	return &RedNode{File: n.File, Green: foundGreen, Offset: foundOff}
+}
+
+func findFirstSignificantToken(green *GreenNode, offset int) (*GreenNode, int) {
+	if green == nil {
+		return nil, 0
+	}
+	if green.IsToken() {
+		return green, offset
+	}
+	off := offset
+	for _, g := range green.children {
+		if g == nil {
+			continue
+		}
+		if g.Kind() == KindAttributeList {
+			off += g.width
+			continue
+		}
+		if fg, fo := findFirstSignificantToken(g, off); fg != nil {
+			return fg, fo
+		}
+		off += g.width
+	}
+	return nil, 0
 }
 
 func lastDocCommentLiteral(trivia []greenTrivia) string {

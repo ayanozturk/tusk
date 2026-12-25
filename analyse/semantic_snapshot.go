@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -572,15 +573,20 @@ func (s *SemanticSnapshot) addGeneratedInferredTypeFact(filename string, expr as
 	if inferred.IsEmpty() {
 		return
 	}
+	var typeStr string
 	if isPlainStringType(inferred) {
 		switch literal := expr.(type) {
 		case *ast.StringLiteral:
-			inferred = stringLiteralType(literal.Value)
+			typeStr = strconv.Quote(literal.Value)
 		case *ast.StringNode:
-			inferred = stringLiteralType(literal.Value)
+			typeStr = strconv.Quote(literal.Value)
+		default:
+			typeStr = inferred.dnfString()
 		}
+	} else {
+		typeStr = inferred.dnfString()
 	}
-	s.facts.putGeneratedInferred(key, subject, inferred.dnfString())
+	s.facts.putGeneratedInferred(key, subject, typeStr)
 }
 
 func (s *SemanticSnapshot) functionSymbolID(fileCtx FileTypeContext, class *ast.ClassNode, function *ast.FunctionNode) SymbolID {
@@ -731,7 +737,10 @@ func (s *SemanticSnapshot) FactsForFile(filename string) []SemanticFact {
 }
 
 func (s *SemanticSnapshot) ClassExists(name string) bool {
-	_, ok := s.ResolveClass(name)
+	if s == nil || s.project == nil {
+		return false
+	}
+	_, ok := s.project.ResolveClass(name)
 	return ok
 }
 
@@ -741,6 +750,22 @@ func (s *SemanticSnapshot) FunctionExists(name string) bool {
 
 func (s *SemanticSnapshot) ConstantExists(name string) bool {
 	return s != nil && s.project.ConstantExists(name)
+}
+
+// resolveClassView returns a read-only ResolvedClass without cloning slices
+// when backed by a SemanticSnapshot. Internal callers that never mutate the
+// returned ResolvedClass should prefer this over SymbolResolver.ResolveClass.
+func resolveClassView(resolver SymbolResolver, name string) (ResolvedClass, bool) {
+	if resolver == nil {
+		return ResolvedClass{}, false
+	}
+	if snap, ok := resolver.(*SemanticSnapshot); ok {
+		if snap == nil || snap.project == nil {
+			return ResolvedClass{}, false
+		}
+		return snap.project.ResolveClass(name)
+	}
+	return resolver.ResolveClass(name)
 }
 
 func (s *SemanticSnapshot) ResolveClass(name string) (ResolvedClass, bool) {

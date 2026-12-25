@@ -22,7 +22,7 @@ func appendThrowTypeOnNode(filename string, node ast.Node, ft FileTypeContext, c
 	if className == "" || isSpecialClassName(className) {
 		return
 	}
-	resolved, ok := ctx.Resolver.ResolveClass(className)
+	resolved, ok := resolveClassView(ctx.Resolver, className)
 	if !ok {
 		return
 	}

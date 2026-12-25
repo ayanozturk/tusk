@@ -54,7 +54,7 @@ func resolveClassLikeForCall(name string, current *ast.ClassNode, ft FileTypeCon
 		if current != nil {
 			if ctx != nil && ctx.Resolver != nil {
 				currentName := ft.resolveClassLike(current.Name)
-				if class, ok := ctx.Resolver.ResolveClass(currentName); ok && len(class.Extends) > 0 {
+				if class, ok := resolveClassView(ctx.Resolver, currentName); ok && len(class.Extends) > 0 {
 					return class.Extends[0]
 				}
 			}
@@ -266,7 +266,7 @@ func isSubclassOfSeen(resolver SymbolResolver, current, target string, seen map[
 		return false
 	}
 	seen[key] = struct{}{}
-	class, ok := resolver.ResolveClass(current)
+	class, ok := resolveClassView(resolver, current)
 	if !ok {
 		return false
 	}
@@ -303,7 +303,7 @@ func isThrowableClass(name string, resolver SymbolResolver) bool {
 		if indexKey(className) == indexKey("Throwable") {
 			return true
 		}
-		class, ok := resolver.ResolveClass(className)
+		class, ok := resolveClassView(resolver, className)
 		if !ok {
 			return false
 		}

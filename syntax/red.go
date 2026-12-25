@@ -2,6 +2,7 @@ package syntax
 
 import (
 	"sync"
+	"sync/atomic"
 
 	"github.com/ayanozturk/tusk/ast"
 	"github.com/ayanozturk/tusk/token"
@@ -11,6 +12,7 @@ import (
 type File struct {
 	bodies    *sync.Map // document-only cache of lowered function bodies by offset
 	asciiOnly bool      // set only when the entire source is known to be ASCII
+	lastLine  atomic.Int32
 	Source    []byte
 	Lines     token.LineTable
 	Green     *GreenNode
@@ -91,10 +93,19 @@ func (r *RedNode) Children() []*RedNode {
 	if r == nil || r.Green == nil || len(r.Green.children) == 0 {
 		return nil
 	}
-	descs := buildChildDescs(r.Green, r.Offset)
-	out := make([]*RedNode, 0, len(descs))
-	for _, d := range descs {
-		out = append(out, &RedNode{File: r.File, Parent: r, Green: d.green, Offset: d.offset})
+	children := r.Green.children
+	nodes := make([]RedNode, len(children))
+	out := make([]*RedNode, 0, len(children))
+	off := r.Offset
+	j := 0
+	for _, g := range children {
+		if g == nil {
+			continue
+		}
+		nodes[j] = RedNode{File: r.File, Parent: r, Green: g, Offset: off}
+		out = append(out, &nodes[j])
+		j++
+		off += g.width
 	}
 	return out
 }

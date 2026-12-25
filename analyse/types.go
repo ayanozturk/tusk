@@ -192,14 +192,14 @@ func parseTypeAlternatives(raw string) [][]typeAtom {
 		}
 		return [][]typeAtom{{atom}}
 	}
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		var alternatives [][]typeAtom
 		for _, part := range parts {
 			alternatives = append(alternatives, parseTypeAlternatives(part)...)
 		}
 		return alternatives
 	}
-	if parts := splitTopLevelTypes(raw, '&'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '&'); parts != nil {
 		alternatives := [][]typeAtom{{}}
 		for _, part := range parts {
 			choices := parseTypeAlternatives(part)
@@ -224,7 +224,7 @@ func parseTypeAlternatives(raw string) [][]typeAtom {
 	if !isQuotedPHPDocString(raw) {
 		canonical = canonicalizeDocType(strings.TrimPrefix(raw, "\\"))
 	}
-	if canonical != raw && (len(splitTopLevelTypes(canonical, '|')) > 1 || len(splitTopLevelTypes(canonical, '&')) > 1) {
+	if canonical != raw && (hasTopLevelTypeSep(canonical, '|') || hasTopLevelTypeSep(canonical, '&')) {
 		return parseTypeAlternatives(canonical)
 	}
 	atom, ok := normalizeTypeAtom(canonical)
@@ -1276,6 +1276,119 @@ func canonicalizeDocType(raw string) string {
 	return raw
 }
 
+// splitTopLevelTypesMulti splits raw on top-level sep occurrences, returning nil
+// without allocating when raw contains no top-level sep.
+func splitTopLevelTypesMulti(raw string, sep rune) []string {
+	if sep >= 0 && sep < 0x80 && strings.IndexByte(raw, byte(sep)) < 0 {
+		return nil
+	}
+	var parts []string
+	start := 0
+	depthAngle := 0
+	depthParen := 0
+	depthBrace := 0
+	var quote byte
+	for idx := 0; idx < len(raw); idx++ {
+		c := raw[idx]
+		if quote != 0 {
+			if c == '\\' {
+				idx++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '\'' || c == '"' {
+			quote = c
+			continue
+		}
+		switch c {
+		case '<':
+			depthAngle++
+		case '>':
+			if depthAngle > 0 {
+				depthAngle--
+			}
+		case '(':
+			depthParen++
+		case ')':
+			if depthParen > 0 {
+				depthParen--
+			}
+		case '{':
+			depthBrace++
+		case '}':
+			if depthBrace > 0 {
+				depthBrace--
+			}
+		default:
+			if rune(c) == sep && depthAngle == 0 && depthParen == 0 && depthBrace == 0 {
+				parts = append(parts, raw[start:idx])
+				start = idx + 1
+			}
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	parts = append(parts, raw[start:])
+	return parts
+}
+
+func hasTopLevelTypeSep(raw string, sep byte) bool {
+	if strings.IndexByte(raw, sep) < 0 {
+		return false
+	}
+	depthAngle := 0
+	depthParen := 0
+	depthBrace := 0
+	var quote byte
+	for idx := 0; idx < len(raw); idx++ {
+		c := raw[idx]
+		if quote != 0 {
+			if c == '\\' {
+				idx++
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '\'' || c == '"' {
+			quote = c
+			continue
+		}
+		switch c {
+		case '<':
+			depthAngle++
+		case '>':
+			if depthAngle > 0 {
+				depthAngle--
+			}
+		case '(':
+			depthParen++
+		case ')':
+			if depthParen > 0 {
+				depthParen--
+			}
+		case '{':
+			depthBrace++
+		case '}':
+			if depthBrace > 0 {
+				depthBrace--
+			}
+		default:
+			if c == sep && depthAngle == 0 && depthParen == 0 && depthBrace == 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func splitTopLevelTypes(raw string, sep rune) []string {
 	// Most native/PHPDoc types are a single atom. Avoid walking every byte to
 	// track nesting when the delimiter is absent altogether.
@@ -1375,7 +1488,7 @@ func relativeParentClass(className string, ctx *AnalysisContext) string {
 	if className == "" || ctx == nil || ctx.Resolver == nil {
 		return ""
 	}
-	resolved, ok := ctx.Resolver.ResolveClass(className)
+	resolved, ok := resolveClassView(ctx.Resolver, className)
 	if !ok || len(resolved.Extends) == 0 {
 		return ""
 	}
@@ -1534,7 +1647,7 @@ func canonicalClassName(name string, scope *functionScope, ctx *AnalysisContext)
 		return ""
 	}
 	if ctx != nil && ctx.Resolver != nil {
-		if resolved, ok := ctx.Resolver.ResolveClass(name); ok && resolved.Name != "" {
+		if resolved, ok := resolveClassView(ctx.Resolver, name); ok && resolved.Name != "" {
 			return strings.TrimPrefix(resolved.Name, `\`)
 		}
 	}
@@ -1565,7 +1678,7 @@ func resolveHierarchyClass(name string, scope *functionScope, ctx *AnalysisConte
 		}
 	}
 	if ctx != nil && ctx.Resolver != nil {
-		return ctx.Resolver.ResolveClass(trimmed)
+		return resolveClassView(ctx.Resolver, trimmed)
 	}
 	return ResolvedClass{}, false
 }

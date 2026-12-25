@@ -1144,7 +1144,7 @@ func (a *variableFlowAnalyzer) resolveCallClassName(name string) string {
 		if a.currentClassName == "" || a.resolver == nil {
 			return ""
 		}
-		if class, ok := a.resolver.ResolveClass(a.currentClassName); ok && len(class.Extends) > 0 {
+		if class, ok := resolveClassView(a.resolver, a.currentClassName); ok && len(class.Extends) > 0 {
 			return class.Extends[0]
 		}
 		return ""

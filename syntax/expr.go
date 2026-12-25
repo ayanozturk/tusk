@@ -464,7 +464,8 @@ func (p *Parser) parseCallOrFirstClass(expr *GreenNode) *GreenNode {
 // parseCallArgList parses '(' args ')' into KindArgList with structured exprs.
 func (p *Parser) parseCallArgList() *GreenNode {
 	open := p.expect(token.T_LPAREN)
-	parts := []*GreenNode{open}
+	var buf [8]*GreenNode
+	parts := append(buf[:0], open)
 	for !p.at(token.T_RPAREN) && !p.at(token.T_EOF) {
 		start := p.i
 		parts = append(parts, p.parseCallArg())
@@ -746,6 +747,7 @@ func (p *Parser) parseArrayExpr(useArrayKeyword bool) *GreenNode {
 		closeType = token.T_RBRACKET
 	}
 	for !p.at(closeType) && !p.at(token.T_EOF) {
+		p.discardConsumed()
 		parts = append(parts, p.parseArrayElement())
 		if p.at(token.T_COMMA) {
 			parts = append(parts, p.bump())
@@ -758,31 +760,55 @@ func (p *Parser) parseArrayExpr(useArrayKeyword bool) *GreenNode {
 }
 
 func (p *Parser) parseArrayElement() *GreenNode {
-	var parts []*GreenNode
+	var parts [4]*GreenNode
+	n := 0
 	if p.at(token.T_ELLIPSIS) {
-		parts = append(parts, p.bump())
+		parts[n] = p.bump()
+		n++
 		if expr := p.parseExpression(); expr != nil {
-			parts = append(parts, expr)
+			parts[n] = expr
+			n++
 		}
-		return p.intern.Node(KindArrayElement, parts...)
+		return p.intern.Node(KindArrayElement, parts[:n]...)
 	}
 	if p.at(token.T_AMPERSAND) {
-		parts = append(parts, p.bump())
+		parts[n] = p.bump()
+		n++
 	}
-	first := p.parseExpression()
-	if first != nil {
-		parts = append(parts, first)
+	if first := p.parseExpression(); first != nil {
+		parts[n] = first
+		n++
 	}
 	if p.at(token.T_DOUBLE_ARROW) {
-		parts = append(parts, p.bump())
+		parts[n] = p.bump()
+		n++
 		if p.at(token.T_AMPERSAND) {
-			parts = append(parts, p.bump())
+			if n < len(parts) {
+				parts[n] = p.bump()
+				n++
+			} else {
+				extra := make([]*GreenNode, n+1, n+2)
+				copy(extra, parts[:n])
+				extra[n] = p.bump()
+				if val := p.parseExpression(); val != nil {
+					extra = append(extra, val)
+				}
+				return p.intern.Node(KindArrayElement, extra...)
+			}
 		}
 		if val := p.parseExpression(); val != nil {
-			parts = append(parts, val)
+			if n < len(parts) {
+				parts[n] = val
+				n++
+			} else {
+				extra := make([]*GreenNode, n+1)
+				copy(extra, parts[:n])
+				extra[n] = val
+				return p.intern.Node(KindArrayElement, extra...)
+			}
 		}
 	}
-	return p.intern.Node(KindArrayElement, parts...)
+	return p.intern.Node(KindArrayElement, parts[:n]...)
 }
 
 func (p *Parser) parseListExpr() *GreenNode {
@@ -790,6 +816,7 @@ func (p *Parser) parseListExpr() *GreenNode {
 	parts = append(parts, p.bump()) // list
 	parts = append(parts, p.expect(token.T_LPAREN))
 	for !p.at(token.T_RPAREN) && !p.at(token.T_EOF) {
+		p.discardConsumed()
 		if p.at(token.T_COMMA) {
 			parts = append(parts, p.bump())
 			continue

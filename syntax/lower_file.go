@@ -14,6 +14,167 @@ type topLevelChild struct {
 	offset int
 }
 
+// LowerFileForIndex lowers KindFile children for declaration-tier project
+// indexing, skipping top-level return statements (e.g. large static data
+// arrays like Symfony Intl locale tables) that ProjectIndex does not inspect.
+func LowerFileForIndex(root *RedNode, file *File) []ast.Node {
+	if root == nil {
+		return nil
+	}
+	if root.Kind() != KindFile {
+		if root.Kind() == KindReturnStmt {
+			return nil
+		}
+		nodes, _ := lowerTopLevel(root, file)
+		return nodes
+	}
+	var children []topLevelChild
+	off := root.Offset
+	for _, green := range root.Green.children {
+		if green == nil {
+			continue
+		}
+		if green.Kind() != KindToken && green.Kind() != KindReturnStmt {
+			children = append(children, topLevelChild{green: green, offset: off})
+		}
+		off += green.width
+	}
+	if len(children) == 0 {
+		return nil
+	}
+	var out []ast.Node
+	for i := 0; i < len(children); i++ {
+		ch := children[i]
+		if ch.green.Kind() == KindNamespaceDecl {
+			ns, consumed := lowerNamespaceAt(file, ch, children, i)
+			if ns != nil {
+				out = append(out, ns)
+			}
+			i += consumed
+			continue
+		}
+		withPooledRed(file, root, ch.green, ch.offset, func(c *RedNode) {
+			nodes, _ := lowerTopLevel(c, file)
+			out = append(out, nodes...)
+		})
+	}
+	return out
+}
+
+// isPureStaticArrayGreen reports whether g is a KindArrayExpr containing only
+// literal values and nested pure static arrays (no variables, calls, class
+// references, closures, or dynamic expressions).
+func isPureStaticArrayGreen(g *GreenNode) bool {
+	if g == nil || g.Kind() != KindArrayExpr {
+		return false
+	}
+	for _, ch := range g.children {
+		if ch == nil {
+			continue
+		}
+		switch ch.Kind() {
+		case KindToken:
+			continue
+		case KindArrayElement:
+			for _, ech := range ch.children {
+				if ech == nil {
+					continue
+				}
+				switch ech.Kind() {
+				case KindToken, KindLiteralExpr:
+					continue
+				case KindUnaryExpr:
+					for _, uch := range ech.children {
+						if uch == nil || uch.Kind() == KindToken || uch.Kind() == KindLiteralExpr {
+							continue
+						}
+						return false
+					}
+				case KindArrayExpr:
+					if !isPureStaticArrayGreen(ech) {
+						return false
+					}
+				default:
+					return false
+				}
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// isPureStaticReturnStmtGreen reports whether g is a top-level `return [...]`
+// whose returned expression is a pure static literal array.
+func isPureStaticReturnStmtGreen(g *GreenNode) bool {
+	if g == nil || g.Kind() != KindReturnStmt {
+		return false
+	}
+	foundArray := false
+	for _, ch := range g.children {
+		if ch == nil || ch.Kind() == KindToken {
+			continue
+		}
+		if foundArray || ch.Kind() != KindArrayExpr || !isPureStaticArrayGreen(ch) {
+			return false
+		}
+		foundArray = true
+	}
+	return foundArray
+}
+
+// LowerFileForAnalysis lowers KindFile children for CST-direct static analysis.
+// Top-level `return [...]` statements containing purely static literal arrays
+// (such as Symfony Intl locale data tables) are lowered as stub ReturnNodes
+// because CST-direct rules inspect the full CST directly and AST-side semantic
+// passes produce no symbols, narrowing, or variable-flow facts from them.
+func LowerFileForAnalysis(root *RedNode, file *File) []ast.Node {
+	if root == nil {
+		return nil
+	}
+	if root.Kind() != KindFile {
+		nodes, _ := lowerTopLevel(root, file)
+		return nodes
+	}
+	var children []topLevelChild
+	off := root.Offset
+	for _, green := range root.Green.children {
+		if green == nil {
+			continue
+		}
+		if green.Kind() != KindToken {
+			children = append(children, topLevelChild{green: green, offset: off})
+		}
+		off += green.width
+	}
+	if len(children) == 0 {
+		return nil
+	}
+	var out []ast.Node
+	for i := 0; i < len(children); i++ {
+		ch := children[i]
+		if ch.green.Kind() == KindReturnStmt && isPureStaticReturnStmtGreen(ch.green) {
+			pos, end := nodePosGreen(file, ch.green, ch.offset)
+			out = append(out, &ast.ReturnNode{Pos: pos, EndPos: end})
+			continue
+		}
+		if ch.green.Kind() == KindNamespaceDecl {
+			ns, consumed := lowerNamespaceAt(file, ch, children, i)
+			if ns != nil {
+				out = append(out, ns)
+			}
+			i += consumed
+			continue
+		}
+		withPooledRed(file, root, ch.green, ch.offset, func(c *RedNode) {
+			nodes, _ := lowerTopLevel(c, file)
+			out = append(out, nodes...)
+		})
+	}
+	return out
+}
+
 // File lowers KindFile children to top-level classic AST nodes.
 func LowerFile(root *RedNode, file *File) []ast.Node {
 	if root == nil {

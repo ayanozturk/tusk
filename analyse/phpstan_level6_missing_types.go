@@ -123,7 +123,7 @@ func inheritedMethodContracts(class *ast.ClassNode, methodName string, ft FileTy
 		return nil
 	}
 	var queue []string
-	if resolved, ok := ctx.Resolver.ResolveClass(ft.resolveClassLike(class.Name)); ok {
+	if resolved, ok := resolveClassView(ctx.Resolver, ft.resolveClassLike(class.Name)); ok {
 		queue = append(append(append(queue, resolved.Extends...), resolved.Implements...), resolved.Traits...)
 	} else {
 		// Anonymous classes are deliberately absent from the project symbol
@@ -147,7 +147,7 @@ func inheritedMethodContracts(class *ast.ClassNode, methodName string, ft FileTy
 		if method, found := ctx.Resolver.ResolveMethod(name, methodName); found {
 			contracts = append(contracts, method)
 		}
-		if parent, found := ctx.Resolver.ResolveClass(name); found {
+		if parent, found := resolveClassView(ctx.Resolver, name); found {
 			queue = append(queue, parent.Extends...)
 			queue = append(queue, parent.Implements...)
 			queue = append(queue, parent.Traits...)
@@ -192,7 +192,7 @@ func typeHasMissingDeclaration(raw string, ft FileTypeContext, ctx *AnalysisCont
 		return true
 	}
 	for _, delimiter := range []rune{'|', '&'} {
-		if parts := splitTopLevelTypes(raw, delimiter); len(parts) > 1 {
+		if parts := splitTopLevelTypesMulti(raw, delimiter); len(parts) > 1 {
 			for _, part := range parts {
 				if typeHasMissingDeclaration(part, ft, ctx) {
 					return true
@@ -236,7 +236,7 @@ func typeHasMissingDeclaration(raw string, ft FileTypeContext, ctx *AnalysisCont
 	if ctx == nil || ctx.Resolver == nil {
 		return false
 	}
-	resolved, ok := ctx.Resolver.ResolveClass(ft.resolveClassLike(raw))
+	resolved, ok := resolveClassView(ctx.Resolver, ft.resolveClassLike(raw))
 	return ok && len(resolved.TemplateParams) > 0
 }
 
@@ -313,7 +313,7 @@ func appendMissingTypeIssues(filename string, declaration ast.Node, raw string, 
 	if isSpecialClassName(name) {
 		return
 	}
-	resolved, ok := ctx.Resolver.ResolveClass(name)
+	resolved, ok := resolveClassView(ctx.Resolver, name)
 	if ok && len(resolved.TemplateParams) > 0 {
 		if isIterableGenericClass(name, ctx) {
 			*issues = append(*issues, issueSpan(filename, declaration, level6MissingIterableTypeCode, fmt.Sprintf("Iterable type %s does not specify its value type.", name)))
@@ -346,7 +346,7 @@ func isIterableGenericClass(name string, ctx *AnalysisContext) bool {
 		if currentKey == "traversable" {
 			return true
 		}
-		resolved, ok := ctx.Resolver.ResolveClass(current)
+		resolved, ok := resolveClassView(ctx.Resolver, current)
 		if !ok {
 			continue
 		}

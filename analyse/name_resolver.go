@@ -230,17 +230,17 @@ func normalizeTypeExpressionWithContext(raw string, ctx FileTypeContext) string 
 		return raw
 	}
 
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		for idx, part := range parts {
 			normalized := normalizeTypeExpressionWithContext(part, ctx)
-			if len(splitTopLevelTypes(normalized, '&')) > 1 {
+			if hasTopLevelTypeSep(normalized, '&') {
 				normalized = "(" + normalized + ")"
 			}
 			parts[idx] = normalized
 		}
 		return strings.Join(parts, "|")
 	}
-	if parts := splitTopLevelTypes(raw, '&'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '&'); parts != nil {
 		for idx, part := range parts {
 			parts[idx] = normalizeTypeExpressionWithContext(part, ctx)
 		}
@@ -271,7 +271,7 @@ func normalizeTypeExpressionWithContext(raw string, ctx FileTypeContext) string 
 	}
 
 	canonical := canonicalizeDocType(strings.TrimPrefix(raw, `\`))
-	if len(splitTopLevelTypes(canonical, '|')) > 1 || len(splitTopLevelTypes(canonical, '&')) > 1 {
+	if hasTopLevelTypeSep(canonical, '|') || hasTopLevelTypeSep(canonical, '&') {
 		return normalizeTypeExpressionWithContext(canonical, ctx)
 	}
 	atom, ok := normalizeTypeAtom(canonical)

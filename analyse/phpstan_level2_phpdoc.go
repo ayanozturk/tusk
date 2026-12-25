@@ -259,7 +259,7 @@ func appendPHPDocGenericBaseIssues(filename string, declaration ast.Node, instan
 	if !appendUnknownPHPDocClass(filename, declaration, name, templates, ctx, issues) {
 		return
 	}
-	resolved, ok := ctx.Resolver.ResolveClass(name)
+	resolved, ok := resolveClassView(ctx.Resolver, name)
 	if !ok {
 		return
 	}
@@ -366,7 +366,7 @@ func appendUnknownPHPDocClass(filename string, declaration ast.Node, name string
 	if _, template := templates[asciiLowerIdent(templateName)]; template {
 		return true
 	}
-	if _, ok := ctx.Resolver.ResolveClass(name); ok {
+	if _, ok := resolveClassView(ctx.Resolver, name); ok {
 		return true
 	}
 	*issues = append(*issues, issueSpan(filename, declaration, level2PHPDocClassCode, fmt.Sprintf("PHPDoc references unknown class %s.", name)))

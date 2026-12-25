@@ -975,15 +975,29 @@ func lowerNewExpr(n *RedNode, file *File) ast.Node {
 func lowerArrayExpr(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
 	var elements []ast.Node
-	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-		if green.Kind() != KindArrayElement {
-			return true
+	if n != nil && n.Green != nil {
+		count := 0
+		for _, g := range n.Green.children {
+			if g != nil && g.Kind() == KindArrayElement {
+				count++
+			}
 		}
-		if item := lowerArrayElementFromGreen(file, green, offset); item != nil {
-			elements = append(elements, item)
+		if count > 0 {
+			elements = make([]ast.Node, 0, count)
+			off := n.Offset
+			for _, g := range n.Green.children {
+				if g == nil {
+					continue
+				}
+				if g.Kind() == KindArrayElement {
+					if item := lowerArrayElementFromGreen(file, g, off); item != nil {
+						elements = append(elements, item)
+					}
+				}
+				off += g.width
+			}
 		}
-		return true
-	})
+	}
 	return &ast.ArrayNode{Elements: elements, Pos: pos, EndPos: end}
 }
 
@@ -998,91 +1012,88 @@ func lowerArrayElementFromGreen(file *File, green *GreenNode, offset int) ast.No
 	if file == nil || green == nil {
 		return nil
 	}
+	children := green.children
+	if len(children) == 0 {
+		return nil
+	}
 	pos, end := nodePosGreen(file, green, offset)
 
+	// Find first non-nil child and its offset.
+	firstIdx := -1
+	off := offset
 	var firstChild *GreenNode
-	childCount := 0
-	forEachChildDescGreen(green, offset, func(g *GreenNode, off int) bool {
-		childCount++
-		if firstChild == nil {
+	for i, g := range children {
+		if g != nil {
+			firstIdx = i
 			firstChild = g
+			break
 		}
-		return true
-	})
-	if childCount == 0 {
+	}
+	if firstChild == nil {
 		return nil
 	}
 
 	if isGreenTokenType(firstChild, token.T_ELLIPSIS) {
-		var valGreen *GreenNode
-		var valOff int
-		var haveVal bool
-		skip := true
-		forEachChildDescGreen(green, offset, func(g *GreenNode, off int) bool {
-			if skip {
-				skip = false
-				return true
+		off += firstChild.width
+		for i := firstIdx + 1; i < len(children); i++ {
+			g := children[i]
+			if g == nil {
+				continue
 			}
 			k := g.Kind()
 			if isExprKind(k) || isNameKind(k) {
-				valGreen, valOff = g, off
-				haveVal = true
-				return false
+				return &ast.ArrayItemNode{
+					Value:  lowerExprAt(file, g, off),
+					Unpack: true,
+					Pos:    pos,
+					EndPos: end,
+				}
 			}
-			return true
-		})
-		if !haveVal {
-			return nil
+			off += g.width
 		}
-		return &ast.ArrayItemNode{
-			Value:  lowerExprAt(file, valGreen, valOff),
-			Unpack: true,
-			Pos:    pos,
-			EndPos: end,
-		}
+		return nil
 	}
 
-	i := 0
+	i := firstIdx
 	byRefBeforeFirst := isGreenTokenType(firstChild, token.T_AMPERSAND)
 	if byRefBeforeFirst {
-		i = 1
+		off += firstChild.width
+		i++
 	}
 	var firstGreen *GreenNode
 	var firstExprOff int
-	idx := 0
-	forEachChildDescGreen(green, offset, func(g *GreenNode, off int) bool {
-		if idx < i {
-			idx++
-			return true
+	for ; i < len(children); i++ {
+		g := children[i]
+		if g == nil {
+			continue
 		}
 		k := g.Kind()
-		if firstGreen == nil && (isExprKind(k) || isNameKind(k)) {
+		if isExprKind(k) || isNameKind(k) {
 			firstGreen, firstExprOff = g, off
-			i = idx + 1
-			return false
+			off += g.width
+			i++
+			break
 		}
-		idx++
-		return true
-	})
+		off += g.width
+	}
 	if firstGreen == nil {
 		return nil
 	}
 
 	hasArrow := false
-	idx = 0
-	forEachChildDescGreen(green, offset, func(g *GreenNode, off int) bool {
-		if idx < i {
-			idx++
-			return true
+	for ; i < len(children); i++ {
+		g := children[i]
+		if g == nil {
+			continue
 		}
 		if isGreenTokenType(g, token.T_DOUBLE_ARROW) {
 			hasArrow = true
-			i = idx + 1
-			return false
+			off += g.width
+			i++
+			break
 		}
-		idx++
-		return true
-	})
+		off += g.width
+	}
 	if !hasArrow {
 		return &ast.ArrayItemNode{
 			Value:  lowerExprAt(file, firstGreen, firstExprOff),
@@ -1098,36 +1109,30 @@ func lowerArrayElementFromGreen(file *File, green *GreenNode, offset int) ast.No
 		key = &ast.UnaryExpr{Operator: "&", Operand: key, Pos: kp, EndPos: ke}
 	}
 	byRefValue := false
-	idx = 0
-	forEachChildDescGreen(green, offset, func(g *GreenNode, off int) bool {
-		if idx < i {
-			idx++
-			return true
-		}
-		if isGreenTokenType(g, token.T_AMPERSAND) {
-			byRefValue = true
-			i = idx + 1
-		}
-		return false
-	})
+	for i < len(children) && children[i] == nil {
+		i++
+	}
+	if i < len(children) && isGreenTokenType(children[i], token.T_AMPERSAND) {
+		byRefValue = true
+		off += children[i].width
+		i++
+	}
 	var valGreen *GreenNode
 	var valOff int
 	var haveVal bool
-	idx = 0
-	forEachChildDescGreen(green, offset, func(g *GreenNode, off int) bool {
-		if idx < i {
-			idx++
-			return true
+	for ; i < len(children); i++ {
+		g := children[i]
+		if g == nil {
+			continue
 		}
 		k := g.Kind()
 		if isExprKind(k) || isNameKind(k) {
 			valGreen, valOff = g, off
 			haveVal = true
-			return false
+			break
 		}
-		idx++
-		return true
-	})
+		off += g.width
+	}
 	var value ast.Node
 	if haveVal {
 		value = lowerExprAt(file, valGreen, valOff)
@@ -1268,40 +1273,62 @@ func DecodeStringLiteral(lit string) string {
 }
 
 func unescapeLowerSingleQuoted(s string) string {
+	first := strings.IndexByte(s, '\\')
+	if first < 0 {
+		return s
+	}
 	var b strings.Builder
-	for i := 0; i < len(s); i++ {
+	b.Grow(len(s))
+	start := 0
+	for i := first; i < len(s); i++ {
 		if s[i] == '\\' && i+1 < len(s) && (s[i+1] == '\\' || s[i+1] == '\'') {
+			b.WriteString(s[start:i])
 			b.WriteByte(s[i+1])
 			i++
-			continue
+			start = i + 1
 		}
-		b.WriteByte(s[i])
 	}
+	if start == 0 {
+		return s
+	}
+	b.WriteString(s[start:])
 	return b.String()
 }
 
 func unescapeLowerDoubleQuoted(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' && i+1 < len(s) {
-			i++
-			switch s[i] {
-			case 'n':
-				b.WriteByte('\n')
-			case 't':
-				b.WriteByte('\t')
-			case 'r':
-				b.WriteByte('\r')
-			case '"', '\\', '$':
-				b.WriteByte(s[i])
-			default:
-				b.WriteByte('\\')
-				b.WriteByte(s[i])
-			}
-			continue
-		}
-		b.WriteByte(s[i])
+	first := strings.IndexByte(s, '\\')
+	if first < 0 {
+		return s
 	}
+	var b strings.Builder
+	b.Grow(len(s))
+	start := 0
+	for i := first; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) {
+			var repl byte
+			switch s[i+1] {
+			case 'n':
+				repl = '\n'
+			case 't':
+				repl = '\t'
+			case 'r':
+				repl = '\r'
+			case '"', '\\', '$':
+				repl = s[i+1]
+			default:
+				i++
+				continue
+			}
+			b.WriteString(s[start:i])
+			b.WriteByte(repl)
+			i++
+			start = i + 1
+		}
+	}
+	if start == 0 {
+		return s
+	}
+	b.WriteString(s[start:])
 	return b.String()
 }
 

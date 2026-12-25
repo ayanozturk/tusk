@@ -348,7 +348,7 @@ func variablesWithoutFinalInstanceofWhenFalse(node ast.Node, scope *functionScop
 	if !ok {
 		return map[string]Type{}
 	}
-	resolved, ok := ctx.Resolver.ResolveClass(className)
+	resolved, ok := resolveClassView(ctx.Resolver, className)
 	if !ok || !resolved.Final || scope == nil {
 		return map[string]Type{}
 	}
@@ -1881,7 +1881,7 @@ func classTemplateParamBound(raw, className string, ctx *AnalysisContext) (name,
 	if raw == "" || strings.ContainsAny(raw, `\\|&<>()`) || ctx == nil || ctx.Resolver == nil || className == "" {
 		return "", "", false
 	}
-	class, found := ctx.Resolver.ResolveClass(className)
+	class, found := resolveClassView(ctx.Resolver, className)
 	if !found {
 		return "", "", false
 	}

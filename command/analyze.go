@@ -355,12 +355,13 @@ func runHybridHostAnalysis(snapshot *analyse.SemanticSnapshot, contents map[stri
 				contentsMu.Lock()
 				content := contents[path]
 				contentsMu.Unlock()
-				nodes, res := syntax.ParseAndLower(content)
+				nodes, res := syntax.ParseCompactForAnalysis(content)
 				ctx := snapshot.AnalysisContextForFile(path, nodes)
 				ctx.AnalysisLevel = level
 				ctx.Content = content
 				ctx.Parsed = res
 				issues := analyse.FilterIssues(analyse.RunAnalysisRulesWithContext(path, nodes, ctx), matcher)
+				res.Release()
 				contentsMu.Lock()
 				sharedcache.DeleteCachedFileContent(path)
 				sharedcache.DeleteCachedLines(content)

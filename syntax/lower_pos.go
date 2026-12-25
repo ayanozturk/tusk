@@ -28,10 +28,28 @@ func positionAt(file *File, offset int) ast.Position {
 	if offset > len(file.Source) {
 		offset = len(file.Source)
 	}
-	line, _ := offsetLineCol(file.Lines, offset)
+	lines := file.Lines
+	line := 0
+	if len(lines) > 0 {
+		hint := int(file.lastLine.Load())
+		if hint >= 0 && hint < len(lines) && lines[hint] <= offset {
+			if hint+1 == len(lines) || offset < lines[hint+1] {
+				line = hint
+			} else if hint+1 < len(lines) && lines[hint+1] <= offset && (hint+2 == len(lines) || offset < lines[hint+2]) {
+				line = hint + 1
+				file.lastLine.Store(int32(line))
+			} else {
+				line, _ = offsetLineCol(lines, offset)
+				file.lastLine.Store(int32(line))
+			}
+		} else {
+			line, _ = offsetLineCol(lines, offset)
+			file.lastLine.Store(int32(line))
+		}
+	}
 	lineStart := 0
-	if line < len(file.Lines) {
-		lineStart = file.Lines[line]
+	if line < len(lines) {
+		lineStart = lines[line]
 	}
 	if lineStart > offset {
 		lineStart = offset

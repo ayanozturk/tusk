@@ -371,14 +371,20 @@ func StatementBodyList(n *RedNode) []*RedNode {
 		return nil
 	}
 	if n.Kind() == KindStatementList {
+		if n.Green == nil || len(n.Green.children) == 0 {
+			return nil
+		}
 		var out []*RedNode
-		n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-			if green == nil || green.Kind() == KindToken {
-				return true
+		off := n.Offset
+		for _, green := range n.Green.children {
+			if green == nil {
+				continue
 			}
-			out = append(out, &RedNode{File: n.File, Green: green, Offset: offset})
-			return true
-		})
+			if green.Kind() != KindToken {
+				out = append(out, &RedNode{File: n.File, Green: green, Offset: off})
+			}
+			off += green.width
+		}
 		return out
 	}
 	return []*RedNode{n}
@@ -1351,48 +1357,57 @@ func CastTypeName(n *RedNode) string {
 
 // ArrayElements appends KindArrayElement children of KindArrayExpr.
 func ArrayElements(n *RedNode) []*RedNode {
-	if n == nil || n.Kind() != KindArrayExpr {
+	if n == nil || n.Kind() != KindArrayExpr || n.Green == nil {
 		return nil
 	}
 	var out []*RedNode
-	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-		if green.Kind() != KindArrayElement {
-			return true
+	off := n.Offset
+	for _, green := range n.Green.children {
+		if green == nil {
+			continue
 		}
-		out = append(out, &RedNode{File: n.File, Green: green, Offset: offset})
-		return true
-	})
+		if green.Kind() == KindArrayElement {
+			out = append(out, &RedNode{File: n.File, Green: green, Offset: off})
+		}
+		off += green.width
+	}
 	return out
 }
 
 // ArrayElementKey returns the key expression of a KindArrayElement when the
 // element uses `key => value` form, or nil for value-only / unpack elements.
 func ArrayElementKey(n *RedNode) *RedNode {
-	if n == nil || n.Kind() != KindArrayElement {
+	if n == nil || n.Kind() != KindArrayElement || n.Green == nil {
 		return nil
 	}
-	var first *RedNode
+	var firstGreen *GreenNode
+	firstOff := 0
 	hasArrow := false
-	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
+	off := n.Offset
+	for _, green := range n.Green.children {
+		if green == nil {
+			continue
+		}
 		if isGreenTokenType(green, token.T_ELLIPSIS) {
-			return false
+			return nil
 		}
 		if isGreenTokenType(green, token.T_DOUBLE_ARROW) {
 			hasArrow = true
-			return false
+			break
 		}
-		if first == nil && !green.IsToken() {
+		if firstGreen == nil && !green.IsToken() {
 			k := green.Kind()
 			if isExprKind(k) || isNameKind(k) {
-				first = &RedNode{File: n.File, Green: green, Offset: offset}
+				firstGreen = green
+				firstOff = off
 			}
 		}
-		return true
-	})
-	if !hasArrow {
+		off += green.width
+	}
+	if !hasArrow || firstGreen == nil {
 		return nil
 	}
-	return first
+	return &RedNode{File: n.File, Green: firstGreen, Offset: firstOff}
 }
 
 // LiteralIntValue returns the int64 value of a KindLiteralExpr integer token,

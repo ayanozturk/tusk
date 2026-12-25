@@ -14,8 +14,54 @@ func (idx *ProjectIndex) FunctionExists(name string) bool {
 	return ok
 }
 
+// lookupLowerKey performs a case-insensitive map lookup for a PHP symbol name
+// (trimming any leading backslash and ASCII-lowercasing into a stack buffer)
+// without heap allocations for identifiers up to 128 bytes.
+func lookupLowerKey[V any](m map[string]V, name string) (V, bool) {
+	if len(m) == 0 {
+		var zero V
+		return zero, false
+	}
+	s := strings.TrimPrefix(name, "\\")
+	firstUpper := -1
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 0x80 {
+			v, ok := m[strings.ToLower(s)]
+			return v, ok
+		}
+		if c >= 'A' && c <= 'Z' {
+			firstUpper = i
+			break
+		}
+	}
+	if firstUpper < 0 {
+		v, ok := m[s]
+		return v, ok
+	}
+	if len(s) <= 128 {
+		var buf [128]byte
+		copy(buf[:firstUpper], s[:firstUpper])
+		for i := firstUpper; i < len(s); i++ {
+			c := s[i]
+			if c >= 0x80 {
+				v, ok := m[strings.ToLower(s)]
+				return v, ok
+			}
+			if c >= 'A' && c <= 'Z' {
+				c += 'a' - 'A'
+			}
+			buf[i] = c
+		}
+		v, ok := m[string(buf[:len(s)])]
+		return v, ok
+	}
+	v, ok := m[asciiLowerIdent(s)]
+	return v, ok
+}
+
 func (idx *ProjectIndex) ConstantExists(name string) bool {
-	if _, ok := idx.Constants[indexKey(name)]; ok {
+	if _, ok := lookupLowerKey(idx.Constants, name); ok {
 		return true
 	}
 	if className, constName, ok := strings.Cut(name, "::"); ok {
@@ -26,10 +72,10 @@ func (idx *ProjectIndex) ConstantExists(name string) bool {
 }
 
 func (idx *ProjectIndex) ResolveClass(name string) (ResolvedClass, bool) {
-	key := indexKey(name)
-	if class, ok := idx.Classes[key]; ok {
+	if class, ok := lookupLowerKey(idx.Classes, name); ok {
 		return class, true
 	}
+	key := indexKey(name)
 	if short := unqualifiedName(key); short != key && isBuiltinClassName(short) {
 		class, ok := idx.Classes[short]
 		return class, ok
@@ -61,20 +107,20 @@ func (idx *ProjectIndex) resolveMethodFromNonGenericLineage(className, methodNam
 	if !ok {
 		return ResolvedMethod{}, false, true
 	}
-	lineage, ok := idx.classLineages[indexKey(class.Name)]
+	lineage, ok := lookupLowerKey(idx.classLineages, class.Name)
 	if !ok {
 		return ResolvedMethod{}, false, false
 	}
-	lowerMethodName := asciiLowerIdent(methodName)
 	for _, candidate := range lineage {
-		candidateKey := indexKey(candidate)
-		resolved, ok := idx.Classes[candidateKey]
+		resolved, ok := lookupLowerKey(idx.Classes, candidate)
 		if !ok || len(resolved.GenericParents) != 0 {
 			return ResolvedMethod{}, false, false
 		}
-		if method, found := idx.Methods[candidateKey][lowerMethodName]; found {
-			method.DeclaringClass = resolved.Name
-			return method, true, true
+		if methods, ok := lookupLowerKey(idx.Methods, candidate); ok {
+			if method, found := lookupLowerKey(methods, methodName); found {
+				method.DeclaringClass = resolved.Name
+				return method, true, true
+			}
 		}
 	}
 	return ResolvedMethod{}, false, true
@@ -204,7 +250,11 @@ func (idx *ProjectIndex) resolveOwnMethodView(className, methodName string) (Res
 	if !ok {
 		return ResolvedMethod{}, false
 	}
-	method, ok := idx.Methods[indexKey(class.Name)][asciiLowerIdent(methodName)]
+	methods, ok := lookupLowerKey(idx.Methods, class.Name)
+	if !ok {
+		return ResolvedMethod{}, false
+	}
+	method, ok := lookupLowerKey(methods, methodName)
 	if !ok {
 		return ResolvedMethod{}, false
 	}
@@ -324,13 +374,13 @@ func (idx *ProjectIndex) methodsDeclaredView(className string) []ResolvedMethod 
 	if !ok {
 		return nil
 	}
-	key := indexKey(class.Name)
 	if idx.methodsDeclared != nil {
-		return idx.methodsDeclared[key]
+		methods, _ := lookupLowerKey(idx.methodsDeclared, class.Name)
+		return methods
 	}
 	// Mutable indexes constructed directly retain compatibility. Immutable
 	// indexes returned by BuildProjectIndex always use the precomputed path.
-	return buildMethodsDeclaredView(idx, key, class.Name)
+	return buildMethodsDeclaredView(idx, indexKey(class.Name), class.Name)
 }
 
 func (idx *ProjectIndex) resolveMethodWithTemplates(className, methodName string, bindings map[string]string, seen map[string]struct{}) (ResolvedMethod, bool) {
@@ -403,12 +453,13 @@ func sameResolvedType(left, right string) bool {
 }
 
 func (idx *ProjectIndex) ResolveProperty(className, propertyName string) (ResolvedProperty, bool) {
+	trimmedProp := strings.TrimPrefix(propertyName, "$")
 	for _, candidate := range idx.classLineage(className) {
-		properties := idx.Properties[indexKey(candidate)]
-		if properties == nil {
+		properties, ok := lookupLowerKey(idx.Properties, candidate)
+		if !ok || properties == nil {
 			continue
 		}
-		if property, ok := properties[asciiLowerIdent(strings.TrimPrefix(propertyName, "$"))]; ok {
+		if property, ok := lookupLowerKey(properties, trimmedProp); ok {
 			return property, true
 		}
 	}
@@ -417,11 +468,11 @@ func (idx *ProjectIndex) ResolveProperty(className, propertyName string) (Resolv
 
 func (idx *ProjectIndex) ResolveConstant(className, constantName string) (ResolvedConstant, bool) {
 	for _, candidate := range idx.classLineage(className) {
-		constants := idx.ClassConsts[indexKey(candidate)]
-		if constants == nil {
+		constants, ok := lookupLowerKey(idx.ClassConsts, candidate)
+		if !ok || constants == nil {
 			continue
 		}
-		if constant, ok := constants[asciiLowerIdent(constantName)]; ok {
+		if constant, ok := lookupLowerKey(constants, constantName); ok {
 			constant.DeclaringClass = candidate
 			return constant, true
 		}
@@ -437,7 +488,11 @@ func (idx *ProjectIndex) ResolveOwnConstant(className, constantName string) (Res
 	if !ok {
 		return ResolvedConstant{}, false
 	}
-	constant, ok := idx.ClassConsts[indexKey(class.Name)][asciiLowerIdent(constantName)]
+	constants, ok := lookupLowerKey(idx.ClassConsts, class.Name)
+	if !ok {
+		return ResolvedConstant{}, false
+	}
+	constant, ok := lookupLowerKey(constants, constantName)
 	if !ok {
 		return ResolvedConstant{}, false
 	}
@@ -459,8 +514,7 @@ func (idx *ProjectIndex) DuplicateClasses(filename string) []DuplicateSymbol {
 }
 
 func (idx *ProjectIndex) ResolveFunction(name string) (ResolvedFunction, bool) {
-	fn, ok := idx.Functions[indexKey(name)]
-	return fn, ok
+	return lookupLowerKey(idx.Functions, name)
 }
 
 func (idx *ProjectIndex) resolveFunctionView(name string) (ResolvedFunction, bool) {
@@ -471,11 +525,11 @@ func (idx *ProjectIndex) classLineage(className string) []string {
 	if idx == nil {
 		return nil
 	}
-	key := indexKey(className)
+	lookupName := className
 	if class, ok := idx.ResolveClass(className); ok {
-		key = indexKey(class.Name)
+		lookupName = class.Name
 	}
-	if lineage, ok := idx.classLineages[key]; ok {
+	if lineage, ok := lookupLowerKey(idx.classLineages, lookupName); ok {
 		return lineage
 	}
 	// Mutable indexes constructed directly retain compatibility. Immutable

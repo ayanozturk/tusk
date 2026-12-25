@@ -13,7 +13,7 @@ const callableInferenceDepthLimit = 16
 // walker intentionally erases. Unsupported reference parameters stay unknown.
 func parseCallableContract(raw string, ft FileTypeContext, templates map[string]struct{}) (callableSignature, bool) {
 	raw = stripBalancedOuterTypeParens(strings.TrimSpace(raw))
-	if len(splitTopLevelTypes(raw, '|')) > 1 || len(splitTopLevelTypes(raw, '&')) > 1 {
+	if hasTopLevelTypeSep(raw, '|') || hasTopLevelTypeSep(raw, '&') {
 		return callableSignature{}, false
 	}
 	types, result, ok := phpDocCallableSignature(raw)
@@ -313,7 +313,7 @@ func callableContractUsesOpenTemplates(raw string, method ResolvedMethod, scope 
 		}
 	}
 	if method.DeclaringClass != "" && ctx != nil && ctx.Resolver != nil {
-		if class, ok := ctx.Resolver.ResolveClass(method.DeclaringClass); ok {
+		if class, ok := resolveClassView(ctx.Resolver, method.DeclaringClass); ok {
 			names = mergeTemplateNames(names, class.TemplateParams)
 		}
 	}

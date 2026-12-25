@@ -85,7 +85,7 @@ func constructorFor(className string, ctx *AnalysisContext) ResolvedMethod {
 }
 
 func constructorForSeen(className string, resolver SymbolResolver, seen map[string]struct{}) ResolvedMethod {
-	class, ok := resolver.ResolveClass(className)
+	class, ok := resolveClassView(resolver, className)
 	if !ok {
 		return ResolvedMethod{Name: "__construct"}
 	}
@@ -127,7 +127,7 @@ func classUsesTrait(resolver SymbolResolver, className, traitName string) bool {
 	if resolver == nil || className == "" || traitName == "" {
 		return false
 	}
-	trait, ok := resolver.ResolveClass(traitName)
+	trait, ok := resolveClassView(resolver, traitName)
 	if !ok || trait.Kind != "trait" {
 		return false
 	}
@@ -135,7 +135,7 @@ func classUsesTrait(resolver SymbolResolver, className, traitName string) bool {
 }
 
 func classUsesTraitSeen(resolver SymbolResolver, className, traitName string, seen map[string]struct{}) bool {
-	class, ok := resolver.ResolveClass(className)
+	class, ok := resolveClassView(resolver, className)
 	if !ok {
 		return false
 	}

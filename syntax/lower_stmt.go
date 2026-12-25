@@ -267,18 +267,20 @@ func lowerControlBody(n *RedNode, file *File) []ast.Node {
 }
 
 func firstExprChild(n *RedNode) *RedNode {
-	if n == nil {
+	if n == nil || n.Green == nil {
 		return nil
 	}
-	var found *RedNode
-	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-		if isExprKind(green.Kind()) {
-			found = &RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
-			return false
+	off := n.Offset
+	for _, green := range n.Green.children {
+		if green == nil {
+			continue
 		}
-		return true
-	})
-	return found
+		if isExprKind(green.Kind()) {
+			return &RedNode{File: n.File, Parent: n, Green: green, Offset: off}
+		}
+		off += green.width
+	}
+	return nil
 }
 
 func lowerEchoStmt(n *RedNode, file *File) ast.Node {

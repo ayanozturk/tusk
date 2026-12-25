@@ -44,7 +44,7 @@ func TestASCIILowerIdentAllocations(t *testing.T) {
 		got = asciiLowerIdent("FooBar")
 	})
 	if upperAllocs != 0 {
-		t.Fatalf("cached mixed-case ASCII allocation count = %.2f, want 0", upperAllocs)
+		t.Fatalf("mixed-case ASCII allocation count = %.2f, want 0", upperAllocs)
 	}
 	if got != "foobar" {
 		t.Fatalf("uppercase ASCII result = %q", got)

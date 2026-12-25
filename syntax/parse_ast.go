@@ -8,15 +8,20 @@ import (
 
 // ParseASTForIndex parses with SkipFunctionBodies and lowers declarations to classic AST.
 func ParseASTForIndex(src []byte) ([]ast.Node, []Diagnostic) {
-	res := ParseForIndex(src)
-	return lowerFromResult(res), res.Diagnostics
+	res := parseCompactForIndex(src)
+	if res == nil || res.File == nil {
+		return nil, nil
+	}
+	defer res.Release()
+	return LowerFileForIndex(res.File.Root, res.File), res.Diagnostics
 }
 
 // ParseAST parses full bodies and lowers KindStatementList method/function
 // bodies to classic statements/expressions. KindTokenList bodies stay empty.
 func ParseAST(src []byte) ([]ast.Node, []Diagnostic) {
 	// The AST owns its positions and does not need a retained lexer stream.
-	res := parseCompact(src)
+	res := parseCompactFast(src)
+	defer res.Release()
 	return lowerFromResult(res), res.Diagnostics
 }
 
@@ -37,6 +42,25 @@ func ParseASTWithContext(ctx context.Context, src []byte) ([]ast.Node, []Diagnos
 func ParseAndLower(src []byte) (nodes []ast.Node, res *ParseResult) {
 	res = Parse(src)
 	return lowerFromResult(res), res
+}
+
+// ParseCompactAndLower returns a compact ParseResult (File.Tokens nil) and
+// lowered AST for callers that only need CST/AST analysis without retaining
+// the full lexer token slice.
+func ParseCompactAndLower(src []byte) (nodes []ast.Node, res *ParseResult) {
+	res = parseCompactFast(src)
+	return lowerFromResult(res), res
+}
+
+// ParseCompactForAnalysis returns a compact ParseResult and analysis-tier
+// lowered AST (omitting AST expansion of pure static top-level `return [...]`
+// data arrays while keeping the full CST intact for CST-direct rules).
+func ParseCompactForAnalysis(src []byte) (nodes []ast.Node, res *ParseResult) {
+	res = parseCompactFast(src)
+	if res == nil || res.File == nil {
+		return nil, res
+	}
+	return LowerFileForAnalysis(res.File.Root, res.File), res
 }
 
 // LowerAST lowers an existing syntax ParseResult to classic AST nodes.

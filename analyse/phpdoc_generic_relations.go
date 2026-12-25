@@ -71,7 +71,7 @@ func phpDocGenericArgumentVariances(className string, count int, ft FileTypeCont
 	if ctx == nil || ctx.Resolver == nil {
 		return nil
 	}
-	class, ok := ctx.Resolver.ResolveClass(normalizeTypeWithContext(className, ft))
+	class, ok := resolveClassView(ctx.Resolver, normalizeTypeWithContext(className, ft))
 	if !ok {
 		return nil
 	}
@@ -207,7 +207,7 @@ func inheritedPHPDocGeneric(actual GenericInstance, targetName string, ft FileTy
 	if ctx == nil || ctx.Resolver == nil || depth >= phpDocGenericRelationDepthLimit {
 		return GenericInstance{}, false
 	}
-	class, ok := ctx.Resolver.ResolveClass(actual.ClassName)
+	class, ok := resolveClassView(ctx.Resolver, actual.ClassName)
 	if !ok || len(class.GenericParents) == 0 {
 		return GenericInstance{}, false
 	}
@@ -245,8 +245,8 @@ func samePHPDocClass(left, right string, ft FileTypeContext, ctx *AnalysisContex
 		return true
 	}
 	if ctx != nil && ctx.Resolver != nil {
-		leftClass, leftOK := ctx.Resolver.ResolveClass(leftName)
-		rightClass, rightOK := ctx.Resolver.ResolveClass(rightName)
+		leftClass, leftOK := resolveClassView(ctx.Resolver, leftName)
+		rightClass, rightOK := resolveClassView(ctx.Resolver, rightName)
 		return leftOK && rightOK && strings.EqualFold(leftClass.Name, rightClass.Name)
 	}
 	return false

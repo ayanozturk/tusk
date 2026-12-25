@@ -1,8 +1,54 @@
 package lexer
 
 import (
+	"sync"
+
 	"github.com/ayanozturk/tusk/token"
 )
+
+const (
+	triviaArenaSlabSize = 128 // 128 * 128B = 16 KB (fits in lock-free mcache)
+	triviaArenaMaxSlabs = 32  // cap retained trivia memory per pooled worker (~512 KB)
+)
+
+type triviaArena struct {
+	slabs [][]token.Token
+	idx   int
+}
+
+var triviaArenaPool = sync.Pool{
+	New: func() any {
+		return &triviaArena{}
+	},
+}
+
+func acquireTriviaArena() *triviaArena {
+	return triviaArenaPool.Get().(*triviaArena)
+}
+
+func (a *triviaArena) nextSlab() []token.Token {
+	if a.idx < len(a.slabs) {
+		s := a.slabs[a.idx]
+		a.idx++
+		return s[:0]
+	}
+	s := make([]token.Token, triviaArenaSlabSize)
+	a.slabs = append(a.slabs, s)
+	a.idx++
+	return s[:0]
+}
+
+func (a *triviaArena) release() {
+	if len(a.slabs) > triviaArenaMaxSlabs {
+		clear(a.slabs[triviaArenaMaxSlabs:])
+		a.slabs = a.slabs[:triviaArenaMaxSlabs]
+	}
+	for i := 0; i < min(a.idx, len(a.slabs)); i++ {
+		clear(a.slabs[i])
+	}
+	a.idx = 0
+	triviaArenaPool.Put(a)
+}
 
 // collectLeadingTrivia scans whitespace and comments and returns them as trivia
 // tokens. Significant tokens keep these attached on LeadingTrivia so the
@@ -29,7 +75,11 @@ scan:
 			break scan
 		}
 		if l.bulk && cap(trivia) == 0 {
-			trivia = make([]token.Token, 0, 32)
+			if l.triviaArena != nil {
+				trivia = l.triviaArena.nextSlab()
+			} else {
+				trivia = make([]token.Token, 0, 32)
+			}
 		}
 		trivia = append(trivia, tr)
 	}

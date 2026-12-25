@@ -32,6 +32,20 @@ type ParseResult struct {
 	File        *File
 	Diagnostics []Diagnostic
 	PHPVersion  string
+	arena       *fastArena
+}
+
+// Release returns reusable slab memory backing a compact ParseResult to the
+// internal pool. Callers must not access r.File or any node derived from it
+// after calling Release. Calling Release on a nil or non-pooled result is a no-op.
+func (r *ParseResult) Release() {
+	if r == nil || r.arena == nil {
+		return
+	}
+	a := r.arena
+	r.arena = nil
+	r.File = nil
+	a.release()
 }
 
 // NameText returns the reconstructed name text without trivia (parts joined).
@@ -41,45 +55,61 @@ func NameText(n *RedNode) string {
 	}
 	switch n.Kind() {
 	case KindUnqualifiedName, KindQualifiedName, KindFullyQualifiedName, KindRelativeName, KindName:
-		var b []byte
+		if n.Green == nil || len(n.Green.children) == 0 {
+			return ""
+		}
 		file := n.File
-		n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-			if !green.IsToken() {
-				return true
+		// Fast path: single-token unqualified name (most common case).
+		if len(n.Green.children) == 1 {
+			green := n.Green.children[0]
+			if green == nil || !green.IsToken() {
+				return ""
 			}
 			tok := green.token
-			// isContextualIdent is the parser's own "is this token usable as
-			// an identifier here" check (parseIdentName uses it to accept
-			// reserved words like `declare`, `list`, `default` as method/
-			// function/const names). NameText must recognize every token
-			// parseIdentName can produce, or a reserved-word name silently
-			// reconstructs as "" here even though the CST correctly holds
-			// it - T_NS_SEPARATOR is added back explicitly since it's a
-			// separator between name segments, not an identifier itself,
-			// but still belongs in the reconstructed text. A non-empty
-			// placeholder stands in for classification when a
-			// position-independent green node has no literal yet:
-			// isContextualIdent only needs literal text to sanity-check
-			// the first byte is alphabetic, which holds for every real
-			// token type reaching this branch.
 			classifyLit := tok.Literal
 			if classifyLit == "" {
 				classifyLit = "x"
 			}
 			if tok.Type == token.T_NS_SEPARATOR || isContextualIdent(tok.Type, classifyLit) {
 				if tok.Literal != "" {
-					b = append(b, tok.Literal...)
-				} else {
-					// Position-independent green: slice significant token text from source span.
-					start := offset + green.contentStartRel
-					end := offset + green.contentEndRel
-					if file != nil && start >= 0 && end <= len(file.Source) && start <= end {
-						b = append(b, file.Source[start:end]...)
+					return tok.Literal
+				}
+				start := n.Offset + green.contentStartRel
+				end := n.Offset + green.contentEndRel
+				if file != nil && start >= 0 && end <= len(file.Source) && start <= end {
+					return string(file.Source[start:end])
+				}
+			}
+			return ""
+		}
+		var stack [64]byte
+		b := stack[:0]
+		off := n.Offset
+		for _, green := range n.Green.children {
+			if green == nil {
+				continue
+			}
+			if green.IsToken() {
+				tok := green.token
+				classifyLit := tok.Literal
+				if classifyLit == "" {
+					classifyLit = "x"
+				}
+				if tok.Type == token.T_NS_SEPARATOR || isContextualIdent(tok.Type, classifyLit) {
+					if tok.Literal != "" {
+						b = append(b, tok.Literal...)
+					} else {
+						// Position-independent green: slice significant token text from source span.
+						start := off + green.contentStartRel
+						end := off + green.contentEndRel
+						if file != nil && start >= 0 && end <= len(file.Source) && start <= end {
+							b = append(b, file.Source[start:end]...)
+						}
 					}
 				}
 			}
-			return true
-		})
+			off += green.width
+		}
 		return string(b)
 	default:
 		return n.Text()
@@ -579,18 +609,20 @@ func Walk(root *RedNode, fn func(*RedNode) bool) {
 
 // FirstChildOfKind returns the first direct child with the given kind.
 func (r *RedNode) FirstChildOfKind(k Kind) *RedNode {
-	if r == nil {
+	if r == nil || r.Green == nil {
 		return nil
 	}
-	var found *RedNode
-	r.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-		if green.Kind() != k {
-			return true
+	off := r.Offset
+	for _, green := range r.Green.children {
+		if green == nil {
+			continue
 		}
-		found = &RedNode{File: r.File, Green: green, Offset: offset}
-		return false
-	})
-	return found
+		if green.Kind() == k {
+			return &RedNode{File: r.File, Green: green, Offset: off}
+		}
+		off += green.width
+	}
+	return nil
 }
 
 // ChildrenOfKind returns all direct children of kind k.
