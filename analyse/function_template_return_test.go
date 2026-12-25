@@ -42,7 +42,7 @@ function wrong(): int {
 		}
 		if issue.Code == "A.RETURN.TYPE" {
 			returns++
-			if issue.Line != 9 {
+			if issue.Line != 11 {
 				t.Errorf("unexpected return mismatch: %#v", issue)
 			}
 		}
@@ -199,12 +199,102 @@ function wrong(callable $factory): int {
 		}
 		if issue.Code == "A.RETURN.TYPE" {
 			returns++
-			if issue.Line != 15 {
+			if issue.Line != 17 {
 				t.Errorf("unexpected return mismatch: %#v", issue)
 			}
 		}
 	}
 	if args != 1 || returns != 1 {
 		t.Fatalf("want only the string-returning callable mismatches, got %#v", issues)
+	}
+}
+
+func TestFunctionTemplateBindingFromNullableGenericParameters(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		param string
+		want  string
+	}{
+		{"nullable shorthand", "?list<Value>", "string"},
+		{"null last", "list<Value>|null", "string"},
+		{"null first", "null|list<Value>", "string"},
+		{"competing generic arms", "list<Value>|list<int>", "mixed"},
+		{"unhandled scalar union", "list<Value>|string", "mixed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			function := ResolvedFunction{
+				TemplateParams: []string{"Value"},
+				Params:         []ResolvedParam{{Name: "values", Type: tc.param}},
+			}
+			scope := &functionScope{}
+			scope.setGenericContext("values", GenericInstance{ClassName: "list", TypeArguments: []string{"string"}})
+			got := bindCallSiteFunctionTemplates(function, []ast.Node{&ast.VariableNode{Name: "values"}}, scope, nil)["Value"]
+			if got != tc.want {
+				t.Fatalf("template binding = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFunctionTemplateBindingFromNullableNestedGenericParameters(t *testing.T) {
+	function := ResolvedFunction{
+		TemplateParams: []string{"Value"},
+		Params:         []ResolvedParam{{Name: "groups"}},
+	}
+	scope := &functionScope{}
+	scope.setGenericContext("groups", GenericInstance{ClassName: "list", TypeArguments: []string{"list<string>"}})
+	args := []ast.Node{&ast.VariableNode{Name: "groups"}}
+	for _, tc := range []struct{ parameter, want string }{
+		{"list<list<Value>|null>", "string"},
+		{"list<null|list<Value>>", "string"},
+		{"list<?list<Value>>", "string"},
+		{"list<list<Value>|string>", "mixed"},
+		{"list<list<Value>|iterable<Value>>", "mixed"},
+	} {
+		t.Run(tc.parameter, func(t *testing.T) {
+			function.Params[0].Type = tc.parameter
+			if got := bindCallSiteFunctionTemplates(function, args, scope, nil)["Value"]; got != tc.want {
+				t.Fatalf("nested template binding = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFunctionTemplateBindingFromNullableActualNestedGeneric(t *testing.T) {
+	for _, tc := range []struct{ name, expected, actual, bound, want string }{
+		{"union actual", "list<Value>|null", "list<string>|null", "mixed", "string"},
+		{"nullable shorthand actual", "list<Value>|null", "?list<string>", "mixed", "string"},
+		{"nullable shorthand expected", "?list<Value>", "null|(list<string>)", "mixed", "string"},
+		{"nested nullable generic", "?list<list<Value>|null>", "list<?list<string>>|null", "mixed", "string"},
+		{"non-nullable expected", "list<Value>", "list<string>|null", "mixed", "mixed"},
+		{"non-nullable expected and question actual", "list<Value>", "?list<string>", "mixed", "mixed"},
+		{"null-only actual", "list<Value>|null", "null", "mixed", "mixed"},
+		{"actual other arm", "list<Value>|null", "list<string>|int|null", "mixed", "mixed"},
+		{"expected other arm", "list<Value>|int|null", "list<string>|null", "mixed", "mixed"},
+		{"actual competing generics", "list<Value>|null", "list<string>|list<int>", "mixed", "mixed"},
+		{"incompatible generic", "list<Value>|null", "Collection<string>|null", "mixed", "mixed"},
+		{"known non-empty list", "?non-empty-list<Value>", "?non-empty-list<string>", "mixed", "string"},
+		{"actual not necessarily a list", "list<Value>|null", "iterable<string>|null", "mixed", "mixed"},
+		{"normalized list parameter", "array<Value>|null", "list<string>|null", "mixed", "string"},
+		{"keyed array not inferred here", "array<string, Value>|null", "list<string>|null", "mixed", "mixed"},
+		{"actual not necessarily non-empty", "?non-empty-list<Value>", "?list<string>", "mixed", "mixed"},
+		{"generic iterable not inferred here", "iterable<Value>|null", "list<string>|null", "mixed", "mixed"},
+		{"malformed list arity", "list<Value>|null", "list<int,string>|null", "mixed", "mixed"},
+		{"compatible bound retained", "?list<Value>", "?list<int>", "int|string", "int"},
+		{"incompatible bound retained", "?list<Value>", "?list<bool>", "int|string", "int|string"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			function := ResolvedFunction{
+				TemplateParams: []string{"Value"},
+				TemplateBounds: []string{tc.bound},
+				Params:         []ResolvedParam{{Name: "groups", Type: "list<" + tc.expected + ">"}},
+			}
+			scope := &functionScope{}
+			scope.setGenericContext("groups", GenericInstance{ClassName: "list", TypeArguments: []string{tc.actual}})
+			args := []ast.Node{&ast.VariableNode{Name: "groups"}}
+			if got := bindCallSiteFunctionTemplates(function, args, scope, nil)["Value"]; got != tc.want {
+				t.Fatalf("nullable actual binding = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

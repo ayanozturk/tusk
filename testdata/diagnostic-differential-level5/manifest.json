@@ -8,6 +8,20 @@
   },
   "cases": [
     {
+      "id": "argument-nested-nullable",
+      "capability": "compatible inner lists cross a nullable generic array boundary without hiding an invalid template bound",
+      "file": "argument-nested-nullable.php",
+      "engineCodes": ["A.ARG.TYPE"],
+      "phpstanIdentifiers": ["argument.type"]
+    },
+    {
+      "id": "argument-nested-nullable-question",
+      "capability": "compatible nullable inner lists support PHPDoc question syntax",
+      "file": "argument-nested-nullable-question.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
       "id": "argument-method-structured-template-clean",
       "capability": "structured method and constructor template arguments retain declared bounds",
       "file": "argument-method-structured-template-clean.php",

@@ -241,11 +241,18 @@ func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.Functi
 		}
 		sort.Strings(foundTypes)
 		if !hasCompatible {
+			pos := fn.GetPos()
+			if len(observedReturns) == 1 && firstMismatch != nil && firstMismatch.Pos.Line > pos.Line &&
+				returnsDirectFunctionTemplate(observedReturns[0].Expr, scope, ctx) {
+				// A single direct template-return call has one offending return
+				// site. Keep declaration anchors for aggregate diagnostics.
+				pos = firstMismatch.Pos
+			}
 			return []error{&ReturnTypeError{
 				FuncName:     fn.Name,
 				DeclaredType: declaredLabel,
 				ActualType:   fmt.Sprintf("%v", foundTypes),
-				Pos:          fn.GetPos(),
+				Pos:          pos,
 			}}
 		}
 	}
@@ -273,6 +280,30 @@ func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.Functi
 		return []error{firstMismatch}
 	}
 	return nil
+}
+
+// returnsDirectFunctionTemplate identifies a named function call whose documented
+// result is a single declared template, not an aggregate or dynamic invocation.
+func returnsDirectFunctionTemplate(expr ast.Node, scope *functionScope, ctx *AnalysisContext) bool {
+	call, ok := expr.(*ast.FunctionCallNode)
+	if !ok || call == nil || scope == nil || ctx == nil || ctx.Resolver == nil {
+		return false
+	}
+	name := functionCallName(call)
+	if name == "" || strings.Contains(name, "::") {
+		return false
+	}
+	function, ok := resolveFunctionView(ctx.Resolver, resolveFunctionNameForCall(name, scope.typeCtx, ctx))
+	if !ok || len(function.TemplateParams) == 0 {
+		return false
+	}
+	result := strings.TrimSpace(function.ReturnType)
+	for _, template := range function.TemplateParams {
+		if result == template {
+			return true
+		}
+	}
+	return false
 }
 
 func enumCaseReturnMatches(declared Type, expr ast.Node, scope *functionScope, ctx *AnalysisContext) bool {
@@ -1076,9 +1107,37 @@ func inferDeclaredCallSiteTemplates(params []ResolvedParam, args []ast.Node, sco
 
 const callSiteTemplateInferenceDepthLimit = 32
 
+func parseNullableCallSiteGeneric(raw string) (GenericInstance, bool) {
+	instance, _, ok := callSiteGenericArm(raw)
+	return instance, ok
+}
+
+// callSiteGenericArm accepts exactly one generic arm and optional null.
+// Other unions may bind the same template in multiple ways. Keep the null
+// marker so a nested actual argument cannot silently drop it against a
+// non-null parameter.
+func callSiteGenericArm(raw string) (instance GenericInstance, nullable, ok bool) {
+	parts := splitTopLevelTypes(raw, '|')
+	if len(parts) == 1 {
+		param := strings.TrimSpace(raw)
+		nullable = strings.HasPrefix(param, "?")
+		instance, ok = parseExactGenericTypeFromString(strings.TrimSpace(strings.TrimPrefix(param, "?")))
+		return
+	}
+	if len(parts) == 2 {
+		for i, part := range parts {
+			if strings.EqualFold(strings.TrimSpace(part), "null") {
+				instance, ok = parseExactGenericTypeFromString(stripBalancedOuterTypeParens(strings.TrimSpace(parts[1-i])))
+				return instance, true, ok
+			}
+		}
+	}
+	return GenericInstance{}, false, false
+}
+
 func inferStructuredCallSiteTemplates(raw string, expr ast.Node, scope *functionScope, ctx *AnalysisContext, declared map[string]string, inferred map[string]Type) {
 	raw = stripBalancedOuterTypeParens(strings.TrimSpace(raw))
-	expected, ok := parseExactGenericTypeFromString(raw)
+	expected, ok := parseNullableCallSiteGeneric(raw)
 	if !ok {
 		return
 	}
@@ -1106,11 +1165,36 @@ func inferMatchedCallSiteTemplates(expected, actual GenericInstance, scope *func
 			mergeCallSiteTemplate(inferred, name, callSiteTemplateArgumentType(actualArg, scope))
 			continue
 		}
-		expectedNested, expectedOK := parseExactGenericTypeFromString(expectedArg)
-		actualNested, actualOK := parseExactGenericTypeFromString(actualArg)
-		if expectedOK && actualOK {
-			inferMatchedCallSiteTemplates(expectedNested, actualNested, scope, ctx, declared, inferred, depth+1)
+		expectedNested, expectedNullable, expectedOK := callSiteGenericArm(expectedArg)
+		if !expectedOK {
+			continue
 		}
+		actualNested, actualNullable, actualOK := callSiteGenericArm(actualArg)
+		if !actualOK || (actualNullable && (!expectedNullable || !matchingNullableCallSiteLists(expectedNested, actualNested))) {
+			continue
+		}
+		inferMatchedCallSiteTemplates(expectedNested, actualNested, scope, ctx, declared, inferred, depth+1)
+	}
+}
+
+// Keep bilateral null handling at the known unary list boundary. Resolved
+// parameter PHPDoc may normalize list<T> to array<T>. A known list fits this
+// unary array arm, but the converse and unconstrained key projections do not.
+func matchingNullableCallSiteLists(expected, actual GenericInstance) bool {
+	if len(expected.TypeArguments) != 1 || len(actual.TypeArguments) != 1 {
+		return false
+	}
+	actualBase := genericIterableBaseName(actual.ClassName)
+	if actualBase != "list" && actualBase != "non-empty-list" {
+		return false
+	}
+	switch genericIterableBaseName(expected.ClassName) {
+	case "list", "array":
+		return true
+	case "non-empty-list", "non-empty-array":
+		return actualBase == "non-empty-list"
+	default:
+		return false
 	}
 }
 
@@ -1158,18 +1242,37 @@ func fileTypeContextForScope(scope *functionScope) FileTypeContext {
 }
 
 func iterableTemplateArguments(expected, actual GenericInstance) ([]string, []string, bool) {
-	expectedKey, expectedValue, expectedOK := iterableTypesFromGeneric(expected)
-	actualKey, actualValue, actualOK := iterableTypesFromGeneric(actual)
+	expectedKey, expectedValue, expectedOK := rawIterableTemplateTypes(expected)
+	actualKey, actualValue, actualOK := rawIterableTemplateTypes(actual)
 	if !expectedOK || !actualOK {
 		return nil, nil, false
 	}
 	if len(expected.TypeArguments) == 1 {
-		return expected.TypeArguments, []string{actualValue.String()}, true
+		return expected.TypeArguments, []string{actualValue}, true
 	}
 	if len(expected.TypeArguments) == 2 {
-		return []string{expectedKey.String(), expectedValue.String()}, []string{actualKey.String(), actualValue.String()}, true
+		return []string{expectedKey, expectedValue}, []string{actualKey, actualValue}, true
 	}
 	return nil, nil, false
+}
+
+// Preserve the PHPDoc expression while projecting iterable keys and values.
+// Converting to Type at this point can erase the structure needed by recursive
+// template matching (for example the inner list in list<list<string>>).
+func rawIterableTemplateTypes(instance GenericInstance) (key, value string, ok bool) {
+	args := instance.TypeArguments
+	if len(args) == 0 {
+		return "", "", false
+	}
+	switch genericIterableBaseName(instance.ClassName) {
+	case "list", "non-empty-list":
+		return "int", args[0], true
+	default:
+		if len(args) == 1 {
+			return "mixed", args[0], true
+		}
+		return args[0], args[1], true
+	}
 }
 
 func mergeCallSiteTemplate(inferred map[string]Type, name string, actual Type) {

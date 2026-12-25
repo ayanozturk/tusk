@@ -58,6 +58,36 @@ regression fixtures and clean controls and adds none in those families. The
 remaining source locations and release-wide diagnostic gate stay open in
 [reviewed corpus quality](docs/reviewed-corpus-quality.md).
 
+### Nullable structured parameter slice
+
+- [x] Verify top-level and nested nullable generic parameter inference against
+  the pinned PHPStan 2.2.16 level-3 pack: all 58 cases conform. A nested
+  `list<list<Value>|null>` fixture adds one exact diagnostic match that the
+  preceding draft missed, without reporting its clean control. Only a single
+  generic arm with nullable syntax is unwrapped; other unions remain conservative.
+- [x] Compare all-rule engine snapshots with the pre-slice `main` at `0a95ce3a`
+  against the manifest-pinned Composer (532 files) and Symfony (10,026 files)
+  checkouts. Both issue sets are unchanged; Symfony retains one known malformed
+  test fixture. This is engine regression evidence, not corpus-wide PHPStan parity.
+- [x] Cover nullable nested-list argument compatibility at level 5 in the
+  union and question-mark forms, with an incompatible bound control. The
+  guarded fallback does not change return locations or general union subtyping.
+- [x] Check exact source locations for direct named template results on
+  multiline single returns. Four of seven diagnostic locations in the focused
+  PHPStan 2.2.16 nullable-generic matrix now match at both levels 3 and 5
+  (previously zero); the other three return diagnostics are still missing.
+  Composer and Symfony engine snapshots remain unchanged.
+- [x] Infer from known nested nullable lists when the corresponding parameter
+  also has a compatible nullable arm, preserving bounds and the unsupported
+  union boundaries. PHPStan 2.2.16 confirms two additional exact return
+  diagnostics at both levels 3 and 5, with no extra diagnostics in the focused
+  fixture. This is separate from fixture expectation conformance.
+- [ ] Keep strict diagnostic identifier/location matching separate from
+  expectation conformance and review the unsupported return cases.
+- [ ] Review the remaining pinned PSL corpus differences and complete the wider
+  PHPStan/release gates; the fixture slice does not establish general union
+  inference or full parity.
+
 ## Deferred release work
 
 - The full-analyser 1.0 release is not authorized by this reprioritization. Continue its separate correctness, reviewed-corpus quality, performance/resource, compatibility, packaging, and publication gates only after this roadmap item is completed or the user changes priority again.
