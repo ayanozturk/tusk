@@ -283,6 +283,14 @@ $mapper = fn ($value) => $value;`,
 			expectedCodes:  []string{},
 		},
 		{
+			name: "anonymous class constructor spacing should be allowed",
+			code: `<?php
+$a = new class ($state) {};
+$b = new readonly class ($state) {};`,
+			expectedIssues: 0,
+			expectedCodes:  []string{},
+		},
+		{
 			name: "return cast spacing should be allowed",
 			code: `<?php
 return (float) $aTrim <=> (float) $b;`,

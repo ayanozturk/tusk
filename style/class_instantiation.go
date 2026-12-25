@@ -150,10 +150,20 @@ func (s *ClassInstantiationSniff) CheckIssues(content []byte, filename string) [
 				for k < len(line) && (line[k] == ' ' || line[k] == '\t') {
 					k++
 				}
-				// Anonymous class: new class ... -> ignore
+				// Anonymous class: new [readonly] class ... -> ignore
 				if strings.HasPrefix(line[k:], "class") && (k+5 >= len(line) || isWordBoundary(line[k+5])) {
 					j = k + 5
 					continue
+				}
+				if strings.HasPrefix(line[k:], "readonly") && (k+8 >= len(line) || isWordBoundary(line[k+8])) {
+					r := k + 8
+					for r < len(line) && (line[r] == ' ' || line[r] == '\t') {
+						r++
+					}
+					if strings.HasPrefix(line[r:], "class") && (r+5 >= len(line) || isWordBoundary(line[r+5])) {
+						j = r + 5
+						continue
+					}
 				}
 				startName := k
 				for k < len(line) && (unicode.IsLetter(rune(line[k])) || unicode.IsDigit(rune(line[k])) || line[k] == '_' || line[k] == '\\') {

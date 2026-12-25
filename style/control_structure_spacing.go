@@ -32,6 +32,7 @@ func NewControlStructureSpacingChecker() *ControlStructureSpacingChecker {
 	keywords := []string{"if", "else", "elseif", "for", "foreach", "while", "do", "switch", "try", "catch", "finally"}
 	nonCallKeywords := map[string]struct{}{
 		"array":        {},
+		"class":        {},
 		"clone":        {},
 		"die":          {},
 		"echo":         {},

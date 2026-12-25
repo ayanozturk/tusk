@@ -2011,3 +2011,37 @@ interface MutualIface extends MutualIface {
 		t.Fatal("analysis did not complete: likely unbounded recursion on cyclic class hierarchy")
 	}
 }
+
+func TestLevel0ReadonlyAnonymousClass(t *testing.T) {
+	issues := runLevel0OnFiles(t, map[string]string{
+		"readonly_anon.php": `<?php
+
+declare(strict_types=1);
+
+namespace Tests\Example;
+
+final class ReadonlyAnonTest
+{
+    private function build(string $state): object
+    {
+        $stateType = new readonly class ($state) {
+            public function __construct(private string $value)
+            {
+            }
+
+            public function value(): string
+            {
+                return $this->value;
+            }
+        };
+
+        return $stateType;
+    }
+}
+`,
+	})
+	if len(issues) != 0 {
+		t.Fatalf("expected no Level 0 issues for readonly anonymous class, got %+v", issues)
+	}
+}
+

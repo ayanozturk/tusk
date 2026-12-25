@@ -625,7 +625,7 @@ func (p *Parser) parseNewExpr() *GreenNode {
 	if p.at(token.T_ATTRIBUTE) {
 		parts = append(parts, p.parseAttributeList())
 	}
-	if p.at(token.T_CLASS) {
+	if p.at(token.T_CLASS) || (p.at(token.T_READONLY) && p.peekType(1) == token.T_CLASS) {
 		parts = append(parts, p.parseAnonymousClass())
 		return p.intern.Node(KindNewExpr, parts...)
 	}
@@ -712,9 +712,12 @@ func (p *Parser) parseClosureUseClause() *GreenNode {
 	return p.intern.Node(KindClosureUseClause, parts...)
 }
 
-// parseAnonymousClass parses `class [(args)] [extends …] [implements …] { members }`.
+// parseAnonymousClass parses `[readonly] class [(args)] [extends …] [implements …] { members }`.
 func (p *Parser) parseAnonymousClass() *GreenNode {
 	var parts []*GreenNode
+	if p.at(token.T_READONLY) {
+		parts = append(parts, p.bump())
+	}
 	parts = append(parts, p.expect(token.T_CLASS))
 	if p.at(token.T_LPAREN) {
 		parts = append(parts, p.parseCallArgList())

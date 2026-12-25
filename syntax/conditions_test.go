@@ -485,3 +485,45 @@ func TestForEachArrayElementKey(t *testing.T) {
 	}
 }
 
+func TestReadonlyAnonymousClass(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "plain readonly anonymous class with args",
+			src:  "<?php\n$obj = new readonly class ($state) {\n    public function __construct(private string $value)\n    {\n    }\n};\n",
+		},
+		{
+			name: "attributed readonly anonymous class",
+			src:  "<?php\n$obj = new #[AllowDynamicProperties] readonly class {\n    public function __construct(private int $n = 1) {}\n};\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := Parse([]byte(tc.src))
+			if len(res.Diagnostics) != 0 {
+				t.Fatalf("expected 0 parse errors, got %v", res.Diagnostics)
+			}
+			if got := Print(res.File.Root); got != tc.src {
+				t.Fatalf("lossless round-trip mismatch:\ngot:  %q\nwant: %q", got, tc.src)
+			}
+			newExpr := firstNodeOfKind(res.File.Root, KindNewExpr)
+			if newExpr == nil {
+				t.Fatal("expected KindNewExpr")
+			}
+			if !NewIsAnonymous(newExpr) {
+				t.Fatal("expected NewIsAnonymous to be true")
+			}
+			if cls := NewClass(newExpr); cls != nil {
+				t.Fatalf("expected NewClass to be nil for anonymous class, got %q", cls.Text())
+			}
+			if anon := firstNodeOfKind(newExpr, KindAnonymousClass); anon == nil {
+				t.Fatal("expected KindAnonymousClass child")
+			}
+		})
+	}
+}
+
+

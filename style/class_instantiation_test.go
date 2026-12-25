@@ -93,3 +93,12 @@ func TestVariableNamesContainingNewDoNotTriggerClassInstantiation(t *testing.T) 
 		t.Fatalf("expected 0 issues for variable names containing new, got %d: %v", countCI(issues), issues)
 	}
 }
+
+func TestReadonlyAnonymousClassIgnored(t *testing.T) {
+	php := "<?php\n$obj = new readonly class ($state) {\n    public function __construct(private string $value) {}\n};\n$plain = new readonly class {};\n"
+	issues := runClassInstantiation(php)
+	if countCI(issues) != 0 {
+		t.Fatalf("expected 0 issues for readonly anonymous classes, got %d: %v", countCI(issues), issues)
+	}
+}
+
