@@ -486,36 +486,55 @@ func tokenSignificantText(n *syntax.RedNode) string {
 // nameLeafSpan returns the byte span of the last identifier token in a name
 // (exact rename/edit range — no leading trivia / namespace prefixes).
 func nameLeafSpan(n *syntax.RedNode) syntax.Span {
-	if n == nil {
+	if n == nil || n.Green == nil {
 		return syntax.Span{}
 	}
-	toks := n.Tokens()
-	var last *token.Token
-	for i := range toks {
-		t := &toks[i]
-		if t.Type == token.T_STRING {
-			last = t
-		}
-	}
-	if last != nil && last.End.Offset >= last.Pos.Offset {
-		return syntax.Span{Start: last.Pos.Offset, End: last.End.Offset}
-	}
-	children := n.Children()
-	for i := len(children) - 1; i >= 0; i-- {
-		c := children[i]
-		if c.Green != nil && c.Green.IsToken() {
-			switch c.Green.TokenType() {
-			case token.T_STRING:
-				return significantTokenSpan(c)
-			case token.T_NS_SEPARATOR, token.T_NAMESPACE:
-				continue
-			}
-		}
-		if c.Kind() == syntax.KindUnqualifiedName {
-			return nameLeafSpan(c)
-		}
+	if span, ok := lastStringTokenSpan(n.Green, n.Offset); ok {
+		return span
 	}
 	return n.Span()
+}
+
+func lastStringTokenSpan(green *syntax.GreenNode, offset int) (syntax.Span, bool) {
+	if green == nil {
+		return syntax.Span{}, false
+	}
+	if green.IsToken() {
+		if green.TokenType() != token.T_STRING {
+			return syntax.Span{}, false
+		}
+		tok, ok := green.Token()
+		if !ok {
+			return syntax.Span{Start: offset, End: offset + green.Width()}, true
+		}
+		lead := 0
+		for _, tr := range tok.LeadingTrivia {
+			w := tr.Width()
+			if w == 0 {
+				w = len(tr.Literal)
+			}
+			lead += w
+		}
+		sig := tok.Width()
+		if sig == 0 && tok.Type != token.T_EOF {
+			sig = len(tok.Literal)
+		}
+		return syntax.Span{Start: offset + lead, End: offset + lead + sig}, true
+	}
+	kids := green.Children()
+	childEnd := offset + green.Width()
+	for i := len(kids) - 1; i >= 0; i-- {
+		g := kids[i]
+		if g == nil {
+			continue
+		}
+		childStart := childEnd - g.Width()
+		if span, ok := lastStringTokenSpan(g, childStart); ok {
+			return span, true
+		}
+		childEnd = childStart
+	}
+	return syntax.Span{}, false
 }
 
 func significantTokenSpan(n *syntax.RedNode) syntax.Span {
@@ -754,27 +773,31 @@ func (w *binderWalk) walkFile(n *syntax.RedNode) {
 		w.walkStatementList(n)
 		return
 	}
-	for _, c := range n.Children() {
-		if c.Kind() == syntax.KindStatementList {
-			w.walkStatementList(c)
-			continue
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+		if green.Kind() == syntax.KindStatementList {
+			w.walkStatementList(&child)
+			return true
 		}
-		w.walk(c)
-	}
+		w.walk(&child)
+		return true
+	})
 }
 
 func (w *binderWalk) walkStatementList(n *syntax.RedNode) {
-	for _, c := range n.Children() {
-		switch c.Kind() {
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+		switch green.Kind() {
 		case syntax.KindNamespaceDecl:
-			w.walkNamespace(c)
+			w.walkNamespace(&child)
 		case syntax.KindUseDecl:
-			syntax.AppendTypedUseAliases(c, w.b.Aliases, w.b.FunctionAliases, w.b.ConstAliases)
-			w.walkUseNames(c)
+			syntax.AppendTypedUseAliases(&child, w.b.Aliases, w.b.FunctionAliases, w.b.ConstAliases)
+			w.walkUseNames(&child)
 		default:
-			w.walk(c)
+			w.walk(&child)
 		}
-	}
+		return true
+	})
 }
 
 func (w *binderWalk) walkNamespace(n *syntax.RedNode) {
@@ -819,9 +842,11 @@ func (w *binderWalk) walkUseNames(useDecl *syntax.RedNode) {
 			syntax.KindFullyQualifiedName, syntax.KindRelativeName:
 			w.b.BindName(n, "name")
 		}
-		for _, c := range n.Children() {
-			walk(c)
-		}
+		n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+			child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+			walk(&child)
+			return true
+		})
 	}
 	walk(useDecl)
 }
@@ -858,9 +883,11 @@ func (w *binderWalk) walk(n *syntax.RedNode) {
 		w.walkMemberAccess(n, staticMemberUseKind)
 		return
 	}
-	for _, c := range n.Children() {
-		w.walk(c)
-	}
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+		w.walk(&child)
+		return true
+	})
 }
 
 func (w *binderWalk) walkClassLike(n *syntax.RedNode) {
@@ -874,36 +901,41 @@ func (w *binderWalk) walkClassLike(n *syntax.RedNode) {
 		kind = "enum"
 	}
 	var nameNode *syntax.RedNode
-	for _, c := range n.Children() {
-		switch c.Kind() {
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		switch green.Kind() {
 		case syntax.KindUnqualifiedName, syntax.KindQualifiedName,
 			syntax.KindFullyQualifiedName, syntax.KindRelativeName:
-			if nameNode == nil {
-				nameNode = c
-			}
+			nameNode = &syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+			return false
 		}
-	}
+		return true
+	})
 	prevOwner := w.b.Owner
 	if nameNode != nil {
 		fqn := w.b.BindDeclarationName(nameNode, kind)
 		w.b.Owner = fqn
 	}
-	for _, c := range n.Children() {
-		if sameRed(c, nameNode) {
-			continue
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		if nameNode != nil && green == nameNode.Green && offset == nameNode.Offset {
+			return true
 		}
-		switch c.Kind() {
+		switch green.Kind() {
 		case syntax.KindUnqualifiedName, syntax.KindQualifiedName,
 			syntax.KindFullyQualifiedName, syntax.KindRelativeName:
-			continue
+			return true
 		case syntax.KindMemberList, syntax.KindStatementList:
-			for _, m := range c.Children() {
-				w.walkMember(m)
-			}
+			listNode := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+			listNode.ForEachChildDesc(func(mGreen *syntax.GreenNode, mOffset int) bool {
+				m := syntax.RedNode{File: n.File, Parent: &listNode, Green: mGreen, Offset: mOffset}
+				w.walkMember(&m)
+				return true
+			})
 		default:
-			w.walk(c)
+			child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+			w.walk(&child)
 		}
-	}
+		return true
+	})
 	w.b.Owner = prevOwner
 }
 
@@ -924,19 +956,21 @@ func (w *binderWalk) walkMember(n *syntax.RedNode) {
 }
 
 func (w *binderWalk) walkPropertyDecl(n *syntax.RedNode) {
-	for _, c := range n.Children() {
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
 		// Only direct T_VARIABLE children are property names (`public $a, $b`).
 		// Hook params / `$this` live under PropertyHook and must not be decls.
-		if c.Kind() == syntax.KindToken && c.Green != nil && c.Green.TokenType() == token.T_VARIABLE {
-			w.b.BindPropertyDecl(c)
-			continue
+		if green.Kind() == syntax.KindToken && green.TokenType() == token.T_VARIABLE {
+			w.b.BindPropertyDecl(&child)
+			return true
 		}
-		if c.Kind() == syntax.KindPropertyHookList {
-			w.walkPropertyHookList(c)
-			continue
+		if green.Kind() == syntax.KindPropertyHookList {
+			w.walkPropertyHookList(&child)
+			return true
 		}
-		w.walk(c)
-	}
+		w.walk(&child)
+		return true
+	})
 }
 
 // walkPropertyHookList walks a property's `{ get => ...; set => ... }` hooks
@@ -950,9 +984,11 @@ func (w *binderWalk) walkPropertyHookList(n *syntax.RedNode) {
 	if w.b.Owner != "" {
 		w.varTypes["$this"] = w.b.Owner
 	}
-	for _, c := range n.Children() {
-		w.walk(c)
-	}
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+		w.walk(&child)
+		return true
+	})
 	w.varTypes = previousTypes
 }
 
@@ -1011,12 +1047,17 @@ func firstTokenOfType(n *syntax.RedNode, typ token.TokenType) *syntax.RedNode {
 	if n.Kind() == syntax.KindToken && n.Green != nil && n.Green.TokenType() == typ {
 		return n
 	}
-	for _, c := range n.Children() {
-		if found := firstTokenOfType(c, typ); found != nil {
-			return found
+	var found *syntax.RedNode
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+		if res := firstTokenOfType(&child, typ); res != nil {
+			cp := *res
+			found = &cp
+			return false
 		}
-	}
-	return nil
+		return true
+	})
+	return found
 }
 
 func firstNameNode(n *syntax.RedNode) *syntax.RedNode {
@@ -1028,21 +1069,22 @@ func firstNameNode(n *syntax.RedNode) *syntax.RedNode {
 		syntax.KindFullyQualifiedName, syntax.KindRelativeName:
 		return n
 	}
-	for _, c := range n.Children() {
-		if found := firstNameNode(c); found != nil {
-			return found
+	var found *syntax.RedNode
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+		if res := firstNameNode(&child); res != nil {
+			cp := *res
+			found = &cp
+			return false
 		}
-	}
-	return nil
+		return true
+	})
+	return found
 }
 
 // memberNameToken returns the third child when it is a bindable identifier token.
 func memberNameToken(n *syntax.RedNode) *syntax.RedNode {
-	children := n.Children()
-	if len(children) < 3 {
-		return nil
-	}
-	m := children[2]
+	m := n.Child(2)
 	if m == nil || m.Kind() != syntax.KindToken || m.Green == nil {
 		return nil
 	}
@@ -1083,8 +1125,8 @@ func isCalleeExpr(access *syntax.RedNode) bool {
 	p := access.Parent
 	switch p.Kind() {
 	case syntax.KindCallExpr, syntax.KindFirstClassCallableExpr:
-		kids := p.Children()
-		return len(kids) > 0 && sameRed(kids[0], access)
+		first := p.Child(0)
+		return first != nil && sameRed(first, access)
 	}
 	return false
 }
@@ -1128,11 +1170,13 @@ func (w *binderWalk) walkFunctionLike(n *syntax.RedNode) {
 		kind = "method"
 	}
 	var nameNode *syntax.RedNode
-	for _, c := range n.Children() {
-		if c.Kind() == syntax.KindUnqualifiedName && nameNode == nil {
-			nameNode = c
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		if green.Kind() == syntax.KindUnqualifiedName {
+			nameNode = &syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+			return false
 		}
-	}
+		return true
+	})
 	if nameNode != nil {
 		if kind == "method" {
 			w.b.bindMemberDeclarationName(nameNode, kind)
@@ -1146,12 +1190,14 @@ func (w *binderWalk) walkFunctionLike(n *syntax.RedNode) {
 		w.varTypes["$this"] = w.b.Owner
 	}
 	w.collectParamTypes(n)
-	for _, c := range n.Children() {
-		if sameRed(c, nameNode) {
-			continue
+	n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
+		if nameNode != nil && green == nameNode.Green && offset == nameNode.Offset {
+			return true
 		}
-		w.walk(c)
-	}
+		child := syntax.RedNode{File: n.File, Parent: n, Green: green, Offset: offset}
+		w.walk(&child)
+		return true
+	})
 	w.varTypes = previousTypes
 }
 

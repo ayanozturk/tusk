@@ -1,6 +1,8 @@
 package style
 
 import (
+	"strings"
+
 	"github.com/ayanozturk/tusk/ast"
 	"github.com/ayanozturk/tusk/style/helper"
 )
@@ -56,8 +58,18 @@ func codeOnlyLine(line string, commentState *helper.CommentState) string {
 	if helper.HandleHeredocEnd(line, commentState) {
 		return ""
 	}
+	if commentState.InHeredoc {
+		return ""
+	}
+	if commentState.InBlockComment {
+		if strings.Index(line, "*/") < 0 {
+			return ""
+		}
+	} else if strings.IndexAny(line, "'\"/#<") < 0 {
+		return line
+	}
 
-	quoteState := &helper.QuoteState{}
+	var quoteState helper.QuoteState
 	out := []byte(line)
 	for j := 0; j < len(line); {
 		if commentState.InBlockComment {
@@ -93,7 +105,7 @@ func codeOnlyLine(line string, commentState *helper.CommentState) string {
 		if quoteState.InSingle || quoteState.InDouble {
 			out[j] = ' '
 		}
-		next := helper.HandleQuotes(line, j, quoteState)
+		next := helper.HandleQuotes(line, j, &quoteState)
 		if next != j {
 			blankBytes(out, j, next)
 			j = next

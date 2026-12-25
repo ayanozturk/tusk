@@ -574,7 +574,8 @@ func Walk(root *RedNode, fn func(*RedNode) bool) {
 		offset int
 	}
 	scratch := &RedNode{File: root.File, Parent: nil, Green: root.Green, Offset: root.Offset}
-	stack := []walkFrame{{green: root.Green, offset: root.Offset}}
+	var stackBuf [64]walkFrame
+	stack := append(stackBuf[:0], walkFrame{green: root.Green, offset: root.Offset})
 	for len(stack) > 0 {
 		top := len(stack) - 1
 		f := stack[top]
@@ -627,11 +628,19 @@ func (r *RedNode) FirstChildOfKind(k Kind) *RedNode {
 
 // ChildrenOfKind returns all direct children of kind k.
 func (r *RedNode) ChildrenOfKind(k Kind) []*RedNode {
+	if r == nil || r.Green == nil || len(r.Green.children) == 0 {
+		return nil
+	}
 	var out []*RedNode
-	for _, c := range r.Children() {
-		if c.Kind() == k {
-			out = append(out, c)
+	off := r.Offset
+	for _, g := range r.Green.children {
+		if g == nil {
+			continue
 		}
+		if g.kind == k {
+			out = append(out, &RedNode{File: r.File, Parent: r, Green: g, Offset: off})
+		}
+		off += g.width
 	}
 	return out
 }

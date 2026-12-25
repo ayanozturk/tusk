@@ -66,8 +66,18 @@ func (s *ClassInstantiationSniff) CheckIssues(content []byte, filename string) [
 	}
 
 	for i, line := range lines {
+		if commentState.InHeredoc {
+			continue
+		}
+		if commentState.InBlockComment {
+			if !strings.Contains(line, "*/") {
+				continue
+			}
+		} else if !p.active && !strings.Contains(line, "new") && !strings.Contains(line, "/*") && !strings.Contains(line, "<<<") {
+			continue
+		}
 		// reset quote state each line; block comments/heredoc persist via commentState
-		qs = &helper.QuoteState{}
+		*qs = helper.QuoteState{}
 
 		j := 0
 		for j < len(line) {

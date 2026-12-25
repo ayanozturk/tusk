@@ -84,20 +84,31 @@ func (c *ControlStructureSpacingChecker) CheckIssues(lines []string, filename st
 }
 
 func maskControlStructureNonCode(line string, commentState *helper.CommentState, state stringState) (string, stringState) {
-	if !commentState.InBlockComment && !state.inSingle && !state.inDouble && state.heredocLabel == "" && strings.IndexAny(line, "'\"/#<") == -1 {
-		return line, state
-	}
-
-	masked := []byte(line)
 	if state.heredocLabel != "" {
-		for i := range masked {
-			masked[i] = ' '
-		}
 		if isHeredocTerminatorLine(line, state.heredocLabel) {
 			state.heredocLabel = ""
 		}
-		return string(masked), state
+		return "", state
 	}
+	if commentState.InBlockComment {
+		if strings.Index(line, "*/") < 0 {
+			return "", state
+		}
+	} else if !state.inSingle && !state.inDouble {
+		if strings.IndexAny(line, "'\"/#<") < 0 {
+			return line, state
+		}
+		// Fast path for full-line single-line comments (leading spaces/tabs + // or #).
+		k := 0
+		for k < len(line) && (line[k] == ' ' || line[k] == '\t') {
+			k++
+		}
+		if k < len(line) && (line[k] == '#' || (k+1 < len(line) && line[k] == '/' && line[k+1] == '/')) {
+			return "", state
+		}
+	}
+
+	masked := []byte(line)
 
 	for i := 0; i < len(masked); {
 		if commentState.InBlockComment {

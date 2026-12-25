@@ -146,11 +146,22 @@ func (r *RedNode) ForEachChild(fn func(*RedNode) bool) {
 }
 
 func (r *RedNode) Child(i int) *RedNode {
-	ch := r.Children()
-	if i < 0 || i >= len(ch) {
+	if i < 0 || r == nil || r.Green == nil || len(r.Green.children) == 0 {
 		return nil
 	}
-	return ch[i]
+	off := r.Offset
+	idx := 0
+	for _, g := range r.Green.children {
+		if g == nil {
+			continue
+		}
+		if idx == i {
+			return &RedNode{File: r.File, Parent: r, Green: g, Offset: off}
+		}
+		idx++
+		off += g.width
+	}
+	return nil
 }
 
 // Pos returns the 1-based start position of the node's content, skipping
