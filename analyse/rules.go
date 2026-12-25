@@ -75,8 +75,8 @@ type analysisRuleEntry struct {
 var (
 	analysisRuleRegistry     = map[string]analysisRuleEntry{}
 	analysisRuleRegistryLock sync.RWMutex
-	sortedRuleCodesCache     []string
-	sortedRuleCodesDirty     = true
+	sortedEntries            []analysisRuleEntry
+	ruleEntriesDirty         = true
 )
 
 func RegisterAnalysisRule(code string, fn AnalysisRuleFunc) {
@@ -101,46 +101,52 @@ func RegisterAnalysisRuleWithMeta(meta AnalysisRuleMeta, fn AnalysisRuleWithCont
 		return
 	}
 	analysisRuleRegistry[meta.Code] = analysisRuleEntry{contextual: fn, meta: meta}
-	sortedRuleCodesDirty = true
+	ruleEntriesDirty = true
+}
+
+// Take one immutable snapshot per generation. A callback can register a
+// rule without holding up readers or deadlocking on a registry write.
+func ruleEntries() []analysisRuleEntry {
+	analysisRuleRegistryLock.RLock()
+	if !ruleEntriesDirty {
+		entries := sortedEntries
+		analysisRuleRegistryLock.RUnlock()
+		return entries
+	}
+	analysisRuleRegistryLock.RUnlock()
+	analysisRuleRegistryLock.Lock()
+	defer analysisRuleRegistryLock.Unlock()
+	if ruleEntriesDirty {
+		entries := make([]analysisRuleEntry, 0, len(analysisRuleRegistry))
+		for _, entry := range analysisRuleRegistry {
+			entries = append(entries, entry)
+		}
+		sort.Slice(entries, func(i, j int) bool { return entries[i].meta.Code < entries[j].meta.Code })
+		sortedEntries = entries
+		ruleEntriesDirty = false
+	}
+	return sortedEntries
 }
 
 // ListRegisteredAnalysisRuleCodes returns registered analysis rule codes in sorted order.
 func ListRegisteredAnalysisRuleCodes() []string {
-	analysisRuleRegistryLock.RLock()
-	if !sortedRuleCodesDirty {
-		codes := append([]string(nil), sortedRuleCodesCache...)
-		analysisRuleRegistryLock.RUnlock()
-		return codes
+	var codes []string
+	entries := ruleEntries()
+	if len(entries) > 0 {
+		codes = make([]string, len(entries))
 	}
-	analysisRuleRegistryLock.RUnlock()
-
-	analysisRuleRegistryLock.Lock()
-	defer analysisRuleRegistryLock.Unlock()
-
-	if sortedRuleCodesDirty {
-		codes := make([]string, 0, len(analysisRuleRegistry))
-		for c := range analysisRuleRegistry {
-			codes = append(codes, c)
-		}
-		sort.Strings(codes)
-		sortedRuleCodesCache = codes
-		sortedRuleCodesDirty = false
+	for i := range entries {
+		codes[i] = entries[i].meta.Code
 	}
-
-	return append([]string(nil), sortedRuleCodesCache...)
+	return codes
 }
 
-// ListRegisteredAnalysisRuleMetadata returns a sorted snapshot of the analysis
-// rule registry. Callers can use it to keep user-facing rule inventories in
-// sync without gaining access to executable rule functions.
+// ListRegisteredAnalysisRuleMetadata returns a sorted snapshot of rule metadata.
 func ListRegisteredAnalysisRuleMetadata() []AnalysisRuleMeta {
-	codes := ListRegisteredAnalysisRuleCodes()
-	metadata := make([]AnalysisRuleMeta, 0, len(codes))
-
-	analysisRuleRegistryLock.RLock()
-	defer analysisRuleRegistryLock.RUnlock()
-	for _, code := range codes {
-		metadata = append(metadata, analysisRuleRegistry[code].meta)
+	entries := ruleEntries()
+	metadata := make([]AnalysisRuleMeta, len(entries))
+	for i := range entries {
+		metadata[i] = entries[i].meta
 	}
 	return metadata
 }
@@ -153,8 +159,8 @@ func ClearAnalysisRules() {
 	for k := range analysisRuleRegistry {
 		delete(analysisRuleRegistry, k)
 	}
-	sortedRuleCodesCache = nil
-	sortedRuleCodesDirty = true
+	sortedEntries = nil
+	ruleEntriesDirty = true
 }
 
 // RunAnalysisRules runs all registered analysis rules with an empty
@@ -189,15 +195,9 @@ func RunAnalysisRulesWithContext(filename string, nodes []ast.Node, ctx *Analysi
 	// Populate file type context once; reuse across all rules for this file
 	_ = analysisFileTypeContext(ctx, nodes)
 
-	codes := ListRegisteredAnalysisRuleCodes()
-
-	issues := make([]AnalysisIssue, 0, 8)
-	analysisRuleRegistryLock.RLock()
-	defer analysisRuleRegistryLock.RUnlock()
-
-	for _, code := range codes {
-		entry := analysisRuleRegistry[code]
-
+	issues := []AnalysisIssue{}
+	for _, entry := range ruleEntries() {
+		code := entry.meta.Code
 		// Skip disabled rules by level or DisabledIssueCodes
 		if ctx.AnalysisLevel != nil {
 			if entry.meta.Level < 0 || entry.meta.Level > *ctx.AnalysisLevel || !entry.meta.DefaultEnabled {

@@ -6,6 +6,38 @@ Roadmap source: short-term item 2, “Complete the semantic and type system,” 
 
 Scope: complete PHPDoc/type semantics, control-flow and variable/property flow, interprocedural summaries with precise invalidation, and testable semantic extension contracts. Preserve parser losslessness, deterministic diagnostics, public API compatibility, and PHP Strom integration. The 1.0 release remains blocked and deferred; its acceptance evidence and outstanding gates remain in [docs/releasing-1.0.md](docs/releasing-1.0.md).
 
+## AI integration
+
+Provide a local, read-only MCP interface in a separate command. Keep parser and analyzer APIs independent of the transport.
+
+1. Expose diagnostics, symbol discovery, function inspection, rule lookup and an in-memory syntax preview through typed tools.
+2. Accept inline source by default. Scope optional path reads to a configured root and bound source size and list responses.
+3. Verify discovery, the symbol-to-function workflow, errors, UTF-8 ranges, file isolation and preview behavior with an MCP client. Document setup and the single-file analysis boundary in [the integration guide](docs/mcp.md).
+4. Enable project search, references, definition lookup and optional project-aware diagnostics only under a configured root. Verify identity across aliases and owners, content-based refresh, removal and failed scans. Project tools use the existing binder and semantic index.
+5. Reuse hover inference for token types and bind call expressions for direct navigation and bounded caller impact. Verify aliases, recursion, repeated sites and refresh after edits.
+6. Preview bound method renames and validate simultaneous edits in isolated project snapshots. Compare diagnostics in changed files and selected callers while keeping the server read-only.
+7. Reuse file ASTs for incremental semantic updates and support opt-in, content-verified binding and call-site caches across restarts. Test cancellation, corruption, edits and removals.
+8. Offer Linux directory notifications for repeated project queries. Refresh affected paths on file events, verify periodically and fall back to full scans when coverage is incomplete.
+9. Coalesce Linux file events, reconcile both ends of renames, and merge new declarations with retained search keys. Compare watched results with clean scans after edits and recovery.
+11. Combine bound symbol navigation, direct call dependencies, cursor types and file diagnostics in one bounded snapshot. Verify standalone tool parity and JSON size limits.
+12. Search indexed types and callable signatures with transitive interface and inheritance filters. Check aliases, cycles, pagination, refresh and navigation into symbol context.
+13. Offer read-only style fix proposals with rule discovery, unchanged tokens and comments, syntax checks and before-and-after single-file diagnostic comparison.
+10. Cache bounded project diagnostic pages by analysis settings. Invalidate edited paths and resolver dependencies, including missing names and descendants. Compare against uncached analysis.
+
+## Parser performance priority
+
+The current user request prioritizes full-file throughput. Keep full bodies, lossless printing, token positions, diagnostics and AST output intact. The first pass reduces allocation and copying in lexing, lookahead and green tree construction. The second pass stores compact position-independent leaves and trivia in blocks, shares bounded text windows, and reads those leaves directly during lowering. The original four-core, 17,888-file performance target remains open. Recheck it with the original dependency set before marking it complete.
+
+The document API now streams tokens into a compact tree, caches function bodies and the complete AST on demand, and reparses isolated function and method bodies. Keep full parsing as the fallback for uncertain boundaries. The AST-only entry point also uses compact parsing. Verify with `go test ./syntax -run TestDocument -bench BenchmarkDocument` and the race detector.
+
+## Analyzer architecture and coverage
+
+Reuse versioned builtin symbols across project builds, isolate mutable index
+data and dispatch rules from a stable registry snapshot. Validate native
+method contracts independently of PHPDoc using the level-0 differential pack.
+Measure single-file and pre-indexed analysis separately and verify both editor
+build modes.
+
 ## Work sequence
 
 1. [ ] Complete PHPDoc and generic type semantics: templates, bounds, variance, generic inheritance, aliases/imports, conditional and indexed types, key/value projections, callable signatures, shapes, non-empty and literal types, and integer ranges. Initial slices share function/method template inference nested in supported generic parameters from known argument generic contexts, while retaining declared bounds.

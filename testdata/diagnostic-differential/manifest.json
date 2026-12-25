@@ -1088,10 +1088,120 @@
       "id": "incompatible-parameter-variance",
       "capability": "contravariant interface parameter contracts",
       "file": "incompatible-parameter-variance.php",
-      "engineSupport": "unsupported",
-      "engineCodes": [],
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
       "phpstanIdentifiers": [
         "method.childParameterType"
+      ]
+    },
+    {
+      "id": "parameter-reference-mode",
+      "capability": "parameter reference mode",
+      "file": "parameter-reference-mode.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "parameter.byRef"
+      ]
+    },
+    {
+      "id": "parameter-untyped-narrowed",
+      "capability": "parameter untyped narrowed",
+      "file": "parameter-untyped-narrowed.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "parameter-scalar-narrowed",
+      "capability": "parameter scalar narrowed",
+      "file": "parameter-scalar-narrowed.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "parameter-nullability-narrowed",
+      "capability": "parameter nullability narrowed",
+      "file": "parameter-nullability-narrowed.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "parameter-union-narrowed",
+      "capability": "parameter union narrowed",
+      "file": "parameter-union-narrowed.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "clean-parameter-widened",
+      "capability": "clean parameter widened",
+      "file": "clean-parameter-widened.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "clean-parameter-untyped",
+      "capability": "clean parameter untyped",
+      "file": "clean-parameter-untyped.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "clean-parameter-class-widened",
+      "capability": "clean parameter class widened",
+      "file": "clean-parameter-class-widened.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "contract-missing-native-return",
+      "capability": "contract missing native return",
+      "file": "contract-missing-native-return.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childReturnType"
+      ]
+    },
+    {
+      "id": "contract-static-to-instance",
+      "capability": "contract static to instance",
+      "file": "contract-static-to-instance.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.nonStatic"
+      ]
+    },
+    {
+      "id": "contract-instance-to-static",
+      "capability": "contract instance to static",
+      "file": "contract-instance-to-static.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.static"
       ]
     }
   ]

@@ -51,3 +51,40 @@ func (idx *ProjectIndex) indexPHPStubs(version string) {
 		idx.indexNodes(filename, nodes, ft, "")
 	}
 }
+
+// The catalog has a finite set of normalized versions. Build each version's
+// symbols once. Project indexes expose mutable maps and slices, so a shallow
+// clone would let one project corrupt other projects' builtin signatures.
+var builtinIndexes sync.Map // normalized version -> func() *ProjectIndex
+
+func freshBuiltinIndex(version string) *ProjectIndex {
+	load, ok := builtinIndexes.Load(version)
+	if !ok {
+		load, _ = builtinIndexes.LoadOrStore(version, sync.OnceValue(func() *ProjectIndex {
+			idx := newProjectIndex()
+			idx.phpVersion = version
+			idx.indexPHPStubs(version)
+			idx.seedBuiltins()
+			return idx
+		}))
+	}
+	base := load.(func() *ProjectIndex)()
+	idx := cloneProjectIndex(base)
+	idx.sourceFiles = nil
+	for k, c := range idx.Classes {
+		idx.Classes[k] = cloneResolvedClass(c)
+	}
+	for k, f := range idx.Functions {
+		idx.Functions[k] = cloneResolvedFunction(f)
+	}
+	for _, methods := range idx.Methods {
+		for k, m := range methods {
+			methods[k] = cloneResolvedMethod(m)
+		}
+	}
+	// Recreate mutable alias and class maps from the shared immutable stub ASTs.
+	for file, nodes := range parsedStubsForVersion(version) {
+		idx.FileTypes[file] = CollectFileTypeContext(nodes)
+	}
+	return idx
+}

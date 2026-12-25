@@ -829,10 +829,7 @@ func LiteralStringValue(n *RedNode) (string, bool) {
 			if !green.IsToken() {
 				return true
 			}
-			tok, tokOK := green.Token()
-			if !tokOK {
-				return true
-			}
+			tok := green.token
 			switch tok.Type {
 			case token.T_CONSTANT_ENCAPSED_STRING, token.T_CONSTANT_STRING:
 				lit = tok.Literal
@@ -909,10 +906,7 @@ func MemberAccessName(n *RedNode) string {
 		if !green.IsToken() {
 			return true
 		}
-		tt, ok := green.Token()
-		if !ok {
-			return true
-		}
+		tt := green.token
 		switch tt.Type {
 		case token.T_OBJECT_OPERATOR, token.T_NULLSAFE_OBJECT_OPERATOR:
 			return true
@@ -963,10 +957,7 @@ func StaticMemberAccessParts(n *RedNode) (class, member string, dynamic bool) {
 			return false
 		default:
 			if green.IsToken() {
-				tok, ok := green.Token()
-				if ok {
-					member = strings.TrimSpace(tok.Literal)
-				}
+				member = strings.TrimSpace(green.token.Literal)
 			}
 		}
 		return true
@@ -984,10 +975,7 @@ func NamedArgName(n *RedNode) string {
 		if !green.IsToken() {
 			return true
 		}
-		tt, ok := green.Token()
-		if !ok {
-			return true
-		}
+		tt := green.token
 		if IsContextualIdent(tt.Type, tt.Literal) && name == "" {
 			name = tt.Literal
 			return false
@@ -1273,10 +1261,7 @@ func UnaryOperator(n *RedNode) string {
 		if !green.IsToken() {
 			return true
 		}
-		tok, ok := green.Token()
-		if !ok {
-			return true
-		}
+		tok := green.token
 		op = strings.TrimSpace(tok.Literal)
 		return false
 	})
@@ -1325,10 +1310,7 @@ func KeywordUnaryOperator(n *RedNode) string {
 		if !green.IsToken() {
 			return true
 		}
-		tok, ok := green.Token()
-		if !ok {
-			return true
-		}
+		tok := green.token
 		lit := strings.TrimSpace(tok.Literal)
 		if lit != "" {
 			op = lit
@@ -1351,10 +1333,7 @@ func CastTypeName(n *RedNode) string {
 		if !green.IsToken() {
 			return true
 		}
-		tt, ok := green.Token()
-		if !ok {
-			return true
-		}
+		tt := green.token
 		switch tt.Type {
 		case token.T_LPAREN:
 			seenOpen = true
@@ -1428,10 +1407,7 @@ func LiteralIntValue(n *RedNode) (int64, bool) {
 		if !green.IsToken() {
 			return true
 		}
-		tok, tokOK := green.Token()
-		if !tokOK {
-			return true
-		}
+		tok := green.token
 		switch tok.Type {
 		case token.T_LNUMBER:
 			lit = tok.Literal

@@ -1,6 +1,7 @@
 package syntax
 
 import (
+	"encoding/binary"
 	"strconv"
 	"unsafe"
 
@@ -279,7 +280,7 @@ func (s Span) Len() int { return s.End - s.Start }
 type GreenNode struct {
 	kind     Kind
 	width    int
-	token    *token.Token // KindToken / KindMissing; Pos/End cleared
+	token    *greenToken // KindToken / KindMissing; Pos/End cleared
 	children []*GreenNode
 	// Byte offsets relative to this green's start: content begins after leading
 	// trivia on the first token descendant and ends before trailing trivia on
@@ -325,7 +326,12 @@ func (g *GreenNode) Token() (token.Token, bool) {
 	if g == nil || g.token == nil {
 		return token.Token{}, false
 	}
-	return *g.token, true
+	t := g.token
+	return token.Token{
+		Type: t.Type, Literal: t.Literal,
+		LeadingTrivia:  expandTrivia(t.trivia[:t.leading]),
+		TrailingTrivia: expandTrivia(t.trivia[t.leading:]),
+	}, true
 }
 
 func (g *GreenNode) IsToken() bool {
@@ -340,20 +346,31 @@ type Interner struct {
 	composites     map[uint64]*GreenNode
 	collisions     map[uint64][]*GreenNode
 	compositeCount int
-	keyBuf         []byte // reused for Token/OpaqueSpan keys; lookup via string(buf) avoids hit alloc
+	// Allocate immutable nodes and child lists in per-parse blocks.
+	tokens []greenToken
+	trivia []greenTrivia
+	greens []GreenNode
+	edges  []*GreenNode
+	keyBuf []byte // reused for Token/OpaqueSpan keys; lookup via string(buf) avoids hit alloc
 }
 
 func NewInterner(src []byte) *Interner {
+	return newInterner(src, 0)
+}
+
+func newInterner(src []byte, count int) *Interner {
+	// Bound speculative map capacity for highly repetitive generated files.
+	count = min(count, 16384)
 	return &Interner{
 		src:        src,
-		nodes:      make(map[string]*GreenNode),
-		composites: make(map[uint64]*GreenNode),
+		nodes:      make(map[string]*GreenNode, count/4),
+		composites: make(map[uint64]*GreenNode, count/3),
 	}
 }
 
 // opaqueSpanSentinel makes IsToken() true for width-only body blobs so Print
 // slices source by green width without a real Zend token payload.
-var opaqueSpanSentinel = token.Token{Type: token.T_INLINE_HTML}
+var opaqueSpanSentinel = greenToken{Type: token.T_INLINE_HTML}
 
 // OpaqueSpanToken returns a KindToken green covering width source bytes.
 // Used by SkipFunctionBodies TokenList blobs to avoid interning every body token.
@@ -384,27 +401,43 @@ func (in *Interner) OpaqueSpanToken(width int) *GreenNode {
 	return n
 }
 
+func (in *Interner) newGreen() *GreenNode {
+	if len(in.greens) == 0 {
+		in.greens = make([]GreenNode, 32)
+	}
+	n := &in.greens[0]
+	in.greens = in.greens[1:]
+	return n
+}
+
 func (in *Interner) Token(tok token.Token) *GreenNode {
 	tok = in.materializeLiterals(tok)
-	w := tokenWidth(tok)
+	return in.internToken(&tok)
+}
+
+// Lexer tokens already contain trivia text. Keep the buffered token in place
+// while looking it up and only copy fields for a new leaf.
+func (in *Interner) internToken(tok *token.Token) *GreenNode {
+	w := tok.Width() + triviaWidth(tok.LeadingTrivia) + triviaWidth(tok.TrailingTrivia)
 	in.buildTokenKey(tok, w)
 	if n, ok := in.nodes[string(in.keyBuf)]; ok {
 		return n
 	}
 	key := string(in.keyBuf)
-	t := positionIndependentToken(tok)
+	t := in.storeToken(tok)
 	startRel, endRel := greenTokenContentBounds(w, t)
-	n := &GreenNode{kind: KindToken, width: w, token: &t, contentStartRel: startRel, contentEndRel: endRel}
+	n := in.newGreen()
+	*n = GreenNode{kind: KindToken, width: w, token: t, contentStartRel: startRel, contentEndRel: endRel}
 	in.nodes[key] = n
 	return n
 }
 
 func (in *Interner) Missing(tok token.Token) *GreenNode {
 	tok = in.materializeLiterals(tok)
-	t := positionIndependentToken(tok)
+	t := in.storeToken(&tok)
 	// Missing tokens are not shared — each recovery site is distinct.
 	startRel, endRel := greenTokenContentBounds(0, t)
-	return &GreenNode{kind: KindMissing, width: 0, token: &t, contentStartRel: startRel, contentEndRel: endRel}
+	return &GreenNode{kind: KindMissing, width: 0, token: t, contentStartRel: startRel, contentEndRel: endRel}
 }
 
 func (in *Interner) Node(kind Kind, children ...*GreenNode) *GreenNode {
@@ -430,7 +463,8 @@ func (in *Interner) Node(kind Kind, children ...*GreenNode) *GreenNode {
 	h ^= uint64(len(children))
 	h *= 1099511628211
 	hash := h
-	if n := in.composites[hash]; n != nil {
+	existing := in.composites[hash]
+	if n := existing; n != nil {
 		if greenNodeMatches(n, kind, children) {
 			return n
 		}
@@ -447,9 +481,18 @@ func (in *Interner) Node(kind Kind, children ...*GreenNode) *GreenNode {
 		}
 	}
 
-	ch := append([]*GreenNode(nil), children...)
-	n := &GreenNode{kind: kind, width: w, children: ch, contentStartRel: contentStartRel, contentEndRel: w}
-	if in.composites[hash] == nil {
+	var ch []*GreenNode
+	if size := len(children); size > 0 {
+		if len(in.edges) < size {
+			in.edges = make([]*GreenNode, max(128, size))
+		}
+		ch = in.edges[:size:size]
+		copy(ch, children)
+		in.edges = in.edges[size:]
+	}
+	n := in.newGreen()
+	*n = GreenNode{kind: kind, width: w, children: ch, contentStartRel: contentStartRel, contentEndRel: w}
+	if existing == nil {
 		in.composites[hash] = n
 	} else {
 		in.collisions[hash] = append(in.collisions[hash], n)
@@ -470,10 +513,68 @@ func greenNodeMatches(node *GreenNode, kind Kind, children []*GreenNode) bool {
 	return true
 }
 
-func greenTokenContentBounds(width int, tok token.Token) (startRel, endRel int) {
-	startRel = leadingTriviaWidth(tok)
-	endRel = width - trailingTriviaWidth(tok)
-	return startRel, endRel
+// Green leaves have no positions. Store only the text and kind of each
+// trivia item, and expand to public tokens only when explicitly requested.
+type greenTrivia struct {
+	Type    token.TokenType
+	Literal string
+}
+
+type greenToken struct {
+	Type    token.TokenType
+	Literal string
+	trivia  []greenTrivia
+	leading int
+}
+
+func expandTrivia(items []greenTrivia) []token.Token {
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]token.Token, len(items))
+	for i, t := range items {
+		out[i].Type = t.Type
+		out[i].Literal = t.Literal
+	}
+	return out
+}
+
+func (in *Interner) storeToken(tok *token.Token) *greenToken {
+	if len(in.tokens) == 0 {
+		in.tokens = make([]greenToken, 32)
+	}
+	t := &in.tokens[0]
+	in.tokens = in.tokens[1:]
+	t.Type, t.Literal = tok.Type, tok.Literal
+	t.leading = len(tok.LeadingTrivia)
+	size := t.leading + len(tok.TrailingTrivia)
+	if size > 0 {
+		if len(in.trivia) < size {
+			in.trivia = make([]greenTrivia, max(32, size))
+		}
+		t.trivia = in.trivia[:size:size]
+		in.trivia = in.trivia[size:]
+		for i := range tok.LeadingTrivia {
+			tr := &tok.LeadingTrivia[i]
+			t.trivia[i] = greenTrivia{tr.Type, tr.Literal}
+		}
+		for i := range tok.TrailingTrivia {
+			tr := &tok.TrailingTrivia[i]
+			t.trivia[t.leading+i] = greenTrivia{tr.Type, tr.Literal}
+		}
+	}
+	return t
+}
+
+func greenTokenContentBounds(width int, t *greenToken) (startRel, endRel int) {
+	endRel = width
+	for _, tr := range t.trivia[:t.leading] {
+		startRel += len(tr.Literal)
+	}
+	for _, tr := range t.trivia[t.leading:] {
+		endRel -= len(tr.Literal)
+	}
+	return
 }
 
 // Len reports how many distinct greens are currently interned (tests/metrics).
@@ -526,94 +627,28 @@ func materializeTriviaLiterals(src []byte, triv []token.Token) []token.Token {
 	return out
 }
 
-func positionIndependentToken(tok token.Token) token.Token {
-	t := tok
-	t.Pos = token.Position{}
-	t.End = token.Position{}
-	t.LeadingTrivia = stripTriviaPositions(tok.LeadingTrivia)
-	t.TrailingTrivia = stripTriviaPositions(tok.TrailingTrivia)
-	return t
-}
-
-func stripTriviaPositions(triv []token.Token) []token.Token {
-	if len(triv) == 0 {
-		return nil
-	}
-	out := make([]token.Token, len(triv))
-	for i, tr := range triv {
-		out[i] = tr
-		out[i].Pos = token.Position{}
-		out[i].End = token.Position{}
-		// Preserve Literal so identity/fingerprint and Text() fallback stay exact
-		// when offsets are cleared.
-		if out[i].Literal == "" && tr.Width() > 0 {
-			// Width-only trivia without literal cannot be reprinted from green alone;
-			// callers must print via red absolute offsets into the file source.
-		}
-		out[i].LeadingTrivia = nil
-		out[i].TrailingTrivia = nil
-	}
-	return out
-}
-
-func (in *Interner) buildTokenKey(tok token.Token, w int) {
-	ts := tok.Type.String()
-	b := in.keyBuf[:0]
-	// Heuristic: type name + width + trivia literals + token literal.
-	need := 8 + len(ts) + len(tok.Literal) + len(tok.LeadingTrivia)*24 + len(tok.TrailingTrivia)*24
-	if cap(b) < need {
-		b = make([]byte, 0, need)
-	}
-	b = append(b, 't', ':')
-	b = append(b, ts...)
-	b = append(b, ':')
-	b = strconv.AppendInt(b, int64(w), 10)
-	b = append(b, ':', 'L')
+func (in *Interner) buildTokenKey(tok *token.Token, w int) {
+	// Length prefixes keep arbitrary PHP text distinct from key metadata.
+	b := append(in.keyBuf[:0], 't')
+	b = binary.LittleEndian.AppendUint16(b, uint16(tok.Type))
+	b = binary.AppendUvarint(b, uint64(w))
 	b = appendTriviaKeyBytes(b, tok.LeadingTrivia)
-	b = append(b, ':', 'T')
 	b = appendTriviaKeyBytes(b, tok.TrailingTrivia)
-	b = append(b, ':')
-	if lit := tok.Literal; lit != "" {
-		b = append(b, lit...)
-	} else if tok.End.Offset > tok.Pos.Offset {
-		b = strconv.AppendInt(b, int64(tok.Width()), 10)
-	}
-	in.keyBuf = b
+	in.keyBuf = append(b, tok.Literal...)
 }
 
 func appendTriviaKeyBytes(b []byte, triv []token.Token) []byte {
-	for _, tr := range triv {
-		b = append(b, ',')
-		b = append(b, tr.Type.String()...)
-		b = append(b, '/')
-		b = strconv.AppendInt(b, int64(tokenWidth(tr)), 10)
-		b = append(b, '/')
-		if tr.Literal != "" {
-			b = append(b, tr.Literal...)
-		} else {
-			b = strconv.AppendInt(b, int64(tr.Width()), 10)
-		}
+	b = binary.AppendUvarint(b, uint64(len(triv)))
+	for i := range triv {
+		tr := &triv[i]
+		b = binary.LittleEndian.AppendUint16(b, uint16(tr.Type))
+		b = binary.AppendUvarint(b, uint64(tokenWidth(*tr)))
+		b = binary.AppendUvarint(b, uint64(len(tr.Literal)))
+		b = append(b, tr.Literal...)
 	}
 	return b
 }
 
 func tokenWidth(tok token.Token) int {
-	w := 0
-	for _, tr := range tok.LeadingTrivia {
-		w += tr.Width()
-		if tr.Width() == 0 {
-			w += len(tr.Literal)
-		}
-	}
-	w += tok.Width()
-	if tok.Width() == 0 && tok.Type != token.T_EOF {
-		w += len(tok.Literal)
-	}
-	for _, tr := range tok.TrailingTrivia {
-		w += tr.Width()
-		if tr.Width() == 0 {
-			w += len(tr.Literal)
-		}
-	}
-	return w
+	return leadingTriviaWidth(tok) + tok.Width() + trailingTriviaWidth(tok)
 }

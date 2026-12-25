@@ -436,7 +436,7 @@ func lowerFunctionWithBody(n *RedNode, file *File, withBody bool) *ast.FunctionN
 			fn.Body = nil
 		case KindStatementList:
 			if withBody {
-				fn.Body = lowerStatementsAt(file, green, offset)
+				fn.Body = file.functionBody(green, offset)
 			}
 		default:
 			if k == KindToken && green.TokenType() == token.T_COLON {

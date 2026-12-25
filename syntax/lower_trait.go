@@ -243,10 +243,7 @@ func lowerModifiersFromList(list *RedNode) ast.ModifierList {
 		if !green.IsToken() {
 			return true
 		}
-		tok, ok := green.Token()
-		if !ok {
-			return true
-		}
+		tok := green.token
 		switch tok.Type {
 		case token.T_PUBLIC, token.T_PROTECTED, token.T_PRIVATE:
 			out = append(out, ast.Modifier{Tok: tok.Type, Text: tok.Literal})

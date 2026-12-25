@@ -54,13 +54,28 @@ API or module-path changes require a new major version. Additions and bug fixes
 remain possible. Diagnostic behavior changes are governed by the diagnostic
 contract below.
 
+The additive `syntax.ParseDocument` API provides read-only snapshots, lazy
+views and byte-range edits. See the [document example](../README.md#editing-php-documents).
+A document exposes positioned tokens through `Tokens()`. The existing
+`syntax.Parse` and `syntax.ParseAndLower` APIs still populate `File.Tokens`.
+`lexer.NewFileStream` is a single-pass lexer for compact parsing. Use
+`lexer.NewFileBytes` for a lexer that must support rewind.
+
 The release candidate adds `analyse.ResolvedParam.CallableReturnType` for
 PHPDoc callable-return metadata used by generic function inference. Existing
 keyed parameter literals may leave it empty. It also adds
 `analyse.ResolvedParam.CallableSignature` for supported callback contracts and
 `ast.ReturnNode.PHPDoc` for return assertions. These are additions to supported
 APIs; configuration and diagnostic identifiers are unchanged. Persisted index
-caches from earlier semantic versions are invalidated (cache format version 15).
+caches from earlier semantic versions are invalidated (cache format version 17).
+
+`analyse.ResolvedParam.NativeType` records a method parameter's resolved
+native contract before PHPDoc refinement. Untyped method parameters use
+`mixed`. Empty means unavailable. Callers constructing this struct should
+use keyed fields. Unkeyed literals must be updated. Cached indexes from
+prior versions are rebuilt. Each analysis run captures a sorted registry
+snapshot before invoking callbacks. Registrations during dispatch take
+effect on the next run.
 
 `sharedcache.SplitLinesCached` now retains its source backing array until
 `DeleteCachedLines` or cache eviction. Callers should delete entries when releasing

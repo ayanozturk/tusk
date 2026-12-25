@@ -14,11 +14,11 @@ func leadingDocFromNode(n *RedNode) *ast.PHPDocNode {
 	if tokNode == nil || tokNode.Green == nil {
 		return nil
 	}
-	tok, ok := tokNode.Green.Token()
-	if !ok {
+	tok := tokNode.Green.token
+	if tok == nil {
 		return nil
 	}
-	literal := lastDocCommentLiteral(tok.LeadingTrivia)
+	literal := lastDocCommentLiteral(tok.trivia[:tok.leading])
 	if literal == "" {
 		return nil
 	}
@@ -74,7 +74,7 @@ func firstSignificantToken(n *RedNode) *RedNode {
 	return &RedNode{File: n.File, Green: foundGreen, Offset: foundOff}
 }
 
-func lastDocCommentLiteral(trivia []token.Token) string {
+func lastDocCommentLiteral(trivia []greenTrivia) string {
 	literal := ""
 	for _, tr := range trivia {
 		if tr.Type == token.T_DOC_COMMENT {

@@ -754,6 +754,9 @@ func (s *SemanticSnapshot) ResolveClass(name string) (ResolvedClass, bool) {
 	if class.ID == "" {
 		class.ID = stableSymbolID("class", "", class.Name)
 	}
+	return cloneResolvedClass(class), true
+}
+func cloneResolvedClass(class ResolvedClass) ResolvedClass {
 	class.Extends = append([]string(nil), class.Extends...)
 	class.Implements = append([]string(nil), class.Implements...)
 	class.TemplateParams = append([]string(nil), class.TemplateParams...)
@@ -761,7 +764,7 @@ func (s *SemanticSnapshot) ResolveClass(name string) (ResolvedClass, bool) {
 	class.TemplateVariances = append([]GenericVariance(nil), class.TemplateVariances...)
 	class.Traits = append([]string(nil), class.Traits...)
 	class.GenericParents = cloneGenericParents(class.GenericParents)
-	return class, true
+	return class
 }
 
 func (s *SemanticSnapshot) ResolveMethod(className, methodName string) (ResolvedMethod, bool) {
@@ -892,8 +895,13 @@ func (s *SemanticSnapshot) ResolveFunction(name string) (ResolvedFunction, bool)
 	if fn.ID == "" {
 		fn.ID = stableSymbolID("function", "", fn.Name)
 	}
+	return cloneResolvedFunction(fn), true
+}
+func cloneResolvedFunction(fn ResolvedFunction) ResolvedFunction {
 	fn.Params = append([]ResolvedParam(nil), fn.Params...)
-	return fn, true
+	fn.TemplateParams = append([]string(nil), fn.TemplateParams...)
+	fn.TemplateBounds = append([]string(nil), fn.TemplateBounds...)
+	return fn
 }
 
 func (s *SemanticSnapshot) resolveFunctionView(name string) (ResolvedFunction, bool) {

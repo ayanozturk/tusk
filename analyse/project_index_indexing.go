@@ -235,7 +235,7 @@ func (idx *ProjectIndex) indexInterfaceMembers(filename, className string, membe
 			if nativeReturn != "" {
 				nativeReturnType = normalizeTemplateAwareType(nativeReturn, ft, templates)
 			}
-			idx.addMethod(className, ResolvedMethod{Name: m.Name, DeclaringClass: className, Declaration: sourceLocation(filename, m), ReturnType: normalizedReturn, ConditionalReturnType: conditionalReturn, NativeReturnType: nativeReturnType, CallableReturnType: callableReturn.dnfString(), Params: paramsFromNodesWithPHPDoc(m.Params, m.PHPDoc, ft, templates, aliases, true), TemplateParams: resolvedMethodTemplateParams(m.PHPDoc), TemplateBounds: resolvedMethodTemplateBounds(m.PHPDoc, ft, templates), Visibility: "public", Abstract: true})
+			idx.addMethod(className, ResolvedMethod{Name: m.Name, DeclaringClass: className, Declaration: sourceLocation(filename, m), ReturnType: normalizedReturn, ConditionalReturnType: conditionalReturn, NativeReturnType: nativeReturnType, CallableReturnType: callableReturn.dnfString(), Params: paramsFromNodesWithPHPDoc(m.Params, m.PHPDoc, ft, templates, aliases, true), TemplateParams: resolvedMethodTemplateParams(m.PHPDoc), TemplateBounds: resolvedMethodTemplateBounds(m.PHPDoc, ft, templates), Visibility: "public", Abstract: true, IsStatic: hasModifier(m.Modifiers, "static")})
 		case *ast.PropertyNode:
 			rawType := nativeTypeDNF(m.TypeHint, ft)
 			docType := ""
@@ -674,7 +674,7 @@ func paramsFromNodes(nodes []ast.Node, ft FileTypeContext) []ResolvedParam {
 	return paramsFromNodesWithPHPDoc(nodes, nil, ft, nil, nil, false)
 }
 
-func paramsFromNodesWithPHPDoc(nodes []ast.Node, doc *ast.PHPDocNode, ft FileTypeContext, templates map[string]struct{}, aliases map[string]string, bindNestedMethodTemplates bool) []ResolvedParam {
+func paramsFromNodesWithPHPDoc(nodes []ast.Node, doc *ast.PHPDocNode, ft FileTypeContext, templates map[string]struct{}, aliases map[string]string, isMethod bool) []ResolvedParam {
 	var callableTemplates map[string]struct{}
 	if doc != nil {
 		for _, template := range doc.Templates {
@@ -704,7 +704,7 @@ func paramsFromNodesWithPHPDoc(nodes []ast.Node, doc *ast.PHPDocNode, ft FileTyp
 		typ = expandPHPDocTypeAliases(typ, aliases)
 		callableReturn := normalizeTemplateAwareType(rawCallableReturnType(typ), ft, templates)
 		callableContract := normalizedCallableContract(typ, ft, templates)
-		allowNestedTemplateBinding := bindNestedMethodTemplates && hasNestedIterableValueTemplate(typ, native, callableTemplates)
+		allowNestedTemplateBinding := isMethod && hasNestedIterableValueTemplate(typ, native, callableTemplates)
 		typeTemplates := templates
 		if allowNestedTemplateBinding {
 			typeTemplates = copyTemplateNameSet(templates)
@@ -720,11 +720,27 @@ func paramsFromNodesWithPHPDoc(nodes []ast.Node, doc *ast.PHPDocNode, ft FileTyp
 		if phpDocUsesTemplate(typ, callableTemplates) && !isKnownTemplateName(typ, templates) && !isKnownTemplateName(typ, callableTemplates) && !isClassStringOfKnownTemplate(typ, templates, callableTemplates) && !phpDocUsesTemplate(typ, templates) && !allowNestedTemplateBinding {
 			typ = "mixed"
 		}
+		effective := documentedParamTypePreservingNativeNull(native, normalizeTemplateAwareType(typ, ft, typeTemplates))
+		var contract string
+		if isMethod {
+			contract = "mixed"
+			if native != "" {
+				contract = TypeFromAST(param.TypeHint, ft).dnfString()
+				// An absolute name can lose its leading separator in a DNF round trip.
+				if typ == native && strings.Contains(ast.TypeText(param.TypeHint), `\`) {
+					effective = contract
+				}
+				if isNullLiteral(param.DefaultValue) && contract != "mixed" && !ParseType(contract).hasBuiltin("null") {
+					contract += "|null"
+				}
+			}
+		}
 		params = append(params, ResolvedParam{
+			NativeType:         contract,
 			CallableReturnType: callableReturn,
 			CallableSignature:  callableContract,
 			Name:               param.Name,
-			Type:               documentedParamTypePreservingNativeNull(native, normalizeTemplateAwareType(typ, ft, typeTemplates)),
+			Type:               effective,
 			HasDefault:         param.DefaultValue != nil,
 			IsVariadic:         param.IsVariadic,
 			IsByRef:            param.IsByRef,

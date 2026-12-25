@@ -233,6 +233,9 @@ type ResolvedFunction struct {
 }
 
 type ResolvedParam struct {
+	// NativeType is the resolved method parameter contract before PHPDoc
+	// refinement. Untyped PHP parameters accept mixed. Empty means unknown.
+	NativeType string `json:",omitempty"`
 	// CallableReturnType retains the PHPDoc callable return before a
 	// template-bearing parameter is collapsed to mixed for argument checks.
 	CallableReturnType string

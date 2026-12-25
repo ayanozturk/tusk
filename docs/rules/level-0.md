@@ -9,7 +9,7 @@
 - **Introduced at this level:** 2 registered levelled rules: `Level0.PropertyCallableType` and `Level0.Symbols`.
 - **Cumulative registered levelled rules:** 2.
 - **Diagnostic families emitted:** `Level0.Symbols`, `Level0.ClassModel`, `Level0.Invocation`, and `Level0.Language`. These are emitted by the level-0 rule entry; they are not additional registered levelled rules.
-- **Checked-in differential pack:** 103 cases in `testdata/diagnostic-differential` (102 PHPStan differential cases and 1 explicit unsupported boundary).
+- **Checked-in differential pack:** 114 cases in `testdata/diagnostic-differential`.
 
 ## Registered rules, one by one
 
@@ -71,6 +71,31 @@ class InitializedInFinally
     }
 }
 ```
+
+#### Required method signatures
+
+`Level0.ClassModel` checks native contracts on required interface and
+abstract-parent methods. An implementation must accept every input promised
+to callers, preserve pass-by-reference mode and static dispatch, and keep
+a required native return declaration. PHPDoc refinements are separate.
+
+```php
+<?php
+interface Writer {
+    public function write(int|string $value): void;
+}
+class NarrowWriter implements Writer {
+    public function write(int $value): void {}
+}
+```
+
+A caller holding a `Writer` may pass a string. Change the implementation to
+`write(int|string $value): void` or accept a wider type such as `mixed`.
+Matching covers selected native unions, nullable parameters, omitted types,
+scalar types and resolved class hierarchies. Unresolved classes, relative
+types such as `self`, intersection inputs, competing inherited contracts
+and general concrete-parent overrides remain outside the verified scope.
+Internal methods with tentative returns are excluded from the missing-return check.
 
 ## Coverage and boundaries
 

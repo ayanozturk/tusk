@@ -7,6 +7,15 @@ import (
 	"github.com/ayanozturk/tusk/token"
 )
 
+func sourceIsASCII(src []byte) bool {
+	for _, b := range src {
+		if b >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
 // positionAt converts a byte offset to a classic 1-based line/column Position
 // using rune columns (matching the shared lexer).
 func positionAt(file *File, offset int) ast.Position {
@@ -27,7 +36,10 @@ func positionAt(file *File, offset int) ast.Position {
 	if lineStart > offset {
 		lineStart = offset
 	}
-	runeCol := runeColumnAt(file, line, lineStart, offset)
+	runeCol := offset - lineStart
+	if !file.asciiOnly {
+		runeCol = runeColumnAt(file, line, lineStart, offset)
+	}
 	return ast.Position{Line: line + 1, Column: runeCol + 1, Offset: offset}
 }
 
@@ -153,24 +165,13 @@ func contentEndOffset(n *RedNode) int {
 	return sp.End
 }
 
-func leadingTriviaWidth(tok token.Token) int {
-	w := 0
-	for _, tr := range tok.LeadingTrivia {
-		w += tr.Width()
-		if tr.Width() == 0 {
-			w += len(tr.Literal)
-		}
-	}
-	return w
-}
+func leadingTriviaWidth(tok token.Token) int  { return triviaWidth(tok.LeadingTrivia) }
+func trailingTriviaWidth(tok token.Token) int { return triviaWidth(tok.TrailingTrivia) }
 
-func trailingTriviaWidth(tok token.Token) int {
+func triviaWidth(trivia []token.Token) int {
 	w := 0
-	for _, tr := range tok.TrailingTrivia {
-		w += tr.Width()
-		if tr.Width() == 0 {
-			w += len(tr.Literal)
-		}
+	for i := range trivia {
+		w += trivia[i].Width()
 	}
 	return w
 }

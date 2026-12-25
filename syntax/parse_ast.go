@@ -15,7 +15,8 @@ func ParseASTForIndex(src []byte) ([]ast.Node, []Diagnostic) {
 // ParseAST parses full bodies and lowers KindStatementList method/function
 // bodies to classic statements/expressions. KindTokenList bodies stay empty.
 func ParseAST(src []byte) ([]ast.Node, []Diagnostic) {
-	res := Parse(src)
+	// The AST owns its positions and does not need a retained lexer stream.
+	res := parseCompact(src)
 	return lowerFromResult(res), res.Diagnostics
 }
 

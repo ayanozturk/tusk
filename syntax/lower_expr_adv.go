@@ -278,8 +278,8 @@ func lowerKeywordUnaryExpr(n *RedNode, file *File) ast.Node {
 	var operandOff int
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if green.IsToken() {
-			tok, ok := green.Token()
-			if ok {
+			tok := green.token
+			if tok != nil {
 				lit := strings.TrimSpace(tok.Literal)
 				if lit != "" && op == "" {
 					op = lit
@@ -323,10 +323,7 @@ func lowerHeredoc(n *RedNode, file *File) ast.Node {
 		if !green.IsToken() {
 			return true
 		}
-		tok, ok := green.Token()
-		if !ok {
-			return true
-		}
+		tok := green.token
 		if tok.Type == token.T_START_HEREDOC || tok.Type == token.T_START_NOWDOC {
 			ident = heredocIdentifier(tok.Literal)
 			return false

@@ -70,11 +70,7 @@ func NewProjectIndex() *ProjectIndex {
 }
 
 func NewProjectIndexForVersion(phpVersion string) *ProjectIndex {
-	idx := newProjectIndex()
-	idx.phpVersion = phpstubs.NormalizePHPVersion(phpVersion)
-	idx.indexPHPStubs(idx.phpVersion)
-	idx.seedBuiltins()
-	return idx
+	return freshBuiltinIndex(phpstubs.NormalizePHPVersion(phpVersion))
 }
 
 func newProjectIndex() *ProjectIndex {

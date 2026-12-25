@@ -47,10 +47,7 @@ func NameText(n *RedNode) string {
 			if !green.IsToken() {
 				return true
 			}
-			tok, ok := green.Token()
-			if !ok {
-				return true
-			}
+			tok := green.token
 			// isContextualIdent is the parser's own "is this token usable as
 			// an identifier here" check (parseIdentName uses it to accept
 			// reserved words like `declare`, `list`, `default` as method/
@@ -74,20 +71,8 @@ func NameText(n *RedNode) string {
 					b = append(b, tok.Literal...)
 				} else {
 					// Position-independent green: slice significant token text from source span.
-					lead := 0
-					for _, tr := range tok.LeadingTrivia {
-						w := tr.Width()
-						if w == 0 {
-							w = len(tr.Literal)
-						}
-						lead += w
-					}
-					sig := tok.Width()
-					if sig == 0 {
-						sig = len(tok.Literal)
-					}
-					start := offset + lead
-					end := start + sig
+					start := offset + green.contentStartRel
+					end := offset + green.contentEndRel
 					if file != nil && start >= 0 && end <= len(file.Source) && start <= end {
 						b = append(b, file.Source[start:end]...)
 					}

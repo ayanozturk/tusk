@@ -93,8 +93,8 @@ func TestInternerSharesPunctuationAcrossPositions(t *testing.T) {
 	if a != b {
 		t.Fatalf("expected shared green for '(' at different offsets")
 	}
-	if a.token != nil && (a.token.Pos.Offset != 0 || a.token.End.Offset != 0) {
-		t.Fatalf("green token must not keep absolute offsets: %+v", a.token.Pos)
+	if tok, ok := a.Token(); !ok || tok.Pos.Offset != 0 || tok.End.Offset != 0 {
+		t.Fatalf("green token must not keep absolute offsets: %+v", tok.Pos)
 	}
 }
 
@@ -199,5 +199,58 @@ func TestPrintUsesRedAbsoluteOffsets(t *testing.T) {
 	f.Source = buf
 	if Print(r1) != "1" || Print(r2) != "1" {
 		t.Fatalf("shared green reprint via red offsets failed: %q %q", Print(r1), Print(r2))
+	}
+}
+
+func TestGreenBlockIsolation(t *testing.T) {
+	in := NewInterner(nil)
+	tok := token.Token{Type: token.T_STRING, Literal: "x\x00:T"}
+	left := in.Token(tok)
+	tok.LeadingTrivia = []token.Token{{Type: token.T_WHITESPACE, Literal: " "}}
+	right := in.Token(tok)
+	tok.TrailingTrivia, tok.LeadingTrivia = tok.LeadingTrivia, nil
+	if in.Token(tok) == right {
+		t.Fatal("leading and trailing trivia shared a key")
+	}
+	children := []*GreenNode{left, right}
+	first := in.Node(KindName, children...)
+	children[0] = right
+	last := first
+	for i := 0; i < 150; i++ {
+		last = in.Node(KindName, last, right)
+	}
+	if first.Children()[0] != left || first.Children()[1] != right || first != in.Node(KindName, left, right) {
+		t.Fatal("child list changed after block growth")
+	}
+	if cap(first.Children()) != 2 {
+		t.Fatal("append could overwrite adjacent children")
+	}
+}
+
+func TestCompactTokenTriviaRoundTrip(t *testing.T) {
+	in := NewInterner([]byte(" x!"))
+	tr := func(k token.TokenType, i int) token.Token {
+		return token.Token{Type: k, Pos: token.Position{Offset: i, Line: 1}, End: token.Position{Offset: i + 1, Line: 1}}
+	}
+	tok := tr(token.T_STRING, 1)
+	tok.LeadingTrivia = []token.Token{tr(token.T_WHITESPACE, 0)}
+	tok.TrailingTrivia = []token.Token{tr(token.T_COMMENT, 2)}
+	g := in.Token(tok)
+	if g.contentStartRel != 1 || g.contentEndRel != 2 || PrintGreen(g, nil) != " x!" {
+		t.Fatal("incorrect compact token bounds or fallback printing")
+	}
+	for i := 0; i < 2; i++ {
+		got, ok := g.Token()
+		if !ok || got.Literal != "x" || len(got.LeadingTrivia) != 1 || len(got.TrailingTrivia) != 1 {
+			t.Fatalf("token: %+v", got)
+		}
+		left, right := got.LeadingTrivia[0], got.TrailingTrivia[0]
+		if left.Type != token.T_WHITESPACE || left.Literal != " " || right.Type != token.T_COMMENT || right.Literal != "!" || left.Pos != (token.Position{}) || right.End != (token.Position{}) {
+			t.Fatalf("incorrect trivia: %+v", got)
+		}
+		got.LeadingTrivia[0].Literal = "changed"
+	}
+	if in.Token(tok) != g {
+		t.Fatal("lost token sharing")
 	}
 }
