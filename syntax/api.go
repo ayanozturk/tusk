@@ -569,42 +569,23 @@ func Walk(root *RedNode, fn func(*RedNode) bool) {
 	if root == nil || fn == nil {
 		return
 	}
-	type walkFrame struct {
-		green  *GreenNode
-		offset int
+	scratch := RedNode{File: root.File, Parent: nil, Green: root.Green, Offset: root.Offset}
+	walkGreen(&scratch, root.Green, root.Offset, fn)
+}
+
+func walkGreen(scratch *RedNode, g *GreenNode, offset int, fn func(*RedNode) bool) {
+	scratch.Green = g
+	scratch.Offset = offset
+	if !fn(scratch) || g == nil {
+		return
 	}
-	scratch := &RedNode{File: root.File, Parent: nil, Green: root.Green, Offset: root.Offset}
-	var stackBuf [64]walkFrame
-	stack := append(stackBuf[:0], walkFrame{green: root.Green, offset: root.Offset})
-	for len(stack) > 0 {
-		top := len(stack) - 1
-		f := stack[top]
-		stack = stack[:top]
-		scratch.Green = f.green
-		scratch.Offset = f.offset
-		if !fn(scratch) {
+	off := offset
+	for _, child := range g.children {
+		if child == nil {
 			continue
 		}
-		g := f.green
-		if g == nil {
-			continue
-		}
-		kids := g.Children()
-		if len(kids) == 0 {
-			continue
-		}
-		mark := len(stack)
-		off := f.offset
-		for _, child := range kids {
-			if child == nil {
-				continue
-			}
-			stack = append(stack, walkFrame{green: child, offset: off})
-			off += child.Width()
-		}
-		for i, j := mark, len(stack)-1; i < j; i, j = i+1, j-1 {
-			stack[i], stack[j] = stack[j], stack[i]
-		}
+		walkGreen(scratch, child, off, fn)
+		off += child.width
 	}
 }
 

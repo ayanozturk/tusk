@@ -2,6 +2,7 @@ package style
 
 import (
 	"strings"
+	"unsafe"
 
 	"github.com/ayanozturk/tusk/ast"
 	"github.com/ayanozturk/tusk/style/helper"
@@ -16,8 +17,9 @@ func (c *MethodVisibilityDeclaredChecker) CheckIssues(lines []string, filename s
 	inClass := false
 	braceDepth := 0
 	commentState := &helper.CommentState{}
+	var scratch []byte
 	for i, line := range lines {
-		codeLine := codeOnlyLine(line, commentState)
+		codeLine := codeOnlyLineInto(line, commentState, &scratch)
 		trimmed := helper.TrimWhitespace(codeLine)
 		if shouldSkipLine(trimmed) {
 			continue
@@ -55,6 +57,17 @@ func shouldSkipLine(line string) bool {
 }
 
 func codeOnlyLine(line string, commentState *helper.CommentState) string {
+	var scratch []byte
+	res := codeOnlyLineInto(line, commentState, &scratch)
+	if len(scratch) > 0 && len(res) > 0 && unsafe.StringData(res) == unsafe.SliceData(scratch) {
+		return string(scratch)
+	}
+	return res
+}
+
+// codeOnlyLineInto returns a transient view backed by *scratch when masking is
+// needed; callers must not retain the returned string past the next call.
+func codeOnlyLineInto(line string, commentState *helper.CommentState, scratch *[]byte) string {
 	if helper.HandleHeredocEnd(line, commentState) {
 		return ""
 	}
@@ -65,12 +78,21 @@ func codeOnlyLine(line string, commentState *helper.CommentState) string {
 		if strings.Index(line, "*/") < 0 {
 			return ""
 		}
-	} else if strings.IndexAny(line, "'\"/#<") < 0 {
-		return line
+	} else {
+		if strings.IndexAny(line, "'\"/#<") < 0 {
+			return line
+		}
+		k := 0
+		for k < len(line) && (line[k] == ' ' || line[k] == '\t') {
+			k++
+		}
+		if k < len(line) && (line[k] == '#' || (k+1 < len(line) && line[k] == '/' && line[k+1] == '/')) {
+			return ""
+		}
 	}
 
 	var quoteState helper.QuoteState
-	out := []byte(line)
+	out := append((*scratch)[:0], line...)
 	for j := 0; j < len(line); {
 		if commentState.InBlockComment {
 			out[j] = ' '
@@ -114,7 +136,11 @@ func codeOnlyLine(line string, commentState *helper.CommentState) string {
 		j++
 	}
 
-	return string(out)
+	*scratch = out
+	if len(out) == 0 {
+		return ""
+	}
+	return unsafe.String(unsafe.SliceData(out), len(out))
 }
 
 func blankBytes(out []byte, start int, end int) {

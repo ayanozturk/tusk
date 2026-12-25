@@ -5,6 +5,7 @@ import (
 	"github.com/ayanozturk/tusk/style/helper"
 	"regexp"
 	"strings"
+	"unsafe"
 )
 
 const controlStructureSpacingCode = "PSR12.ControlStructures.ControlStructureSpacing"
@@ -65,9 +66,10 @@ func (c *ControlStructureSpacingChecker) CheckIssues(lines []string, filename st
 	var issues []StyleIssue
 	commentState := &helper.CommentState{}
 	state := stringState{}
+	var scratch []byte
 
 	for i, line := range lines {
-		masked, nextState := maskControlStructureNonCode(line, commentState, state)
+		masked, nextState := maskControlStructureNonCodeInto(line, commentState, state, &scratch)
 		trimmed := strings.TrimSpace(masked)
 		state = nextState
 
@@ -84,6 +86,18 @@ func (c *ControlStructureSpacingChecker) CheckIssues(lines []string, filename st
 }
 
 func maskControlStructureNonCode(line string, commentState *helper.CommentState, state stringState) (string, stringState) {
+	var scratch []byte
+	res, nextState := maskControlStructureNonCodeInto(line, commentState, state, &scratch)
+	if len(scratch) > 0 && len(res) > 0 && unsafe.StringData(res) == unsafe.SliceData(scratch) {
+		return string(scratch), nextState
+	}
+	return res, nextState
+}
+
+// maskControlStructureNonCodeInto returns a transient view backed by *scratch
+// when masking is needed; callers must not retain the returned string past the
+// next call.
+func maskControlStructureNonCodeInto(line string, commentState *helper.CommentState, state stringState, scratch *[]byte) (string, stringState) {
 	if state.heredocLabel != "" {
 		if isHeredocTerminatorLine(line, state.heredocLabel) {
 			state.heredocLabel = ""
@@ -108,7 +122,7 @@ func maskControlStructureNonCode(line string, commentState *helper.CommentState,
 		}
 	}
 
-	masked := []byte(line)
+	masked := append((*scratch)[:0], line...)
 
 	for i := 0; i < len(masked); {
 		if commentState.InBlockComment {
@@ -187,7 +201,11 @@ func maskControlStructureNonCode(line string, commentState *helper.CommentState,
 		i++
 	}
 
-	return string(masked), state
+	*scratch = masked
+	if len(masked) == 0 {
+		return "", state
+	}
+	return unsafe.String(unsafe.SliceData(masked), len(masked)), state
 }
 
 // checkControlKeywordSpacing ensures single space after control keywords.

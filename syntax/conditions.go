@@ -1355,6 +1355,60 @@ func CastTypeName(n *RedNode) string {
 	return castType
 }
 
+// ForEachArrayElementKey visits each keyed `key => value` KindArrayElement of a
+// KindArrayExpr without allocating a slice or per-element RedNodes. The elem
+// and key pointers are only valid for the duration of fn.
+func ForEachArrayElementKey(n *RedNode, fn func(elem, key *RedNode) bool) {
+	if n == nil || n.Kind() != KindArrayExpr || n.Green == nil || fn == nil {
+		return
+	}
+	elemScratch := RedNode{File: n.File}
+	keyScratch := RedNode{File: n.File}
+	off := n.Offset
+	for _, green := range n.Green.children {
+		if green == nil {
+			continue
+		}
+		if green.Kind() == KindArrayElement {
+			var firstGreen *GreenNode
+			firstOff := 0
+			hasArrow := false
+			eOff := off
+			for _, eg := range green.children {
+				if eg == nil {
+					continue
+				}
+				if isGreenTokenType(eg, token.T_ELLIPSIS) {
+					hasArrow = false
+					break
+				}
+				if isGreenTokenType(eg, token.T_DOUBLE_ARROW) {
+					hasArrow = true
+					break
+				}
+				if firstGreen == nil && !eg.IsToken() {
+					k := eg.Kind()
+					if isExprKind(k) || isNameKind(k) {
+						firstGreen = eg
+						firstOff = eOff
+					}
+				}
+				eOff += eg.width
+			}
+			if hasArrow && firstGreen != nil {
+				elemScratch.Green = green
+				elemScratch.Offset = off
+				keyScratch.Green = firstGreen
+				keyScratch.Offset = firstOff
+				if !fn(&elemScratch, &keyScratch) {
+					return
+				}
+			}
+		}
+		off += green.width
+	}
+}
+
 // ArrayElements appends KindArrayElement children of KindArrayExpr.
 func ArrayElements(n *RedNode) []*RedNode {
 	if n == nil || n.Kind() != KindArrayExpr || n.Green == nil {

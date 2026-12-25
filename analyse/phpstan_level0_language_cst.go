@@ -26,23 +26,67 @@ func appendLanguageArrayIssuesFromCST(filename string, arr *syntax.RedNode, issu
 	if arr == nil || arr.Kind() != syntax.KindArrayExpr {
 		return
 	}
-	seen := map[string]struct{}{}
-	for _, el := range syntax.ArrayElements(arr) {
-		key := syntax.ArrayElementKey(el)
-		if key == nil {
-			continue
+	var (
+		hasFirstStr bool
+		firstStr    string
+		seenStr     map[string]struct{}
+
+		hasFirstInt bool
+		firstInt    int64
+		seenInt     map[int64]struct{}
+	)
+	syntax.ForEachArrayElementKey(arr, func(el, key *syntax.RedNode) bool {
+		if s, ok := syntax.LiteralStringValue(key); ok {
+			if !hasFirstStr {
+				hasFirstStr = true
+				firstStr = s
+				return true
+			}
+			if seenStr == nil {
+				if s == firstStr {
+					*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
+						fmt.Sprintf("Array has %s duplicate key.", strconv.Quote(s))))
+					return true
+				}
+				seenStr = make(map[string]struct{}, 4)
+				seenStr[firstStr] = struct{}{}
+				seenStr[s] = struct{}{}
+				return true
+			}
+			if _, exists := seenStr[s]; exists {
+				*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
+					fmt.Sprintf("Array has %s duplicate key.", strconv.Quote(s))))
+				return true
+			}
+			seenStr[s] = struct{}{}
+			return true
 		}
-		lit, ok := literalKeyFromCST(key)
-		if !ok {
-			continue
+		if v, ok := syntax.LiteralIntValue(key); ok {
+			if !hasFirstInt {
+				hasFirstInt = true
+				firstInt = v
+				return true
+			}
+			if seenInt == nil {
+				if v == firstInt {
+					*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
+						fmt.Sprintf("Array has %s duplicate key.", strconv.FormatInt(v, 10))))
+					return true
+				}
+				seenInt = make(map[int64]struct{}, 4)
+				seenInt[firstInt] = struct{}{}
+				seenInt[v] = struct{}{}
+				return true
+			}
+			if _, exists := seenInt[v]; exists {
+				*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
+					fmt.Sprintf("Array has %s duplicate key.", strconv.FormatInt(v, 10))))
+				return true
+			}
+			seenInt[v] = struct{}{}
 		}
-		if _, exists := seen[lit]; exists {
-			*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
-				fmt.Sprintf("Array has %s duplicate key.", lit)))
-			continue
-		}
-		seen[lit] = struct{}{}
-	}
+		return true
+	})
 }
 
 // appendLanguageUnaryIssuesFromCST handles KindUnaryExpr ++/-- writable checks.

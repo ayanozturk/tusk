@@ -445,3 +445,43 @@ func TestConditionAndBodyAccessorsRejectNilAndWrongKinds(t *testing.T) {
 		t.Fatalf("single-node statement body should be preserved, got %v", body)
 	}
 }
+
+func TestForEachArrayElementKey(t *testing.T) {
+	res := Parse([]byte("<?php\n$a = ['first' => 1, 2, 'second' => [10 => 20], 3 => 'three'];\n"))
+	arr := firstNodeOfKind(res.File.Root, KindArrayExpr)
+	if arr == nil {
+		t.Fatal("expected ArrayExpr")
+	}
+
+	var keys []string
+	var elemCount int
+	ForEachArrayElementKey(arr, func(elem, key *RedNode) bool {
+		elemCount++
+		if elem == nil || key == nil {
+			t.Fatalf("expected non-nil elem and key, got elem=%v key=%v", elem, key)
+		}
+		keys = append(keys, strings.TrimSpace(key.Text()))
+		return true
+	})
+
+	if elemCount != 3 {
+		t.Fatalf("expected 3 keyed elements, got %d (%v)", elemCount, keys)
+	}
+	want := []string{"'first'", "'second'", "3"}
+	for i := range want {
+		if keys[i] != want[i] {
+			t.Fatalf("element %d key: got %q, want %q", i, keys[i], want[i])
+		}
+	}
+
+	// Early stop should halt iteration immediately.
+	var stopped int
+	ForEachArrayElementKey(arr, func(elem, key *RedNode) bool {
+		stopped++
+		return stopped < 2
+	})
+	if stopped != 2 {
+		t.Fatalf("expected early stop at 2, got %d", stopped)
+	}
+}
+
