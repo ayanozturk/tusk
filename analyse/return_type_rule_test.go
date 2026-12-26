@@ -795,7 +795,7 @@ function open_stream(string $path) {
 	}
 }
 
-func TestDocumentedStringLiteralReturnMismatchLocation(t *testing.T) {
+func TestSingleReturnTypeMismatchLocation(t *testing.T) {
 	const source = `<?php
 class Status
 {
@@ -827,7 +827,7 @@ class Status
 }
 `
 	issues := runAnalysisLevelOnFiles(t, map[string]string{"status.php": source}, 3)
-	want := map[string]int{"wrong": 13, "nativeMismatch": 16, "aggregate": 22}
+	want := map[string]int{"wrong": 13, "nativeMismatch": 18, "aggregate": 22}
 	for _, issue := range issues {
 		if issue.Code != "A.RETURN.TYPE" {
 			continue

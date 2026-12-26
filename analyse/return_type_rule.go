@@ -206,10 +206,12 @@ func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.Functi
 		}
 		// Preserve symbolic template identity where the declaration accepts it;
 		// otherwise its bound can establish compatibility with a native return.
-		if !declaredType.AcceptsWithContext(actualType, scope, ctx) {
+		compatible := declaredType.AcceptsWithContext(actualType, scope, ctx)
+		if !compatible {
 			if template, single := actualType.SingleClassName(); single {
 				if bound := scope.templateBounds[asciiLowerIdent(template)]; bound != "" {
 					actualType = ParseType(bound)
+					compatible = declaredType.AcceptsWithContext(actualType, scope, ctx)
 				}
 			}
 		}
@@ -218,7 +220,7 @@ func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.Functi
 			actualLabel = "mixed"
 		}
 		returnTypes[actualLabel]++
-		if firstMismatch == nil && !declaredType.AcceptsWithContext(actualType, scope, ctx) {
+		if firstMismatch == nil && !compatible {
 			firstMismatch = &ReturnTypeError{
 				FuncName:     fn.Name,
 				DeclaredType: declaredType.String(),
@@ -242,11 +244,7 @@ func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.Functi
 		sort.Strings(foundTypes)
 		if !hasCompatible {
 			pos := fn.GetPos()
-			if len(observedReturns) == 1 && firstMismatch != nil && firstMismatch.Pos.Line > pos.Line &&
-				(returnsDirectFunctionTemplate(observedReturns[0].Expr, scope, ctx) ||
-					returnsDirectStringLiteral(declaredType, observedReturns[0])) {
-				// A sole return with a known literal or template result has one
-				// offending site. Keep declaration anchors for aggregate diagnostics.
+			if len(observedReturns) == 1 && firstMismatch != nil && firstMismatch.Pos.Line > pos.Line {
 				pos = firstMismatch.Pos
 			}
 			return []error{&ReturnTypeError{
@@ -281,45 +279,6 @@ func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.Functi
 		return []error{firstMismatch}
 	}
 	return nil
-}
-
-// returnsDirectStringLiteral identifies a quoted return checked against a
-// single documented string value, not a general native string contract.
-func returnsDirectStringLiteral(declared Type, ret observedReturn) bool {
-	switch ret.Expr.(type) {
-	case *ast.StringLiteral, *ast.StringNode:
-		if _, ok := singleStringLiteralValue(declared); !ok {
-			return false
-		}
-		_, ok := singleStringLiteralValue(ret.Type)
-		return ok
-	default:
-		return false
-	}
-}
-
-// returnsDirectFunctionTemplate identifies a named function call whose documented
-// result is a single declared template, not an aggregate or dynamic invocation.
-func returnsDirectFunctionTemplate(expr ast.Node, scope *functionScope, ctx *AnalysisContext) bool {
-	call, ok := expr.(*ast.FunctionCallNode)
-	if !ok || call == nil || scope == nil || ctx == nil || ctx.Resolver == nil {
-		return false
-	}
-	name := functionCallName(call)
-	if name == "" || strings.Contains(name, "::") {
-		return false
-	}
-	function, ok := resolveFunctionView(ctx.Resolver, resolveFunctionNameForCall(name, scope.typeCtx, ctx))
-	if !ok || len(function.TemplateParams) == 0 {
-		return false
-	}
-	result := strings.TrimSpace(function.ReturnType)
-	for _, template := range function.TemplateParams {
-		if result == template {
-			return true
-		}
-	}
-	return false
 }
 
 func enumCaseReturnMatches(declared Type, expr ast.Node, scope *functionScope, ctx *AnalysisContext) bool {
