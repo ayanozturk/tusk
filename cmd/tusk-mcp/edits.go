@@ -110,68 +110,113 @@ func compareEdits(ctx context.Context, s snapshot, edits []edit, checks []string
 		}
 		return edits[i].Start < edits[j].Start
 	})
+	overlay, files, err := buildEditOverlay(s, edits)
+	if err != nil {
+		return empty, err
+	}
+	files, err = appendCheckPaths(files, s, checks)
+	if err != nil {
+		return empty, err
+	}
+	if err := evaluateSnapshot(ctx, s, files, false); err != nil {
+		return empty, err
+	}
+	if err := evaluateSnapshot(ctx, overlay, files, true); err != nil {
+		return empty, err
+	}
+	return batchResult{Edits: edits, Files: files}, nil
+}
+
+func buildEditOverlay(s snapshot, edits []edit) (snapshot, []comparison, error) {
 	overlay := snapshot{paths: s.paths, files: make(map[string][]byte, len(s.files))}
 	for path, src := range s.files {
 		overlay.files[path] = src
 	}
-	result := batchResult{Edits: edits}
+	var files []comparison
 	size := 0
 	for i := 0; i < len(edits); {
 		path := edits[i].Path
 		src, ok := s.files[path]
-		if !ok || len(result.Files) >= 20 {
-			return empty, errors.New("use at most 20 indexed PHP paths")
+		if !ok || len(files) >= 20 {
+			return snapshot{}, nil, errors.New("use at most 20 indexed PHP paths")
 		}
-		var b strings.Builder
-		pos, last := 0, -1
-		for i < len(edits) && edits[i].Path == path {
-			e := edits[i]
-			size += len(e.Expected) + len(e.Replacement)
-			if size > 65536 || e.Start <= last || e.Start < pos || e.End < e.Start || e.End > len(src) || string(src[e.Start:e.End]) != e.Expected || !utf8.ValidString(e.Expected) || !utf8.ValidString(e.Replacement) || (e.Start < len(src) && !utf8.RuneStart(src[e.Start])) {
-				return empty, errors.New("check expected text, UTF-8 boundaries, overlapping ranges and 64 KiB edit budget")
-			}
-			b.Write(src[pos:e.Start])
-			b.WriteString(e.Replacement)
-			pos, last = e.End, e.Start
-			i++
+		end := i + 1
+		for end < len(edits) && edits[end].Path == path {
+			end++
 		}
-		b.Write(src[pos:])
-		if b.Len() > maxBytes {
-			return empty, errors.New("edited file exceeds 1 MiB")
+		updated, err := applyFileEdits(src, edits[i:end], &size)
+		if err != nil {
+			return snapshot{}, nil, err
 		}
-		overlay.files[path] = []byte(b.String())
-		result.Files = append(result.Files, comparison{Path: path})
+		overlay.files[path] = updated
+		files = append(files, comparison{Path: path})
+		i = end
 	}
-	seen := make(map[string]bool)
-	for _, f := range result.Files {
+	return overlay, files, nil
+}
+
+func applyFileEdits(src []byte, edits []edit, size *int) ([]byte, error) {
+	var b strings.Builder
+	pos, last := 0, -1
+	for _, e := range edits {
+		*size += len(e.Expected) + len(e.Replacement)
+		if !validEdit(src, e, pos, last, *size) {
+			return nil, errors.New("check expected text, UTF-8 boundaries, overlapping ranges and 64 KiB edit budget")
+		}
+		b.Write(src[pos:e.Start])
+		b.WriteString(e.Replacement)
+		pos, last = e.End, e.Start
+	}
+	b.Write(src[pos:])
+	if b.Len() > maxBytes {
+		return nil, errors.New("edited file exceeds 1 MiB")
+	}
+	return []byte(b.String()), nil
+}
+
+func validEdit(src []byte, e edit, pos, last, size int) bool {
+	if size > 65536 || e.Start <= last || e.Start < pos || e.End < e.Start || e.End > len(src) {
+		return false
+	}
+	if string(src[e.Start:e.End]) != e.Expected || !utf8.ValidString(e.Expected) || !utf8.ValidString(e.Replacement) {
+		return false
+	}
+	return e.Start >= len(src) || utf8.RuneStart(src[e.Start])
+}
+
+func appendCheckPaths(files []comparison, s snapshot, checks []string) ([]comparison, error) {
+	seen := make(map[string]bool, len(files))
+	for _, f := range files {
 		seen[f.Path] = true
 	}
 	for _, path := range checks {
 		if seen[path] {
 			continue
 		}
-		if _, ok := s.files[path]; !ok || len(result.Files) >= 20 {
-			return empty, errors.New("use at most 20 indexed PHP paths")
+		if _, ok := s.files[path]; !ok || len(files) >= 20 {
+			return nil, errors.New("use at most 20 indexed PHP paths")
 		}
 		seen[path] = true
-		result.Files = append(result.Files, comparison{Path: path})
+		files = append(files, comparison{Path: path})
 	}
-	for phase, snap := range []snapshot{s, overlay} {
-		idx, err := snap.index(ctx)
+	return files, nil
+}
+
+func evaluateSnapshot(ctx context.Context, snap snapshot, files []comparison, after bool) error {
+	idx, err := snap.index(ctx)
+	if err != nil {
+		return err
+	}
+	for i, f := range files {
+		issues, err := checkSource(ctx, checkInput{Input: Input{Path: f.Path}, Page: Page{Limit: 10}}, snap.files[f.Path], idx, 5)
 		if err != nil {
-			return empty, err
+			return err
 		}
-		for i, f := range result.Files {
-			issues, err := checkSource(ctx, checkInput{Input: Input{Path: f.Path}, Page: Page{Limit: 10}}, snap.files[f.Path], idx, 5)
-			if err != nil {
-				return empty, err
-			}
-			if phase == 0 {
-				result.Files[i].Before = issues
-			} else {
-				result.Files[i].After = issues
-			}
+		if after {
+			files[i].After = issues
+		} else {
+			files[i].Before = issues
 		}
 	}
-	return result, nil
+	return nil
 }

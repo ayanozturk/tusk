@@ -485,6 +485,30 @@ func TestForEachArrayElementKey(t *testing.T) {
 	}
 }
 
+func assertReadonlyAnonymousClass(t *testing.T, src string) {
+	t.Helper()
+	res := Parse([]byte(src))
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("expected 0 parse errors, got %v", res.Diagnostics)
+	}
+	if got := Print(res.File.Root); got != src {
+		t.Fatalf("lossless round-trip mismatch:\ngot:  %q\nwant: %q", got, src)
+	}
+	newExpr := firstNodeOfKind(res.File.Root, KindNewExpr)
+	if newExpr == nil {
+		t.Fatal("expected KindNewExpr")
+	}
+	if !NewIsAnonymous(newExpr) {
+		t.Fatal("expected NewIsAnonymous to be true")
+	}
+	if cls := NewClass(newExpr); cls != nil {
+		t.Fatalf("expected NewClass to be nil for anonymous class, got %q", cls.Text())
+	}
+	if firstNodeOfKind(newExpr, KindAnonymousClass) == nil {
+		t.Fatal("expected KindAnonymousClass child")
+	}
+}
+
 func TestReadonlyAnonymousClass(t *testing.T) {
 	cases := []struct {
 		name string
@@ -502,26 +526,7 @@ func TestReadonlyAnonymousClass(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			res := Parse([]byte(tc.src))
-			if len(res.Diagnostics) != 0 {
-				t.Fatalf("expected 0 parse errors, got %v", res.Diagnostics)
-			}
-			if got := Print(res.File.Root); got != tc.src {
-				t.Fatalf("lossless round-trip mismatch:\ngot:  %q\nwant: %q", got, tc.src)
-			}
-			newExpr := firstNodeOfKind(res.File.Root, KindNewExpr)
-			if newExpr == nil {
-				t.Fatal("expected KindNewExpr")
-			}
-			if !NewIsAnonymous(newExpr) {
-				t.Fatal("expected NewIsAnonymous to be true")
-			}
-			if cls := NewClass(newExpr); cls != nil {
-				t.Fatalf("expected NewClass to be nil for anonymous class, got %q", cls.Text())
-			}
-			if anon := firstNodeOfKind(newExpr, KindAnonymousClass); anon == nil {
-				t.Fatal("expected KindAnonymousClass child")
-			}
+			assertReadonlyAnonymousClass(t, tc.src)
 		})
 	}
 }

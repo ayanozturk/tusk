@@ -118,44 +118,51 @@ func (w workspace) read(in Input) ([]byte, error) {
 		return nil, errors.New("supply exactly one of source or path")
 	}
 	var src []byte
+	var err error
 	if in.Source != nil {
 		if len(*in.Source) > maxBytes {
 			return nil, errors.New("source exceeds 1 MiB")
 		}
 		src = []byte(*in.Source)
 	} else {
-		if w.root == nil {
-			return nil, errors.New("file reads disabled; supply source or configure -root")
-		}
-		path := filepath.FromSlash(in.Path)
-		if !filepath.IsLocal(path) || filepath.Clean(path) != path || !strings.EqualFold(filepath.Ext(in.Path), ".php") {
-			return nil, errors.New("expected a clean relative .php path")
-		}
-		info, err := w.root.Lstat(path)
-		if err != nil || !info.Mode().IsRegular() {
-			return nil, errors.New("expected an existing regular PHP file inside the root")
-		}
-		f, err := w.root.Open(path)
+		src, err = w.readFile(in.Path)
 		if err != nil {
-			return nil, errors.New("cannot open PHP file")
-		}
-		defer f.Close()
-		opened, err := f.Stat()
-		if err != nil || !os.SameFile(info, opened) {
-			return nil, errors.New("PHP file changed while opening; retry")
-		}
-		var buf bytes.Buffer
-		buf.Grow(int(min(opened.Size(), maxBytes)) + 512)
-		_, err = buf.ReadFrom(io.LimitReader(f, maxBytes+1))
-		src = buf.Bytes()
-		if err != nil {
-			return nil, errors.New("cannot read PHP file")
+			return nil, err
 		}
 	}
 	if len(src) > maxBytes || !utf8.Valid(src) {
 		return nil, errors.New("expected UTF-8 source up to 1 MiB")
 	}
 	return src, nil
+}
+
+func (w workspace) readFile(relPath string) ([]byte, error) {
+	if w.root == nil {
+		return nil, errors.New("file reads disabled; supply source or configure -root")
+	}
+	path := filepath.FromSlash(relPath)
+	if !filepath.IsLocal(path) || filepath.Clean(path) != path || !strings.EqualFold(filepath.Ext(relPath), ".php") {
+		return nil, errors.New("expected a clean relative .php path")
+	}
+	info, err := w.root.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, errors.New("expected an existing regular PHP file inside the root")
+	}
+	f, err := w.root.Open(path)
+	if err != nil {
+		return nil, errors.New("cannot open PHP file")
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		return nil, errors.New("PHP file changed while opening; retry")
+	}
+	var buf bytes.Buffer
+	buf.Grow(int(min(opened.Size(), maxBytes)) + 512)
+	if _, err = buf.ReadFrom(io.LimitReader(f, maxBytes+1)); err != nil {
+		return nil, errors.New("cannot read PHP file")
+	}
+	return buf.Bytes(), nil
 }
 
 type Page struct {

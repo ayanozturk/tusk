@@ -97,33 +97,43 @@ func LookupKeyword(ident string, pos token.Position) token.Token {
 	if tokType, ok := keywordTokenMap[ident]; ok {
 		return token.Token{Type: tokType, Literal: ident, Pos: pos}
 	}
-	firstUpper := -1
-	for i := 0; i < n; i++ {
-		c := ident[i]
-		if c >= 'A' && c <= 'Z' {
-			firstUpper = i
-			break
-		}
-		if c >= 0x80 {
-			return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
-		}
-	}
-	if firstUpper < 0 {
-		return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
-	}
 	var buf [maxKeywordLen]byte
-	copy(buf[:firstUpper], ident[:firstUpper])
-	for i := firstUpper; i < n; i++ {
-		c := ident[i]
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
-		} else if c >= 0x80 {
-			return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
-		}
-		buf[i] = c
+	if !lowercaseASCIIKeyword(ident, &buf) {
+		return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
 	}
 	if tokType, ok := keywordTokenMap[string(buf[:n])]; ok {
 		return token.Token{Type: tokType, Literal: ident, Pos: pos}
 	}
 	return token.Token{Type: token.T_STRING, Literal: ident, Pos: pos}
+}
+
+func lowercaseASCIIKeyword(ident string, buf *[maxKeywordLen]byte) bool {
+	firstUpper := findFirstASCIIUpper(ident)
+	if firstUpper < 0 {
+		return false
+	}
+	copy(buf[:firstUpper], ident[:firstUpper])
+	for i := firstUpper; i < len(ident); i++ {
+		c := ident[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		} else if c >= 0x80 {
+			return false
+		}
+		buf[i] = c
+	}
+	return true
+}
+
+func findFirstASCIIUpper(ident string) int {
+	for i := 0; i < len(ident); i++ {
+		c := ident[i]
+		if c >= 'A' && c <= 'Z' {
+			return i
+		}
+		if c >= 0x80 {
+			return -1
+		}
+	}
+	return -1
 }

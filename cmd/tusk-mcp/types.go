@@ -48,6 +48,31 @@ func (w workspace) typeAt(ctx context.Context, in typeInput) (typeResult, error)
 	}
 	return inferAt(ctx, in, src, resolver)
 }
+func tokenAtOffset(tokens []token.Token, offset int) *token.Token {
+	for i := range tokens {
+		tok := &tokens[i]
+		if tok.Pos.Offset > offset {
+			return nil
+		}
+		if tok.End.Offset > offset {
+			return tok
+		}
+	}
+	return nil
+}
+
+func literalType(t token.TokenType) string {
+	switch t {
+	case token.T_CONSTANT_ENCAPSED_STRING:
+		return "string"
+	case token.T_LNUMBER:
+		return "int"
+	case token.T_DNUMBER:
+		return "float"
+	}
+	return ""
+}
+
 func inferAt(ctx context.Context, in typeInput, src []byte, resolver *analyse.ProjectIndex) (typeResult, error) {
 	var out typeResult
 	if in.Offset < 0 || in.Offset >= len(src) || !utf8.RuneStart(src[in.Offset]) {
@@ -57,48 +82,34 @@ func inferAt(ctx context.Context, in typeInput, src []byte, resolver *analyse.Pr
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
-	for i := range res.File.Tokens {
-		tok := &res.File.Tokens[i]
-		if tok.Pos.Offset > in.Offset {
-			break
-		}
-		if tok.End.Offset <= in.Offset {
-			continue
-		}
-		out.Start, out.End = tok.Pos.Offset, tok.End.Offset
-		out.Line, out.Column = tok.Pos.Line, tok.Pos.Column
-		// Quoted tokens retain their delimiters, while the AST stores decoded
-		// text. Identify scalar literals directly, including at file scope.
-		switch tok.Type {
-		case token.T_CONSTANT_ENCAPSED_STRING:
-			out.Type = "string"
-		case token.T_LNUMBER:
-			out.Type = "int"
-		case token.T_DNUMBER:
-			out.Type = "float"
-		}
-		if out.Type != "" {
-			out.Known = true
-			out.Kind = "literal"
-			return out, nil
-		}
-		nodes := syntax.LowerAST(res)
-		if resolver == nil {
-			if in.Path == "" {
-				in.Path = "inline.php"
-			}
-			resolver = analyse.BuildProjectIndex(map[string][]ast.Node{in.Path: nodes})
-		}
-		ac := &analyse.AnalysisContext{Content: src, Parsed: res, Resolver: resolver}
-		ident := strings.TrimPrefix(tok.Literal, "$")
-		target, ok := analyse.InferHoverTargetAtPositionWithFilename(nodes, in.Path, out.Line, out.Column, ident, ac)
-		if ok {
-			out.Type = clip(target.Type, 1024)
-			out.Known = target.Type != ""
-			out.Kind = string(target.Kind)
-			out.Receiver = clip(target.ReceiverClass, 512)
-		}
+	tok := tokenAtOffset(res.File.Tokens, in.Offset)
+	if tok == nil {
+		return out, errors.New("offset is in whitespace or a comment; choose an expression token")
+	}
+	out.Start, out.End = tok.Pos.Offset, tok.End.Offset
+	out.Line, out.Column = tok.Pos.Line, tok.Pos.Column
+	// Quoted tokens retain their delimiters, while the AST stores decoded
+	// text. Identify scalar literals directly, including at file scope.
+	if kind := literalType(tok.Type); kind != "" {
+		out.Type = kind
+		out.Known = true
+		out.Kind = "literal"
 		return out, nil
 	}
-	return out, errors.New("offset is in whitespace or a comment; choose an expression token")
+	nodes := syntax.LowerAST(res)
+	if resolver == nil {
+		if in.Path == "" {
+			in.Path = "inline.php"
+		}
+		resolver = analyse.BuildProjectIndex(map[string][]ast.Node{in.Path: nodes})
+	}
+	ac := &analyse.AnalysisContext{Content: src, Parsed: res, Resolver: resolver}
+	ident := strings.TrimPrefix(tok.Literal, "$")
+	if target, ok := analyse.InferHoverTargetAtPositionWithFilename(nodes, in.Path, out.Line, out.Column, ident, ac); ok {
+		out.Type = clip(target.Type, 1024)
+		out.Known = target.Type != ""
+		out.Kind = string(target.Kind)
+		out.Receiver = clip(target.ReceiverClass, 512)
+	}
+	return out, nil
 }

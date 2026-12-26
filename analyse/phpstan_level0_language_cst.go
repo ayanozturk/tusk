@@ -19,6 +19,35 @@ type languageCSTGoto struct {
 	endColumn int
 }
 
+type arrayKeyTracker[K comparable] struct {
+	hasFirst bool
+	first    K
+	seen     map[K]struct{}
+	sizeHint int
+}
+
+func (t *arrayKeyTracker[K]) add(k K) bool {
+	if !t.hasFirst {
+		t.hasFirst = true
+		t.first = k
+		return false
+	}
+	if t.seen == nil {
+		if k == t.first {
+			return true
+		}
+		t.seen = make(map[K]struct{}, t.sizeHint)
+		t.seen[t.first] = struct{}{}
+		t.seen[k] = struct{}{}
+		return false
+	}
+	if _, exists := t.seen[k]; exists {
+		return true
+	}
+	t.seen[k] = struct{}{}
+	return false
+}
+
 // appendLanguageArrayIssuesFromCST is the CST-native analogue of
 // checkLanguageOnNode's *ast.ArrayNode arm (duplicate literal keys).
 // Avoids LowerExprNode of the whole array (including values).
@@ -26,68 +55,23 @@ func appendLanguageArrayIssuesFromCST(filename string, arr *syntax.RedNode, issu
 	if arr == nil || arr.Kind() != syntax.KindArrayExpr {
 		return
 	}
-	var (
-		hasFirstStr bool
-		firstStr    string
-		seenStr     map[string]struct{}
-
-		hasFirstInt bool
-		firstInt    int64
-		seenInt     map[int64]struct{}
-	)
 	sizeHint := arr.ChildCount() / 2
 	if sizeHint < 4 {
 		sizeHint = 4
 	}
+	strKeys := arrayKeyTracker[string]{sizeHint: sizeHint}
+	intKeys := arrayKeyTracker[int64]{sizeHint: sizeHint}
 	syntax.ForEachArrayElementKey(arr, func(el, key *syntax.RedNode) bool {
 		if s, ok := syntax.LiteralStringValue(key); ok {
-			if !hasFirstStr {
-				hasFirstStr = true
-				firstStr = s
-				return true
-			}
-			if seenStr == nil {
-				if s == firstStr {
-					*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
-						fmt.Sprintf("Array has %s duplicate key.", strconv.Quote(s))))
-					return true
-				}
-				seenStr = make(map[string]struct{}, sizeHint)
-				seenStr[firstStr] = struct{}{}
-				seenStr[s] = struct{}{}
-				return true
-			}
-			if _, exists := seenStr[s]; exists {
+			if strKeys.add(s) {
 				*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
 					fmt.Sprintf("Array has %s duplicate key.", strconv.Quote(s))))
-				return true
 			}
-			seenStr[s] = struct{}{}
 			return true
 		}
-		if v, ok := syntax.LiteralIntValue(key); ok {
-			if !hasFirstInt {
-				hasFirstInt = true
-				firstInt = v
-				return true
-			}
-			if seenInt == nil {
-				if v == firstInt {
-					*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
-						fmt.Sprintf("Array has %s duplicate key.", strconv.FormatInt(v, 10))))
-					return true
-				}
-				seenInt = make(map[int64]struct{}, sizeHint)
-				seenInt[firstInt] = struct{}{}
-				seenInt[v] = struct{}{}
-				return true
-			}
-			if _, exists := seenInt[v]; exists {
-				*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
-					fmt.Sprintf("Array has %s duplicate key.", strconv.FormatInt(v, 10))))
-				return true
-			}
-			seenInt[v] = struct{}{}
+		if v, ok := syntax.LiteralIntValue(key); ok && intKeys.add(v) {
+			*issues = append(*issues, issueSpanRed(filename, el, level0LanguageCode,
+				fmt.Sprintf("Array has %s duplicate key.", strconv.FormatInt(v, 10))))
 		}
 		return true
 	})

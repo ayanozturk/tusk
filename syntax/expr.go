@@ -763,7 +763,7 @@ func (p *Parser) parseArrayExpr(useArrayKeyword bool) *GreenNode {
 }
 
 func (p *Parser) parseArrayElement() *GreenNode {
-	var parts [4]*GreenNode
+	var parts [5]*GreenNode
 	n := 0
 	if p.at(token.T_ELLIPSIS) {
 		parts[n] = p.bump()
@@ -786,29 +786,12 @@ func (p *Parser) parseArrayElement() *GreenNode {
 		parts[n] = p.bump()
 		n++
 		if p.at(token.T_AMPERSAND) {
-			if n < len(parts) {
-				parts[n] = p.bump()
-				n++
-			} else {
-				extra := make([]*GreenNode, n+1, n+2)
-				copy(extra, parts[:n])
-				extra[n] = p.bump()
-				if val := p.parseExpression(); val != nil {
-					extra = append(extra, val)
-				}
-				return p.intern.Node(KindArrayElement, extra...)
-			}
+			parts[n] = p.bump()
+			n++
 		}
 		if val := p.parseExpression(); val != nil {
-			if n < len(parts) {
-				parts[n] = val
-				n++
-			} else {
-				extra := make([]*GreenNode, n+1)
-				copy(extra, parts[:n])
-				extra[n] = val
-				return p.intern.Node(KindArrayElement, extra...)
-			}
+			parts[n] = val
+			n++
 		}
 	}
 	return p.intern.Node(KindArrayElement, parts[:n]...)

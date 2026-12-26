@@ -16,6 +16,26 @@ func sourceIsASCII(src []byte) bool {
 	return true
 }
 
+func lineForOffset(file *File, offset int) int {
+	lines := file.Lines
+	if len(lines) == 0 {
+		return 0
+	}
+	hint := int(file.lastLine.Load())
+	if hint >= 0 && hint < len(lines) && lines[hint] <= offset {
+		if hint+1 == len(lines) || offset < lines[hint+1] {
+			return hint
+		}
+		if hint+1 < len(lines) && lines[hint+1] <= offset && (hint+2 == len(lines) || offset < lines[hint+2]) {
+			file.lastLine.Store(int32(hint + 1))
+			return hint + 1
+		}
+	}
+	line, _ := offsetLineCol(lines, offset)
+	file.lastLine.Store(int32(line))
+	return line
+}
+
 // positionAt converts a byte offset to a classic 1-based line/column Position
 // using rune columns (matching the shared lexer).
 func positionAt(file *File, offset int) ast.Position {
@@ -28,28 +48,10 @@ func positionAt(file *File, offset int) ast.Position {
 	if offset > len(file.Source) {
 		offset = len(file.Source)
 	}
-	lines := file.Lines
-	line := 0
-	if len(lines) > 0 {
-		hint := int(file.lastLine.Load())
-		if hint >= 0 && hint < len(lines) && lines[hint] <= offset {
-			if hint+1 == len(lines) || offset < lines[hint+1] {
-				line = hint
-			} else if hint+1 < len(lines) && lines[hint+1] <= offset && (hint+2 == len(lines) || offset < lines[hint+2]) {
-				line = hint + 1
-				file.lastLine.Store(int32(line))
-			} else {
-				line, _ = offsetLineCol(lines, offset)
-				file.lastLine.Store(int32(line))
-			}
-		} else {
-			line, _ = offsetLineCol(lines, offset)
-			file.lastLine.Store(int32(line))
-		}
-	}
+	line := lineForOffset(file, offset)
 	lineStart := 0
-	if line < len(lines) {
-		lineStart = lines[line]
+	if line < len(file.Lines) {
+		lineStart = file.Lines[line]
 	}
 	if lineStart > offset {
 		lineStart = offset

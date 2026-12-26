@@ -51,8 +51,8 @@ func call(t *testing.T, c *mcp.ClientSession, name string, args map[string]any, 
 	}
 }
 
-func TestProtocol(t *testing.T) {
-	c := connect(t, workspace{})
+func assertToolDiscovery(t *testing.T, c *mcp.ClientSession) {
+	t.Helper()
 	tools, err := c.ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -65,6 +65,27 @@ func TestProtocol(t *testing.T) {
 			t.Fatalf("bad discovery: %+v", tool)
 		}
 	}
+}
+
+func assertProtocolDiagnostics(t *testing.T, src string, issues list[finding]) {
+	t.Helper()
+	var analysis, style bool
+	for _, issue := range issues.Items {
+		if issue.Code == "Level1.Variables" && src[issue.Start:issue.End] == "$unknown" {
+			analysis = true
+		}
+		if issue.Source == "style" {
+			style = true
+		}
+	}
+	if !analysis || !style {
+		t.Fatalf("%+v", issues)
+	}
+}
+
+func TestProtocol(t *testing.T) {
+	c := connect(t, workspace{})
+	assertToolDiscovery(t, c)
 	src := "<?php\nnamespace App; class Sample { public function test(int $x): int {return $unknown;} }"
 	var syms list[symbol]
 	call(t, c, "symbols", map[string]any{"source": src, "query": "TEST"}, &syms)
@@ -78,18 +99,7 @@ func TestProtocol(t *testing.T) {
 	}
 	var issues list[finding]
 	call(t, c, "diagnostics", map[string]any{"source": src, "style": true, "level": 10}, &issues)
-	var analysis, style bool
-	for _, issue := range issues.Items {
-		if issue.Code == "Level1.Variables" && src[issue.Start:issue.End] == "$unknown" {
-			analysis = true
-		}
-		if issue.Source == "style" {
-			style = true
-		}
-	}
-	if !analysis || !style {
-		t.Fatalf("%+v", issues)
-	}
+	assertProtocolDiagnostics(t, src, issues)
 	var codes list[rule]
 	call(t, c, "rules", map[string]any{"query": "level1.variables", "limit": 1}, &codes)
 	if len(codes.Items) != 1 || codes.Items[0].Code != "Level1.Variables" {

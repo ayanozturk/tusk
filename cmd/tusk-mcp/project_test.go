@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ayanozturk/tusk/analyse"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func projectFile(t *testing.T, root, name, src string) {
@@ -29,22 +30,17 @@ func rooted(t *testing.T, dir string) workspace {
 	t.Cleanup(func() { root.Close() })
 	return workspace{root: root}
 }
-func TestProjectNavigation(t *testing.T) {
-	dir := t.TempDir()
-	const cart = "<?php namespace Shop; class Cart { public function add(){} }"
-	const caller = "<?php namespace Api; use Shop\\Cart as Basket; function buy(Basket $c){$c->add();}"
-	projectFile(t, dir, "src/Cart.php", cart)
-	projectFile(t, dir, "buy.php", caller)
-	projectFile(t, dir, "other.php", "<?php namespace Shop; class Other {public function add() { $this->add(); }}")
-	projectFile(t, dir, "unrelated.php", "<?php namespace Elsewhere; class Cart {}")
-	for _, skip := range []string{"vendor", "node_modules", ".hidden"} {
-		projectFile(t, dir, skip+"/Cart.php", cart)
+func hasMethodExistenceDiag(ds list[finding]) bool {
+	for _, d := range ds.Items {
+		if d.Code == "Level2.MethodExistence" {
+			return true
+		}
 	}
-	c := connect(t, rooted(t, dir))
-	tools, err := c.ListTools(t.Context(), nil)
-	if err != nil || len(tools.Tools) != 16 {
-		t.Fatalf("discovery: %v %v", tools, err)
-	}
+	return false
+}
+
+func assertNavigationQueries(t *testing.T, c *mcp.ClientSession, caller string, alias map[string]any) {
+	t.Helper()
 	var symbols, refs, defs list[location]
 	call(t, c, "project_symbols", map[string]any{"query": `shop\cart::ADD`}, &symbols)
 	if symbols.Total != 1 || symbols.Items[0].Resolved != `Shop\Cart::add` {
@@ -59,7 +55,6 @@ func TestProjectNavigation(t *testing.T) {
 	if defs.Total != 1 || defs.Items[0] != method {
 		t.Fatal(defs)
 	}
-	alias := map[string]any{"path": "buy.php", "offset": strings.LastIndex(caller, "Basket")}
 	call(t, c, "definition", alias, &defs)
 	if defs.Total != 1 || defs.Items[0].Path != "src/Cart.php" || defs.Items[0].Resolved != `Shop\Cart` {
 		t.Fatal(defs)
@@ -70,6 +65,10 @@ func TestProjectNavigation(t *testing.T) {
 	}
 	call(t, c, "definition", map[string]any{"path": "../buy.php", "offset": 0}, nil)
 	call(t, c, "definition", map[string]any{"path": "buy.php", "offset": strings.LastIndex(caller, "Basket") + 6}, nil)
+}
+
+func assertNavigationInvalidation(t *testing.T, c *mcp.ClientSession, dir, cart, caller string, alias map[string]any) {
+	t.Helper()
 	// Equal-length, same-mtime replacement must invalidate both indexes.
 	path := filepath.Join(dir, "src/Cart.php")
 	info, err := os.Stat(path)
@@ -77,17 +76,10 @@ func TestProjectNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ds list[finding]
+	var defs list[location]
 	opts := map[string]any{"path": "buy.php", "project": true}
 	call(t, c, "diagnostics", opts, &ds)
-	hasMissing := func() bool {
-		for _, d := range ds.Items {
-			if d.Code == "Level2.MethodExistence" {
-				return true
-			}
-		}
-		return false
-	}
-	if hasMissing() {
+	if hasMethodExistenceDiag(ds) {
 		t.Fatal(ds)
 	}
 	projectFile(t, dir, "src/Cart.php", strings.Replace(cart, "add", "sum", 1))
@@ -95,7 +87,7 @@ func TestProjectNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(t, c, "diagnostics", opts, &ds)
-	if !hasMissing() {
+	if !hasMethodExistenceDiag(ds) {
 		t.Fatalf("missing updated diagnostic: %+v", ds)
 	}
 	call(t, c, "definition", map[string]any{"path": "buy.php", "offset": strings.Index(caller, "add")}, &defs)
@@ -114,6 +106,27 @@ func TestProjectNavigation(t *testing.T) {
 	if defs.Total != 1 || defs.Items[0].Path != "new.php" {
 		t.Fatal(defs)
 	}
+}
+
+func TestProjectNavigation(t *testing.T) {
+	dir := t.TempDir()
+	const cart = "<?php namespace Shop; class Cart { public function add(){} }"
+	const caller = "<?php namespace Api; use Shop\\Cart as Basket; function buy(Basket $c){$c->add();}"
+	projectFile(t, dir, "src/Cart.php", cart)
+	projectFile(t, dir, "buy.php", caller)
+	projectFile(t, dir, "other.php", "<?php namespace Shop; class Other {public function add() { $this->add(); }}")
+	projectFile(t, dir, "unrelated.php", "<?php namespace Elsewhere; class Cart {}")
+	for _, skip := range []string{"vendor", "node_modules", ".hidden"} {
+		projectFile(t, dir, skip+"/Cart.php", cart)
+	}
+	c := connect(t, rooted(t, dir))
+	tools, err := c.ListTools(t.Context(), nil)
+	if err != nil || len(tools.Tools) != 16 {
+		t.Fatalf("discovery: %v %v", tools, err)
+	}
+	alias := map[string]any{"path": "buy.php", "offset": strings.LastIndex(caller, "Basket")}
+	assertNavigationQueries(t, c, caller, alias)
+	assertNavigationInvalidation(t, c, dir, cart, caller, alias)
 }
 
 func TestProjectCacheIsolation(t *testing.T) {

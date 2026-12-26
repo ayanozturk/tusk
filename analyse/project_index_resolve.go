@@ -23,40 +23,50 @@ func lookupLowerKey[V any](m map[string]V, name string) (V, bool) {
 		return zero, false
 	}
 	s := strings.TrimPrefix(name, "\\")
-	firstUpper := -1
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 0x80 {
-			v, ok := m[strings.ToLower(s)]
-			return v, ok
-		}
-		if c >= 'A' && c <= 'Z' {
-			firstUpper = i
-			break
-		}
+	firstUpper, hasNonASCII := scanASCIIUpper(s)
+	if hasNonASCII {
+		v, ok := m[strings.ToLower(s)]
+		return v, ok
 	}
 	if firstUpper < 0 {
 		v, ok := m[s]
 		return v, ok
 	}
 	if len(s) <= 128 {
-		var buf [128]byte
-		copy(buf[:firstUpper], s[:firstUpper])
-		for i := firstUpper; i < len(s); i++ {
-			c := s[i]
-			if c >= 0x80 {
-				v, ok := m[strings.ToLower(s)]
-				return v, ok
-			}
-			if c >= 'A' && c <= 'Z' {
-				c += 'a' - 'A'
-			}
-			buf[i] = c
-		}
-		v, ok := m[string(buf[:len(s)])]
-		return v, ok
+		return lookupLowerKeyStack(m, s, firstUpper)
 	}
 	v, ok := m[asciiLowerIdent(s)]
+	return v, ok
+}
+
+func scanASCIIUpper(s string) (firstUpper int, hasNonASCII bool) {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 0x80 {
+			return -1, true
+		}
+		if c >= 'A' && c <= 'Z' {
+			return i, false
+		}
+	}
+	return -1, false
+}
+
+func lookupLowerKeyStack[V any](m map[string]V, s string, firstUpper int) (V, bool) {
+	var buf [128]byte
+	copy(buf[:firstUpper], s[:firstUpper])
+	for i := firstUpper; i < len(s); i++ {
+		c := s[i]
+		if c >= 0x80 {
+			v, ok := m[strings.ToLower(s)]
+			return v, ok
+		}
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		buf[i] = c
+	}
+	v, ok := m[string(buf[:len(s)])]
 	return v, ok
 }
 

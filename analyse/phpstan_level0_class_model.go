@@ -473,6 +473,11 @@ func checkRequiredMethodSignature(filename string, pos ast.Position, className s
 	if !implementedVariadic && (requiredVariadic || implementedMax < requiredMax) {
 		*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Method %s::%s() accepts fewer parameters than the inherited method.", className, implemented.Name)))
 	}
+	checkRequiredMethodParameters(filename, pos, className, required, implemented, implementedMax, implementedVariadic, ctx, issues)
+	checkRequiredMethodReturnType(filename, pos, className, required, implemented, ctx, issues)
+}
+
+func checkRequiredMethodParameters(filename string, pos ast.Position, className string, required, implemented ResolvedMethod, implementedMax int, implementedVariadic bool, ctx *AnalysisContext, issues *[]AnalysisIssue) {
 	for idx, requiredParam := range required.Params {
 		// A single variadic parameter can replace several fixed positions.
 		// Each remaining input must fit its type, without inheriting its name.
@@ -496,6 +501,9 @@ func checkRequiredMethodSignature(filename string, pos ast.Position, className s
 			*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Parameter %d of method %s::%s() is named $%s, expected $%s.", idx+1, className, implemented.Name, implementedParam.Name, requiredParam.Name)))
 		}
 	}
+}
+
+func checkRequiredMethodReturnType(filename string, pos ast.Position, className string, required, implemented ResolvedMethod, ctx *AnalysisContext, issues *[]AnalysisIssue) {
 	// An inherited native return type cannot be omitted. PHPDoc alone
 	// supplies no native contract, and internal methods may have tentative types.
 	if required.NativeReturnType != "" && implemented.NativeReturnType == "" && required.Declaration.File != "" && !strings.HasPrefix(required.Declaration.File, "phpstub:") {

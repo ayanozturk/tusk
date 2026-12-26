@@ -500,26 +500,7 @@ func lastStringTokenSpan(green *syntax.GreenNode, offset int) (syntax.Span, bool
 		return syntax.Span{}, false
 	}
 	if green.IsToken() {
-		if green.TokenType() != token.T_STRING {
-			return syntax.Span{}, false
-		}
-		tok, ok := green.Token()
-		if !ok {
-			return syntax.Span{Start: offset, End: offset + green.Width()}, true
-		}
-		lead := 0
-		for _, tr := range tok.LeadingTrivia {
-			w := tr.Width()
-			if w == 0 {
-				w = len(tr.Literal)
-			}
-			lead += w
-		}
-		sig := tok.Width()
-		if sig == 0 && tok.Type != token.T_EOF {
-			sig = len(tok.Literal)
-		}
-		return syntax.Span{Start: offset + lead, End: offset + lead + sig}, true
+		return stringTokenSpan(green, offset)
 	}
 	kids := green.Children()
 	childEnd := offset + green.Width()
@@ -535,6 +516,29 @@ func lastStringTokenSpan(green *syntax.GreenNode, offset int) (syntax.Span, bool
 		childEnd = childStart
 	}
 	return syntax.Span{}, false
+}
+
+func stringTokenSpan(green *syntax.GreenNode, offset int) (syntax.Span, bool) {
+	if green.TokenType() != token.T_STRING {
+		return syntax.Span{}, false
+	}
+	tok, ok := green.Token()
+	if !ok {
+		return syntax.Span{Start: offset, End: offset + green.Width()}, true
+	}
+	lead := 0
+	for _, tr := range tok.LeadingTrivia {
+		w := tr.Width()
+		if w == 0 {
+			w = len(tr.Literal)
+		}
+		lead += w
+	}
+	sig := tok.Width()
+	if sig == 0 && tok.Type != token.T_EOF {
+		sig = len(tok.Literal)
+	}
+	return syntax.Span{Start: offset + lead, End: offset + lead + sig}, true
 }
 
 func significantTokenSpan(n *syntax.RedNode) syntax.Span {

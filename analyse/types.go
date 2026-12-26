@@ -1283,6 +1283,52 @@ func canonicalizeDocType(raw string) string {
 	return raw
 }
 
+type typeScanState struct {
+	depthAngle int
+	depthParen int
+	depthBrace int
+	quote      byte
+}
+
+func decNonNeg(n *int) {
+	if *n > 0 {
+		*n--
+	}
+}
+
+func (s *typeScanState) step(c byte) (skipNext, atTopLevel bool) {
+	if s.quote != 0 {
+		if c == '\\' {
+			return true, false
+		}
+		if c == s.quote {
+			s.quote = 0
+		}
+		return false, false
+	}
+	if c == '\'' || c == '"' {
+		s.quote = c
+		return false, false
+	}
+	switch c {
+	case '<':
+		s.depthAngle++
+	case '>':
+		decNonNeg(&s.depthAngle)
+	case '(':
+		s.depthParen++
+	case ')':
+		decNonNeg(&s.depthParen)
+	case '{':
+		s.depthBrace++
+	case '}':
+		decNonNeg(&s.depthBrace)
+	default:
+		return false, s.depthAngle == 0 && s.depthParen == 0 && s.depthBrace == 0
+	}
+	return false, false
+}
+
 // splitTopLevelTypesMulti splits raw on top-level sep occurrences, returning nil
 // without allocating when raw contains no top-level sep.
 func splitTopLevelTypesMulti(raw string, sep rune) []string {
@@ -1291,50 +1337,17 @@ func splitTopLevelTypesMulti(raw string, sep rune) []string {
 	}
 	var parts []string
 	start := 0
-	depthAngle := 0
-	depthParen := 0
-	depthBrace := 0
-	var quote byte
+	var state typeScanState
 	for idx := 0; idx < len(raw); idx++ {
 		c := raw[idx]
-		if quote != 0 {
-			if c == '\\' {
-				idx++
-				continue
-			}
-			if c == quote {
-				quote = 0
-			}
+		skipNext, atTopLevel := state.step(c)
+		if skipNext {
+			idx++
 			continue
 		}
-		if c == '\'' || c == '"' {
-			quote = c
-			continue
-		}
-		switch c {
-		case '<':
-			depthAngle++
-		case '>':
-			if depthAngle > 0 {
-				depthAngle--
-			}
-		case '(':
-			depthParen++
-		case ')':
-			if depthParen > 0 {
-				depthParen--
-			}
-		case '{':
-			depthBrace++
-		case '}':
-			if depthBrace > 0 {
-				depthBrace--
-			}
-		default:
-			if rune(c) == sep && depthAngle == 0 && depthParen == 0 && depthBrace == 0 {
-				parts = append(parts, raw[start:idx])
-				start = idx + 1
-			}
+		if atTopLevel && rune(c) == sep {
+			parts = append(parts, raw[start:idx])
+			start = idx + 1
 		}
 	}
 	if len(parts) == 0 {
@@ -1348,49 +1361,16 @@ func hasTopLevelTypeSep(raw string, sep byte) bool {
 	if strings.IndexByte(raw, sep) < 0 {
 		return false
 	}
-	depthAngle := 0
-	depthParen := 0
-	depthBrace := 0
-	var quote byte
+	var state typeScanState
 	for idx := 0; idx < len(raw); idx++ {
 		c := raw[idx]
-		if quote != 0 {
-			if c == '\\' {
-				idx++
-				continue
-			}
-			if c == quote {
-				quote = 0
-			}
+		skipNext, atTopLevel := state.step(c)
+		if skipNext {
+			idx++
 			continue
 		}
-		if c == '\'' || c == '"' {
-			quote = c
-			continue
-		}
-		switch c {
-		case '<':
-			depthAngle++
-		case '>':
-			if depthAngle > 0 {
-				depthAngle--
-			}
-		case '(':
-			depthParen++
-		case ')':
-			if depthParen > 0 {
-				depthParen--
-			}
-		case '{':
-			depthBrace++
-		case '}':
-			if depthBrace > 0 {
-				depthBrace--
-			}
-		default:
-			if c == sep && depthAngle == 0 && depthParen == 0 && depthBrace == 0 {
-				return true
-			}
+		if atTopLevel && c == sep {
+			return true
 		}
 	}
 	return false

@@ -36,7 +36,8 @@ func TestDocumentLazy(t *testing.T) {
 		t.Fatalf("lowered %d bodies", count)
 	}
 	nodes := d.AST()
-	if len(nodes) != 2 || nodes[0].(*ast.FunctionNode).Body[0] != a.Body[0] || nodes[0] != d.AST()[0] || &d.Tokens()[0] != &d.Tokens()[0] {
+	toks := d.Tokens()
+	if len(nodes) != 2 || nodes[0].(*ast.FunctionNode).Body[0] != a.Body[0] || nodes[0] != d.AST()[0] || &toks[0] != &d.Tokens()[0] {
 		t.Fatal("missing cached view")
 	}
 	if b := d.FunctionAt(45); b == nil || b.Name != "b" || b.Pos.Offset == a.Pos.Offset {
