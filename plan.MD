@@ -32,6 +32,12 @@ The document API now streams tokens into a compact tree, caches function bodies 
 
 ## Analyzer architecture and coverage
 
+Track the latest stable PHPStan release across all differential packs and
+the reviewed corpus lockfile. Run the reference comparison daily and on
+relevant pull requests. Check known-name writes, conditional definitions
+and unknown names against the reference before refreshing expectations.
+
+
 Reuse versioned builtin symbols across project builds, isolate mutable index
 data and dispatch rules from a stable registry snapshot. Validate native
 method contracts independently of PHPDoc using the level-0 differential pack.

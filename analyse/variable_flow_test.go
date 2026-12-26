@@ -387,6 +387,9 @@ function dynamicVariables(): void {
     echo $dynamicWriteTarget;
     ${'literalDynamicWrite'} = 1;
     echo $literalDynamicWrite;
+    $branchName = 'conditionalTarget';
+    if (rand()) { $$branchName = 1; }
+    echo $conditionalTarget;
 
     extract(['directExtracted' => 1]);
     echo $directExtracted;
@@ -411,13 +414,13 @@ function conditionalExtract(bool $condition): void {
 `)
 	snapshot := variableFlowSnapshot(t, filename, nodes)
 
-	for _, name := range []string{"missingDynamicTarget", "missingNameVariable", "dynamicWriteTarget", "literalDynamicWrite", "prefix_prefixedOriginal"} {
+	for _, name := range []string{"missingDynamicTarget", "missingNameVariable", "prefix_prefixedOriginal"} {
 		assertVariableReadState(t, snapshot, filename, name, VariableUndefined)
 	}
-	for _, name := range []string{"directExtracted", "assignedExtracted", "prefixedOriginal"} {
+	for _, name := range []string{"dynamicWriteTarget", "literalDynamicWrite", "directExtracted", "assignedExtracted", "prefixedOriginal"} {
 		assertVariableReadState(t, snapshot, filename, name, VariableDefinitelyDefined)
 	}
-	for _, name := range []string{"possibleUnknownExtract", "conditionalExtracted"} {
+	for _, name := range []string{"possibleUnknownExtract", "conditionalExtracted", "conditionalTarget"} {
 		assertVariableReadState(t, snapshot, filename, name, VariablePossiblyDefined)
 	}
 }

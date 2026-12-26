@@ -3,7 +3,7 @@
   "reference": {
     "tool": "PHPStan",
     "level": 3,
-    "version": "2.2.16",
+    "version": "2.4.1",
     "configuration": "../phpstan-differential.neon"
   },
   "cases": [

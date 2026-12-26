@@ -3,7 +3,7 @@
   "reference": {
     "tool": "PHPStan",
     "level": 5,
-    "version": "2.2.16",
+    "version": "2.4.1",
     "configuration": "../phpstan-differential.neon"
   },
   "cases": [
@@ -967,18 +967,20 @@
       "id": "callable-inferred-scopes-clean",
       "capability": "callable variance, arity, scope and inferred generic returns",
       "file": "callable-inferred-scopes-clean.php",
-      "engineCodes": [],
-      "phpstanIdentifiers": []
+      "engineCodes": ["Level1.Core"],
+      "phpstanIdentifiers": ["closure.unusedUse"]
     },
     {
       "id": "callable-inferred-scopes-mismatch",
       "capability": "callable variance, arity, scope and inferred generic returns",
       "file": "callable-inferred-scopes-mismatch.php",
       "engineCodes": [
+        "Level1.Core",
         "A.ARG.TYPE",
         "A.RETURN.TYPE"
       ],
       "phpstanIdentifiers": [
+        "closure.unusedUse",
         "argument.type",
         "return.type"
       ]

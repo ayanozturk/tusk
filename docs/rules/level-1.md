@@ -8,7 +8,7 @@
 
 - **Introduced at this level:** 2 registered levelled rules: `Level1.Variables` and `Level1.Core`.
 - **Cumulative registered levelled rules:** 4 (including the two level-0 entries).
-- **Checked-in differential pack:** 36 cases in `testdata/diagnostic-differential-level1`, pinned to PHPStan 2.2.5.
+- **Checked-in differential pack:** 38 cases in `testdata/diagnostic-differential-level1`, pinned to PHPStan 2.4.1.
 
 ## Registered rules, one by one
 
@@ -65,7 +65,13 @@ function mode(): string {
 
 ## Coverage
 
-`Level1.Variables` reports always-undefined and possibly-undefined variable reads using joined flow facts. It covers branches, short-circuit expressions, ternaries, bounded loops, `foreach` values read after the loop, `switch`, `try`/`catch`/`finally`, interpolated strings, globals and statics, destructuring, closure captures, references, selected by-reference outputs, known-string dynamic reads, `extract`, `compact`, and `isset`/`empty` suppression.
+After `$name = 'count'; $$name = 1;`, reading `$count` is safe. A conditional
+write can leave the target undefined. An unknown name does not establish
+that any particular variable exists. A by-value closure capture overwritten
+by a literal in the first statement is unused. A by-reference write can
+change the outer variable and is excluded from this check.
+
+`Level1.Variables` reports always-undefined and possibly-undefined variable reads using joined flow facts. It covers branches, short-circuit expressions, ternaries, bounded loops, `foreach` values read after the loop, `switch`, `try`/`catch`/`finally`, interpolated strings, globals and statics, destructuring, closure captures, references, selected by-reference outputs, known-string dynamic reads and writes, `extract`, `compact`, and `isset`/`empty` suppression.
 
 `Level1.Core` adds these PHPStan level-1 checks:
 

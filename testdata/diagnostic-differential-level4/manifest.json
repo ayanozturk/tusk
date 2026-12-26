@@ -3,10 +3,24 @@
   "reference": {
     "tool": "PHPStan",
     "level": 4,
-    "version": "2.2.5",
+    "version": "2.4.1",
     "configuration": "../phpstan-differential.neon"
   },
   "cases": [
+    {
+      "id": "discarded-exception-message",
+      "capability": "discarded exception message getter",
+      "file": "discarded-exception-message.php",
+      "engineCodes": ["Level4.UnusedMethodResult"],
+      "phpstanIdentifiers": ["method.resultUnused"]
+    },
+    {
+      "id": "used-exception-message",
+      "capability": "consumed getter and unrelated same-name method",
+      "file": "used-exception-message.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
     {
       "id": "unreachable-after-return",
       "capability": "statements after return are unreachable",

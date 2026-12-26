@@ -210,12 +210,10 @@ func TestLoadCrosswalkDefaultGlobFindsCheckedInManifests(t *testing.T) {
 	if crosswalk[5] == nil || !crosswalk[5]["A.ARG.TYPE"]["argument.type"] {
 		t.Fatalf("level 5 missing A.ARG.TYPE -> argument.type: %#v", crosswalk[5])
 	}
-	versionsByPack := make(map[string]string, len(sources))
 	for _, source := range sources {
-		versionsByPack[filepath.Base(filepath.Dir(source.Path))] = source.Version
-	}
-	if versionsByPack["diagnostic-differential-level5"] != "2.2.16" || versionsByPack["diagnostic-differential-level7"] != "2.2.16" {
-		t.Fatalf("expected refreshed level-5 and level-7 baselines to retain their source versions: %#v", versionsByPack)
+		if source.Version != "2.4.1" {
+			t.Errorf("%s has stale reference version %s", source.Path, source.Version)
+		}
 	}
 }
 

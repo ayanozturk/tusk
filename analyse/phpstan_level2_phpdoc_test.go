@@ -430,11 +430,17 @@ class InvariantBox {}
 interface GenericParent {}
 /** @template-covariant T */
 interface CovariantParent {}
-/** @template T @implements CovariantParent<T> */
+/**
+ * @template T
+ * @implements CovariantParent<T>
+ */
 class ChildParent implements CovariantParent {}
 /** @implements CovariantParent<Dog> */
 class DogChildParent implements CovariantParent {}
-/** @template T @extends ChildParent<T> */
+/**
+ * @template T
+ * @extends ChildParent<T>
+ */
 class GrandchildParent extends ChildParent implements CovariantParent {}
 
 /** @template T of ReadOnlyBox<Animal> */

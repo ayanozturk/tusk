@@ -1,16 +1,40 @@
 # PHPStan-compatible rules: level 4
 
-<!-- rule-inventory: level=4 introduced=1 cumulative=27 -->
+<!-- rule-inventory: level=4 introduced=2 cumulative=28 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
-- **Introduced at this level:** 1 registered levelled rule, `Generic.CodeAnalysis.UnreachableCode`.
-- **Cumulative registered levelled rules:** 27.
-- **Checked-in differential pack:** 7 cases in `testdata/diagnostic-differential-level4`.
+- **Introduced at this level:** 2 registered levelled rules, `Generic.CodeAnalysis.UnreachableCode` and `Level4.UnusedMethodResult`.
+- **Cumulative registered levelled rules:** 28.
+- **Checked-in differential pack:** 9 cases in `testdata/diagnostic-differential-level4`.
 
 ## Registered rules, one by one
+
+### `Level4.UnusedMethodResult`
+
+**What it checks:** Reports a standalone zero-argument `getMessage()` call on a receiver inferred as `Exception`, `Error` or `Throwable`, including a nullsafe call. Unrelated methods and other getters are outside this check.
+
+**Why it helps:** Reading the message alone leaves the failure unreported. Log, display or return it where appropriate.
+
+**Example that reports:**
+
+```php
+<?php
+function report(Exception $failure): void {
+    $failure->getMessage();
+}
+```
+
+**A safer form:**
+
+```php
+<?php
+function report(Exception $failure): void {
+    error_log($failure->getMessage());
+}
+```
 
 ### `Generic.CodeAnalysis.UnreachableCode`
 
@@ -40,6 +64,6 @@ function value(): int {
 
 ## Coverage and boundaries
 
-`Generic.CodeAnalysis.UnreachableCode` reports selected statements that cannot execute after terminating control flow, such as `return` and `throw`. The pinned PHPStan 2.2.5 differential pack covers both terminators, a clean conditional-return control, and confirms that `value-of` and quoted PHPDoc string argument mismatches, including assignment, branch-join, and strict-comparison controls, remain silent at level 4 before argument checking begins at level 5. Exact PHPDoc string return and property mismatches report through the level-3 return/property checks; their argument mismatch control remains gated until level 5. This is a focused dead-code check, not a complete reachability proof for every PHP construct or path-sensitive condition.
+`Generic.CodeAnalysis.UnreachableCode` reports selected statements that cannot execute after terminating control flow, such as `return` and `throw`. The pinned PHPStan 2.4.1 differential pack covers both terminators, a clean conditional-return control, and confirms that `value-of` and quoted PHPDoc string argument mismatches, including assignment, branch-join, and strict-comparison controls, remain silent at level 4 before argument checking begins at level 5. Exact PHPDoc string return and property mismatches report through the level-3 return/property checks; their argument mismatch control remains gated until level 5. This is a focused dead-code check, not a complete reachability proof for every PHP construct or path-sensitive condition.
 
 Levels 0 through 3 are cumulative.

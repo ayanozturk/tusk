@@ -1,13 +1,13 @@
 # PHPStan-compatible rules: level 9
 
-<!-- rule-inventory: level=9 introduced=1 cumulative=36 -->
+<!-- rule-inventory: level=9 introduced=1 cumulative=37 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
 - **Introduced at this level:** 1 registered levelled rule, `A.DEPRECATED.CALL`.
-- **Cumulative registered levelled rules:** 36.
+- **Cumulative registered levelled rules:** 37.
 - **Checked-in differential pack:** None currently checked in.
 
 ## Registered rules, one by one

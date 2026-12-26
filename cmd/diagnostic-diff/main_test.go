@@ -25,8 +25,8 @@ func TestCheckedInEngineDifferentialBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run engine level-1 differential baseline: %v", err)
 	}
-	if level1Report.Totals.Cases != 37 {
-		t.Fatalf("expected 37 level-1 differential cases, got %d", level1Report.Totals.Cases)
+	if level1Report.Totals.Cases != 38 {
+		t.Fatalf("expected 38 level-1 differential cases, got %d", level1Report.Totals.Cases)
 	}
 	if level1Report.Totals.EngineMismatches != 0 {
 		t.Fatalf("engine level-1 differential baseline has %d mismatches: %#v", level1Report.Totals.EngineMismatches, level1Report.Cases)
@@ -39,7 +39,7 @@ func TestCheckedInEngineDifferentialBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run engine level-2 differential baseline: %v", err)
 	}
-	if level2Report.Totals.Cases != 118 || level2Report.Totals.EngineMismatches != 0 {
+	if level2Report.Totals.Cases != 119 || level2Report.Totals.EngineMismatches != 0 {
 		t.Fatalf("unexpected level-2 differential baseline: %#v", level2Report.Totals)
 	}
 	if level2Report.Reference != nil {
@@ -61,7 +61,7 @@ func TestCheckedInEngineDifferentialBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run engine level-4 differential baseline: %v", err)
 	}
-	if level4Report.Totals.Cases != 7 || level4Report.Totals.EngineMismatches != 0 {
+	if level4Report.Totals.Cases != 9 || level4Report.Totals.EngineMismatches != 0 {
 		t.Fatalf("unexpected level-4 differential baseline: %#v", level4Report.Totals)
 	}
 	if level4Report.Reference != nil {

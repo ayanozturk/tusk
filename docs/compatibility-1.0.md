@@ -67,7 +67,7 @@ keyed parameter literals may leave it empty. It also adds
 `analyse.ResolvedParam.CallableSignature` for supported callback contracts and
 `ast.ReturnNode.PHPDoc` for return assertions. These are additions to supported
 APIs; configuration and diagnostic identifiers are unchanged. Persisted index
-caches from earlier semantic versions are invalidated (cache format version 17).
+caches from earlier semantic versions are invalidated (cache format version 18 for revised PHPDoc inheritance indexing).
 
 `analyse.ResolvedParam.NativeType` records a method parameter's resolved
 native contract before PHPDoc refinement. Untyped method parameters use

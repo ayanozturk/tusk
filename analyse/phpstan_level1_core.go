@@ -114,13 +114,38 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 			}
 		}
 		for _, capture := range fn.Uses {
-			if _, isUsed := used[capture.Name]; isUsed {
+			if _, isUsed := used[capture.Name]; isUsed && !captureReplacedAtEntry(fn, capture) {
 				continue
 			}
 			issues = append(issues, AnalysisIssue{Filename: filename, Line: capture.Pos.Line, Column: capture.Pos.Column, Code: level1CoreCode, Message: fmt.Sprintf("Anonymous function has an unused use $%s.", capture.Name)})
 		}
 	}
 	return issues
+}
+
+// A direct literal assignment at entry kills a by-value capture before
+// any read. Keep reference writes and expressions that may read the input.
+func captureReplacedAtEntry(fn *ast.FunctionNode, capture ast.ClosureUse) bool {
+	if capture.ByRef || len(fn.Body) == 0 {
+		return false
+	}
+	stmt := fn.Body[0]
+	if expr, ok := stmt.(*ast.ExpressionStmt); ok {
+		stmt = expr.Expr
+	}
+	assign, ok := stmt.(*ast.AssignmentNode)
+	if !ok || assign.Operator != "=" {
+		return false
+	}
+	target, ok := assign.Left.(*ast.VariableNode)
+	if !ok || target.Name != capture.Name {
+		return false
+	}
+	switch assign.Right.(type) {
+	case *ast.IntegerNode, *ast.FloatNode, *ast.BooleanNode, *ast.NullNode, *ast.StringNode, *ast.IntegerLiteral, *ast.StringLiteral, *ast.BooleanLiteral, *ast.FloatLiteral, *ast.NullLiteral:
+		return true
+	}
+	return false
 }
 
 func isMagicConstantName(name string) bool {

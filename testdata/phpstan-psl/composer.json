@@ -3,8 +3,8 @@
     "description": "Pinned PHPStan tooling for the PSL diagnostic compatibility corpus",
     "license": "MIT",
     "require": {
-        "phpstan/phpstan": "~2.2.16",
-        "php-standard-library/phpstan-extension": "~2.1.0"
+        "php-standard-library/phpstan-extension": "~2.1.0",
+        "phpstan/phpstan": "^2.4.1"
     },
     "config": {
         "sort-packages": true,

@@ -3,7 +3,7 @@
   "reference": {
     "tool": "PHPStan",
     "level": 1,
-    "version": "2.2.5",
+    "version": "2.4.1",
     "configuration": "../phpstan-differential.neon"
   },
   "cases": [
@@ -181,14 +181,23 @@
       ]
     },
     {
-      "id": "dynamic-writes-do-not-define",
-      "capability": "known-string and literal dynamic writes do not define targets",
-      "file": "dynamic-writes-do-not-define.php",
+      "id": "known-dynamic-writes",
+      "capability": "known-string and literal dynamic writes define targets",
+      "file": "known-dynamic-writes.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "dynamic-write-boundaries",
+      "capability": "conditional and unknown writes and right-hand side reads",
+      "file": "dynamic-write-boundaries.php",
       "engineCodes": [
+        "Level1.Variables",
         "Level1.Variables",
         "Level1.Variables"
       ],
       "phpstanIdentifiers": [
+        "variable.undefined",
         "variable.undefined",
         "variable.undefined"
       ]
