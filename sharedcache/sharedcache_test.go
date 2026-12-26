@@ -3,10 +3,9 @@ package sharedcache
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"testing"
-	"time"
+	"unsafe"
 )
 
 func TestGetStoreDeleteCachedFileContent(t *testing.T) {
@@ -156,36 +155,26 @@ func TestSplitLinesCachedEvictionRecount(t *testing.T) {
 	if linesCacheCount.Load() != 2 {
 		t.Fatalf("after re-insert a count=%d want 2", linesCacheCount.Load())
 	}
-	runtime.KeepAlive(a)
-	runtime.KeepAlive(b)
-	runtime.KeepAlive(c)
 }
 
-func TestSplitLinesCachedReclaimsOnGC(t *testing.T) {
+func TestSplitLinesCachedNonHeapStringBackedSlice(t *testing.T) {
 	ClearLinesCache()
 	defer ClearLinesCache()
 
-	func() {
-		buf := make([]byte, 64)
-		copy(buf, "line1\nline2\n")
-		lines := SplitLinesCached(buf)
-		if len(lines) != 3 || lines[0] != "line1" || lines[1] != "line2" {
-			t.Fatalf("unexpected lines: %#v", lines)
-		}
-		if linesCacheCount.Load() != 1 {
-			t.Fatalf("count=%d want 1", linesCacheCount.Load())
-		}
-	}()
-
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		runtime.GC()
-		if linesCacheCount.Load() == 0 {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
+	const literal = "<?php\necho 1;\n"
+	content := unsafe.Slice(unsafe.StringData(literal), len(literal))
+	lines := SplitLinesCached(content)
+	if len(lines) != 3 || lines[0] != "<?php" || lines[1] != "echo 1;" || lines[2] != "" {
+		t.Fatalf("unexpected lines: %#v", lines)
 	}
-	t.Fatalf("expected GC cleanup to reclaim cached entry; count=%d", linesCacheCount.Load())
+	cached := SplitLinesCached(content)
+	if &cached[0] != &lines[0] {
+		t.Fatal("expected cached lines hit for non-heap string-backed slice")
+	}
+	DeleteCachedLines(content)
+	if got := linesCacheCount.Load(); got != 0 {
+		t.Fatalf("after delete count=%d want 0", got)
+	}
 }
 
 func TestDeleteCachedLinesSaturatingDecrement(t *testing.T) {

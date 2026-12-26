@@ -77,10 +77,10 @@ prior versions are rebuilt. Each analysis run captures a sorted registry
 snapshot before invoking callbacks. Registrations during dispatch take
 effect on the next run.
 
-`sharedcache.SplitLinesCached` keys entries using weak pointers (`weak.Pointer`)
-with automatic GC cleanup (`runtime.AddCleanup`), so unreachable source backing
-arrays are reclaimed automatically. Callers may still call `DeleteCachedLines`
-for immediate deterministic removal.
+`sharedcache.SplitLinesCached` keys entries by `&content[0]` (supporting both
+heap-allocated slices and zero-copy read-only string-backed slices) and bounds
+total entries with an eviction safety valve. Callers should call
+`DeleteCachedLines` when releasing source content for deterministic removal.
 
 ## Configuration schema
 

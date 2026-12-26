@@ -3,10 +3,8 @@ package sharedcache
 import (
 	"bytes"
 	"os"
-	"runtime"
 	"sync"
 	"sync/atomic"
-	"weak"
 )
 
 var fileContentCache sync.Map
@@ -56,7 +54,6 @@ type linesCacheEntry struct {
 	firstByte byte
 	lastByte  byte
 	lines     []string
-	cleanup   runtime.Cleanup
 }
 
 func decrementLinesCacheCount() {
@@ -73,27 +70,20 @@ func decrementLinesCacheCount() {
 	}
 }
 
-func cleanupLinesCacheEntry(key weak.Pointer[byte]) {
-	if _, ok := linesCache.LoadAndDelete(key); ok {
-		decrementLinesCacheCount()
-	}
-}
-
 // SplitLinesCached converts content into lines once per backing array.
-// Cache keys use weak pointers with automatic GC cleanup so unreachable
-// source backing arrays can be reclaimed without manual deletion; callers
-// may still call DeleteCachedLines for immediate deterministic release.
+// The cache retains the source backing array until deletion or eviction;
+// callers should delete entries when they release their source content.
 func SplitLinesCached(content []byte) []string {
 	if len(content) == 0 {
 		return nil
 	}
-	ptr := &content[0]
-	key := weak.Make(ptr)
+	// A GC-visible key keeps the backing array alive, works for both heap and
+	// read-only/static slices (e.g. unsafe.Slice(unsafe.StringData(constStr), n)),
+	// and avoids weak.Make/runtime.AddCleanup crashes on non-heap pointers.
+	key := &content[0]
 	first := content[0]
 	last := content[len(content)-1]
 
-	var existingCleanup runtime.Cleanup
-	var hasExisting bool
 	if v, ok := linesCache.Load(key); ok {
 		entry := v.(linesCacheEntry)
 		if entry.length == len(content) && entry.firstByte == first && entry.lastByte == last {
@@ -101,8 +91,6 @@ func SplitLinesCached(content []byte) []string {
 		}
 		// A different view or edge mutation of this backing array replaces
 		// its entry without double-counting linesCacheCount.
-		existingCleanup = entry.cleanup
-		hasExisting = true
 	} else if linesCacheCount.Add(1) > linesCacheEvictionThreshold {
 		// ClearLinesCache zeros the live counter. Re-count the entry we are
 		// about to store so eviction does not leave the cache under-counted
@@ -130,21 +118,12 @@ func SplitLinesCached(content []byte) []string {
 	}
 	lines = append(lines, src[start:end])
 
-	cleanup := existingCleanup
-	if !hasExisting {
-		cleanup = runtime.AddCleanup(ptr, cleanupLinesCacheEntry, key)
-	}
-	prev, loaded := linesCache.Swap(key, linesCacheEntry{
+	linesCache.Store(key, linesCacheEntry{
 		length:    len(content),
 		firstByte: first,
 		lastByte:  last,
 		lines:     lines,
-		cleanup:   cleanup,
 	})
-	if loaded && !hasExisting {
-		prev.(linesCacheEntry).cleanup.Stop()
-		decrementLinesCacheCount()
-	}
 	return lines
 }
 
@@ -153,9 +132,7 @@ func DeleteCachedLines(content []byte) {
 	if len(content) == 0 {
 		return
 	}
-	key := weak.Make(&content[0])
-	if v, ok := linesCache.LoadAndDelete(key); ok {
-		v.(linesCacheEntry).cleanup.Stop()
+	if _, ok := linesCache.LoadAndDelete(&content[0]); ok {
 		decrementLinesCacheCount()
 	}
 }
@@ -164,9 +141,7 @@ func DeleteCachedLines(content []byte) {
 func ClearLinesCache() {
 	linesCacheCount.Store(0)
 	linesCache.Range(func(k, _ any) bool {
-		if v, ok := linesCache.LoadAndDelete(k); ok {
-			v.(linesCacheEntry).cleanup.Stop()
-		}
+		linesCache.Delete(k)
 		return true
 	})
 }
