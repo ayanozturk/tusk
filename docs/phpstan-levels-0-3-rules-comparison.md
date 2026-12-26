@@ -8,7 +8,7 @@ Source for PHPStan level descriptions: [PHPStan Rule Levels](https://phpstan.org
 
 This comparison is limited to analysis behavior. The project also implements PSR/formatting style rules, but those do not directly correspond to PHPStan's rule levels.
 
-Executable parity evidence is tracked separately in [the analyser capability matrix](analyser-capability-matrix.md). Current checked-in differential packs contain 127 / 38 / 119 / 58 / 9 / 109 / 30 / 19 / 52 cases at levels 0–8. All nine packs target PHPStan 2.4.1. Descriptive rows in this document are not parity claims unless backed by a checked-in differential fixture there.
+Executable parity evidence is tracked separately in [the analyser capability matrix](analyser-capability-matrix.md). Current checked-in differential packs contain 127 / 38 / 119 / 58 / 19 / 109 / 30 / 19 / 52 cases at levels 0–8. All nine packs target PHPStan 2.4.1. Descriptive rows in this document are not parity claims unless backed by a checked-in differential fixture there.
 
 ## Coverage Summary
 

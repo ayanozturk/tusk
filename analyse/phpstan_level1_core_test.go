@@ -95,3 +95,21 @@ function readMissing(): int {
 	}
 }
 
+func TestUnusedConstructorInputsAndNestedCapture(t *testing.T) {
+	const source = `<?php
+#[\Attribute]
+class Marker {
+    public function __construct(string $attributeParam) {}
+}
+class Service {
+    public function __construct(string $captured, int $ignored) {
+        $closure = function () use ($captured) { echo $captured; };
+    }
+}
+`
+	issues := runAnalysisLevelOnFiles(t, map[string]string{"test.php": source}, 1)
+	core := filterIssuesByCode(issues, level1CoreCode)
+	if len(core) != 1 || !hasIssueContaining(core, level1CoreCode, "unused parameter $ignored") {
+		t.Fatalf("unexpected unused input diagnostics: %+v", core)
+	}
+}

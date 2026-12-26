@@ -128,9 +128,13 @@ func walkStatementsForArgTypesUsing(nodes []ast.Node, scope *functionScope, ctx 
 			// Echo statements also lower to ExpressionStmt, with the keyword
 			// preceding the call. Only bare calls discard their result.
 			if call, ok := n.Expr.(*ast.MethodCallNode); ok && n.Pos.Offset == call.Pos.Offset && observe != nil && ctx != nil {
-				checkDiscardedGetter(filename, call, scope, ctx)
+				previous := ctx.discardedCall
+				ctx.discardedCall = call
+				walkExprForArgTypesUsing(n.Expr, scope, ctx, filename, issues, observe)
+				ctx.discardedCall = previous
+			} else {
+				walkExprForArgTypesUsing(n.Expr, scope, ctx, filename, issues, observe)
 			}
-			walkExprForArgTypesUsing(n.Expr, scope, ctx, filename, issues, observe)
 			applyExpressionStmtScope(scope, n, ctx)
 		case *ast.NamespaceNode:
 			walkStatementsForArgTypesUsing(n.Body, scope, ctx, filename, issues, observe)

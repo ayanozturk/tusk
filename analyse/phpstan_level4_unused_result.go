@@ -16,19 +16,33 @@ func checkUnusedMethodResult(filename string, nodes []ast.Node, ctx *AnalysisCon
 	return filterIssuesByCode(methodReceiverIssuesForFile(filename, nodes, ctx), level4UnusedResultCode)
 }
 
-// Only a standalone expression discards the value. Resolve the receiver
-// before assuming that a getter has the built-in Throwable contract.
-func checkDiscardedGetter(filename string, call *ast.MethodCallNode, scope *functionScope, ctx *AnalysisContext) {
-	if len(call.Args) != 0 || !strings.EqualFold(call.Method, "getMessage") || !analysisLevelAtLeast(ctx, 4) {
+// Reuse the receiver type from the shared method walk. A matching name
+// alone does not prove that a user-defined method is side-effect free.
+func appendDiscardedGetter(filename string, call *ast.MethodCallNode, typ Type, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	if len(call.Args) != 0 || len(call.Method) < 7 || !strings.EqualFold(call.Method[:3], "get") {
 		return
 	}
-	typ := inferTypeWithFacts(filename, call.Object, scope, ctx)
-	if call.Nullsafe {
+	switch asciiLowerIdent(call.Method) {
+	case "getmessage", "getcode", "getfile", "getline", "gettrace", "gettraceasstring", "getprevious":
+	default:
+		return
+	}
+	if call.Nullsafe && typ.hasBuiltin("null") {
 		typ = typ.withoutBuiltin("null")
 	}
 	name, ok := typ.SingleClassName()
-	if !ok || !(strings.EqualFold(name, "Throwable") || strings.EqualFold(name, "Exception") || strings.EqualFold(name, "Error")) {
+	if !ok {
 		return
 	}
-	ctx.methodReceiverIssues = append(ctx.methodReceiverIssues, issueSpan(filename, call, level4UnusedResultCode, "The return value of "+name+"::getMessage() is unused."))
+	if !builtinThrowable(name) {
+		method, ok := resolveMethodView(ctx.Resolver, name, call.Method)
+		if !ok || !builtinThrowable(method.DeclaringClass) {
+			return
+		}
+	}
+	*issues = append(*issues, issueSpan(filename, call, level4UnusedResultCode, "The return value of "+name+"::"+call.Method+"() is unused."))
+}
+
+func builtinThrowable(name string) bool {
+	return strings.EqualFold(name, "Throwable") || strings.EqualFold(name, "Exception") || strings.EqualFold(name, "Error")
 }

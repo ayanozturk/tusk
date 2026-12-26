@@ -38,6 +38,10 @@ relevant pull requests. Check known-name writes, conditional definitions
 and unknown names against the reference before refreshing expectations.
 
 
+Reuse the shared method receiver type for discarded throwable getters.
+Measure indexed analysis and level-1 input tracking separately, including
+the cost of checking constructor attributes.
+
 Reuse versioned builtin symbols across project builds, isolate mutable index
 data and dispatch rules from a stable registry snapshot. Validate native
 method contracts independently of PHPDoc using the level-0 differential pack.

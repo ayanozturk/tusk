@@ -1,6 +1,7 @@
 package analyse
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 
@@ -20,11 +21,13 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 	functionNames := make(map[*ast.IdentifierNode]struct{})
 	classReferences := make(map[*ast.IdentifierNode]struct{})
 	usedByFunction := make(map[*ast.FunctionNode]map[string]struct{})
-	functions := make(map[*ast.FunctionNode]struct{})
 	functionOrder := make([]*ast.FunctionNode, 0)
 	classByFunction := make(map[*ast.FunctionNode]*ast.ClassNode)
 	markUsed := func(fn *ast.FunctionNode, name string) {
 		if fn == nil || name == "" {
+			return
+		}
+		if _, tracked := classByFunction[fn]; !tracked {
 			return
 		}
 		if usedByFunction[fn] == nil {
@@ -36,8 +39,8 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 	walkAllWithFileContext(nodes, ft, ctx, func(node ast.Node, class *ast.ClassNode, fn *ast.FunctionNode, nodeFT FileTypeContext) {
 		switch n := node.(type) {
 		case *ast.FunctionNode:
-			if _, seen := functions[n]; !seen {
-				functions[n] = struct{}{}
+			// Only these declarations consume per-function variable-use facts.
+			if _, seen := classByFunction[n]; !seen && (len(n.Uses) > 0 || class != nil && len(n.Params) > 0 && strings.EqualFold(n.Name, "__construct")) {
 				functionOrder = append(functionOrder, n)
 				classByFunction[n] = class
 			}
@@ -95,13 +98,7 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 		used := usedByFunction[fn]
 		class := classByFunction[fn]
 		if class != nil && strings.EqualFold(fn.Name, "__construct") {
-			if classIsAttributeClass(class, ctx.Content) {
-				continue
-			}
-			className := ft.resolveClassLike(class.Name)
-			if className == "" {
-				className = class.Name
-			}
+			var className string
 			for _, rawParam := range fn.Params {
 				param, ok := rawParam.(*ast.ParamNode)
 				if !ok || param.IsPromoted {
@@ -109,6 +106,17 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 				}
 				if _, isUsed := used[param.Name]; isUsed {
 					continue
+				}
+				// Resolve the class and inspect the header only when there
+				// is a candidate diagnostic, once per constructor.
+				if className == "" {
+					if classIsAttributeClass(class, ctx.Content) {
+						break
+					}
+					className = ft.resolveClassLike(class.Name)
+					if className == "" {
+						className = class.Name
+					}
 				}
 				issues = append(issues, AnalysisIssue{Filename: filename, Line: param.Pos.Line, Column: param.Pos.Column, Code: level1CoreCode, Message: fmt.Sprintf("Constructor of class %s has an unused parameter $%s.", className, param.Name)})
 			}
@@ -158,7 +166,7 @@ func isMagicConstantName(name string) bool {
 }
 
 func classIsAttributeClass(class *ast.ClassNode, source []byte) bool {
-	if class == nil || class.Pos.Line <= 0 || len(source) == 0 {
+	if class == nil || class.Pos.Line <= 0 || !bytes.Contains(source, []byte("#[")) {
 		return false
 	}
 	lines := strings.Split(string(source), "\n")

@@ -105,6 +105,7 @@ track the latest stable PHPStan release across levels 0–8. The scheduled
 comparison checks for new releases daily. Local Go tests stay offline with
 respect to PHPStan.
 
+[Level 4](docs/rules/level-4.md) reports discarded exception getter results.
 [Required method checks](docs/rules/level-0.md#required-method-signatures)
 cover selected native parameter, reference, static and return contracts,
 including variadic replacements and return covariance.

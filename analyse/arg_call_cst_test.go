@@ -121,7 +121,7 @@ func argCallFamilyIssues(issues []AnalysisIssue) []AnalysisIssue {
 	var out []AnalysisIssue
 	for _, issue := range issues {
 		switch issue.Code {
-		case "A.ARG.COUNT", "A.ARG.TYPE", "A.DEPRECATED.CALL", "A.ASSIGN.OP.INVALID", "A.BINARY.OP.INVALID", "A.PROP.TYPE":
+		case level4UnusedResultCode, "A.ARG.COUNT", "A.ARG.TYPE", "A.DEPRECATED.CALL", "A.ASSIGN.OP.INVALID", "A.BINARY.OP.INVALID", "A.PROP.TYPE":
 			out = append(out, issue)
 		default:
 			if issue.Code == level2MethodNonObjectCode || issue.Code == level8MethodNonObjectCode || issue.Code == level7MethodUnionCode || issue.Code == level2MethodExistenceCode {
@@ -142,4 +142,35 @@ func argCallFamilyIssues(issues []AnalysisIssue) []AnalysisIssue {
 		return out[i].Message < out[j].Message
 	})
 	return out
+}
+
+func TestDiscardedGetterScopeAndLevel(t *testing.T) {
+	const source = `<?php
+function report(?Exception $error, Throwable $cause): void {
+    error_log("report");
+    $error?->getCode();
+    $cause->getPrevious()?->getMessage();
+    echo $cause->getLine();
+    error_log($cause->getFile());
+    $copy = $cause->getTrace();
+}
+`
+	for _, level := range []int{3, 4, 8} {
+		assertArgCallCSTParity(t, source, level)
+		issues := runAnalysisLevelOnFiles(t, map[string]string{"test.php": source}, level)
+		var lines []int
+		for _, issue := range issues {
+			if issue.Code == level4UnusedResultCode {
+				lines = append(lines, issue.Line)
+			}
+		}
+		sort.Ints(lines)
+		var want []int
+		if level >= 4 {
+			want = []int{4, 5}
+		}
+		if !reflect.DeepEqual(lines, want) {
+			t.Errorf("level %d: discarded results on %v, want %v", level, lines, want)
+		}
+	}
 }

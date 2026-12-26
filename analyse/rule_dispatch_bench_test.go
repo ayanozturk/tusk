@@ -55,3 +55,16 @@ func BenchmarkClassModelNoParent(b *testing.B) {
 		b.Fatal(issues)
 	}
 }
+
+// Ordinary functions need constant and nullability checks but have neither
+// constructor parameters nor closure captures to check for unused inputs.
+func BenchmarkLevel1Core(b *testing.B) {
+	src := []byte(benchmarkFixtureSource)
+	nodes, parsed := syntax.ParseAndLower(src)
+	idx := BuildProjectIndex(map[string][]ast.Node{"sample.php": nodes})
+	b.ReportAllocs()
+	for b.Loop() {
+		ctx := &AnalysisContext{Content: src, Parsed: parsed, Resolver: idx}
+		checkLevel1Core("sample.php", nodes, ctx)
+	}
+}

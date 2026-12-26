@@ -8,6 +8,104 @@
   },
   "cases": [
     {
+      "id": "discarded-throwable-location",
+      "capability": "discarded throwable location",
+      "file": "discarded-throwable-location.php",
+      "engineCodes": [
+        "Level4.UnusedMethodResult",
+        "Level4.UnusedMethodResult"
+      ],
+      "phpstanIdentifiers": [
+        "method.resultUnused",
+        "method.resultUnused"
+      ]
+    },
+    {
+      "id": "discarded-traces",
+      "capability": "discarded traces",
+      "file": "discarded-traces.php",
+      "engineCodes": [
+        "Level4.UnusedMethodResult",
+        "Level4.UnusedMethodResult"
+      ],
+      "phpstanIdentifiers": [
+        "method.resultUnused",
+        "method.resultUnused"
+      ]
+    },
+    {
+      "id": "discarded-previous",
+      "capability": "discarded previous",
+      "file": "discarded-previous.php",
+      "engineCodes": [
+        "Level4.UnusedMethodResult"
+      ],
+      "phpstanIdentifiers": [
+        "method.resultUnused"
+      ]
+    },
+    {
+      "id": "discarded-runtime-code",
+      "capability": "discarded runtime code",
+      "file": "discarded-runtime-code.php",
+      "engineCodes": [
+        "Level4.UnusedMethodResult"
+      ],
+      "phpstanIdentifiers": [
+        "method.resultUnused"
+      ]
+    },
+    {
+      "id": "discarded-nullsafe-code",
+      "capability": "discarded nullsafe code",
+      "file": "discarded-nullsafe-code.php",
+      "engineCodes": [
+        "Level4.UnusedMethodResult"
+      ],
+      "phpstanIdentifiers": [
+        "method.resultUnused"
+      ]
+    },
+    {
+      "id": "discarded-inherited-message",
+      "capability": "discarded inherited message",
+      "file": "discarded-inherited-message.php",
+      "engineCodes": [
+        "Level4.UnusedMethodResult"
+      ],
+      "phpstanIdentifiers": [
+        "method.resultUnused"
+      ]
+    },
+    {
+      "id": "consumed-trace",
+      "capability": "consumed trace",
+      "file": "consumed-trace.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "consumed-previous",
+      "capability": "consumed previous",
+      "file": "consumed-previous.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "unrelated-code-method",
+      "capability": "unrelated code method",
+      "file": "unrelated-code-method.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "explicit-string-conversion",
+      "capability": "explicit string conversion",
+      "file": "explicit-string-conversion.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
       "id": "discarded-exception-message",
       "capability": "discarded exception message getter",
       "file": "discarded-exception-message.php",

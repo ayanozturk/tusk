@@ -61,7 +61,7 @@ func TestCheckedInEngineDifferentialBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run engine level-4 differential baseline: %v", err)
 	}
-	if level4Report.Totals.Cases != 9 || level4Report.Totals.EngineMismatches != 0 {
+	if level4Report.Totals.Cases != 19 || level4Report.Totals.EngineMismatches != 0 {
 		t.Fatalf("unexpected level-4 differential baseline: %#v", level4Report.Totals)
 	}
 	if level4Report.Reference != nil {

@@ -8,13 +8,13 @@
 
 - **Introduced at this level:** 2 registered levelled rules, `Generic.CodeAnalysis.UnreachableCode` and `Level4.UnusedMethodResult`.
 - **Cumulative registered levelled rules:** 28.
-- **Checked-in differential pack:** 9 cases in `testdata/diagnostic-differential-level4`.
+- **Checked-in differential pack:** 19 cases in `testdata/diagnostic-differential-level4`.
 
 ## Registered rules, one by one
 
 ### `Level4.UnusedMethodResult`
 
-**What it checks:** Reports a standalone zero-argument `getMessage()` call on a receiver inferred as `Exception`, `Error` or `Throwable`, including a nullsafe call. Unrelated methods and other getters are outside this check.
+**What it checks:** Reports discarded calls to `getMessage()`, `getCode()`, `getFile()`, `getLine()`, `getTrace()`, `getTraceAsString()` and `getPrevious()` on `Exception`, `Error` or `Throwable`. It also checks inherited getters and nullsafe calls when the receiver resolves to a single class. Echoed results, arguments, assignments and unrelated same-name methods are excluded.
 
 **Why it helps:** Reading the message alone leaves the failure unreported. Log, display or return it where appropriate.
 
