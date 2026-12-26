@@ -177,6 +177,20 @@ func (l *Lexer) lexDoubleQuote(pos token.Position) token.Token {
 	return open
 }
 
+func (l *Lexer) lexBacktick(pos token.Position) token.Token {
+	l.readChar() // consume `
+	open := token.Token{
+		Type:    token.T_CONSTANT_STRING,
+		Literal: "`",
+		Pos:     pos,
+		End:     token.Position{Line: l.line, Column: l.column, Offset: l.pos},
+	}
+	l.encapsed = encapsedBacktick
+	l.heredocLabel = ""
+	l.heredocNowdoc = false
+	return open
+}
+
 func (l *Lexer) lexSingleQuote(pos token.Position) token.Token {
 	start := l.pos
 	l.readChar() // opening '

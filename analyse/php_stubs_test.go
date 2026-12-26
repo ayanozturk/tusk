@@ -140,3 +140,38 @@ func TestProjectIndexLoadsMemcachedStubs(t *testing.T) {
 	}
 }
 
+func TestProjectIndexLoadsNewrelicStubs(t *testing.T) {
+	idx := NewProjectIndex()
+	for _, fn := range []string{
+		"newrelic_add_custom_parameter",
+		"newrelic_add_custom_span_parameter",
+		"newrelic_add_custom_tracer",
+		"newrelic_background_job",
+		"newrelic_custom_metric",
+		"newrelic_end_transaction",
+		"newrelic_ignore_transaction",
+		"newrelic_name_transaction",
+		"newrelic_notice_error",
+		"newrelic_record_custom_event",
+		"newrelic_record_datastore_segment",
+		"newrelic_set_appname",
+		"newrelic_start_transaction",
+		"newrelic_accept_distributed_trace_headers",
+		"newrelic_insert_distributed_trace_headers",
+		"newrelic_get_trace_metadata",
+		"newrelic_is_sampled",
+	} {
+		if !idx.FunctionExists(fn) {
+			t.Errorf("expected bundled function stub %q", fn)
+		}
+	}
+	if _, ok := idx.ResolveClass("newrelic\\DistributedTracePayload"); !ok {
+		t.Error("expected bundled class stub newrelic\\DistributedTracePayload")
+	}
+	for _, method := range []string{"text", "httpSafe"} {
+		if _, ok := idx.ResolveMethod("newrelic\\DistributedTracePayload", method); !ok {
+			t.Errorf("expected bundled method newrelic\\DistributedTracePayload::%s", method)
+		}
+	}
+}
+

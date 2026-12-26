@@ -66,6 +66,7 @@ type Lexer struct {
 
 	// Encapsed / heredoc interpolation state (Zend-aligned).
 	encapsed       encapsedMode
+	encapsedResume encapsedMode
 	heredocLabel   string
 	heredocNowdoc  bool
 	braceExprDepth int
@@ -102,6 +103,7 @@ type State struct {
 	peekedToken     token.Token
 	inHTML          bool
 	encapsed        encapsedMode
+	encapsedResume  encapsedMode
 	heredocLabel    string
 	heredocNowdoc   bool
 	braceExprDepth  int
@@ -124,6 +126,7 @@ func (l *Lexer) Snapshot() State {
 		peekedToken:     l.peekedToken,
 		inHTML:          l.inHTML,
 		encapsed:        l.encapsed,
+		encapsedResume:  l.encapsedResume,
 		heredocLabel:    l.heredocLabel,
 		heredocNowdoc:   l.heredocNowdoc,
 		braceExprDepth:  l.braceExprDepth,
@@ -146,6 +149,7 @@ func (l *Lexer) Restore(s State) {
 	l.peekedToken = s.peekedToken
 	l.inHTML = s.inHTML
 	l.encapsed = s.encapsed
+	l.encapsedResume = s.encapsedResume
 	l.heredocLabel = s.heredocLabel
 	l.heredocNowdoc = s.heredocNowdoc
 	l.braceExprDepth = s.braceExprDepth
@@ -313,49 +317,24 @@ func (l *Lexer) SkipBalancedCurlyBlockWithEnd() (token.Position, bool) {
 // SkipBalancedBlockWithEnd advances through a balanced open/close delimiter
 // span (e.g. '{'/'}', '['/']', '('/')') without allocating interior tokens,
 // respecting PHP strings, comments, heredocs, and inline HTML.
-func (l *Lexer) SkipBalancedBlockWithEnd(open, close rune) (token.Position, bool) {
+func (l *Lexer) SkipBalancedBlockWithEnd(openDelim, closeDelim rune) (token.Position, bool) {
 	// Drop any peeked token so the byte cursor matches real input.
 	l.hasPeeked = false
 	depth := 0
-	if l.char != open {
+	if l.char != openDelim {
 		depth = 1
 	}
 	for !l.atEOF() {
 		if l.checkCancel() {
 			return token.Position{Line: l.line, Column: l.column, Offset: l.pos}, false
 		}
-		switch l.char {
-		case '\'', '"', '`':
-			l.skipQuotedString(l.char)
+		if l.skipBalancedNonDelim() {
 			continue
-		case '/':
-			switch l.peekChar() {
-			case '/':
-				l.skipLineComment()
-				continue
-			case '*':
-				l.skipBlockComment()
-				continue
-			}
-		case '#':
-			// Attributes are "#[...]" — not line comments.
-			if l.peekChar() != '[' {
-				l.skipLineComment()
-				continue
-			}
-		case '<':
-			if l.atHeredocOpener() {
-				l.skipHeredocOrNowdocSpan()
-				continue
-			}
-		case '?':
-			if l.peekChar() == '>' {
-				l.skipCloseTagAndInlineHTML()
-				continue
-			}
-		case open:
+		}
+		switch l.char {
+		case openDelim:
 			depth++
-		case close:
+		case closeDelim:
 			depth--
 			l.readChar()
 			if depth == 0 {
@@ -366,6 +345,46 @@ func (l *Lexer) SkipBalancedBlockWithEnd(open, close rune) (token.Position, bool
 		l.readChar()
 	}
 	return token.Position{Line: l.line, Column: l.column, Offset: l.pos}, false
+}
+
+func (l *Lexer) skipBalancedNonDelim() bool {
+	switch l.char {
+	case '\'', '"', '`':
+		l.skipQuotedString(l.char)
+		return true
+	case '/':
+		return l.skipSlashComment()
+	case '#':
+		// Attributes are "#[...]" — not line comments.
+		if l.peekChar() != '[' {
+			l.skipLineComment()
+			return true
+		}
+	case '<':
+		if l.atHeredocOpener() {
+			l.skipHeredocOrNowdocSpan()
+			return true
+		}
+	case '?':
+		if l.peekChar() == '>' {
+			l.skipCloseTagAndInlineHTML()
+			return true
+		}
+	}
+	return false
+}
+
+func (l *Lexer) skipSlashComment() bool {
+	switch l.peekChar() {
+	case '/':
+		l.skipLineComment()
+		return true
+	case '*':
+		l.skipBlockComment()
+		return true
+	default:
+		return false
+	}
 }
 
 func (l *Lexer) atHeredocOpener() bool {
@@ -730,7 +749,7 @@ func (l *Lexer) scanToken() token.Token {
 	switch l.char {
 	case '?':
 		tok = l.lexQuestion(pos)
-	case '+', '-', '*', '/', '%', '|', '^', '>', '<', '$', '=', '(', ')', '{', '}', ';', ',', '&', '.', '"', '\'', '\\', ':', '[', ']', '!', '@', '~':
+	case '+', '-', '*', '/', '%', '|', '^', '>', '<', '$', '=', '(', ')', '{', '}', ';', ',', '&', '.', '"', '`', '\'', '\\', ':', '[', ']', '!', '@', '~':
 		tok = l.lexSymbol(pos)
 	default:
 		if isLetter(l.char) {
@@ -765,17 +784,37 @@ func (l *Lexer) scanToken() token.Token {
 	return tok
 }
 
+// isShortOpenTag reports whether rest begins with a PHP short open tag ("<?"
+// followed by whitespace or EOF). Non-whitespace after "<?" (such as XML
+// declarations "<?xml version=\"1.0\"?>") stays literal inline HTML.
+func isShortOpenTag(rest []byte) bool {
+	if len(rest) < 2 || rest[0] != '<' || rest[1] != '?' {
+		return false
+	}
+	if len(rest) == 2 {
+		return true
+	}
+	switch rest[2] {
+	case ' ', '\t', '\r', '\n':
+		return true
+	default:
+		return false
+	}
+}
+
 // atOpenTag reports whether the lexer is positioned at the start of a
-// recognized PHP open tag ("<?php" or "<?="). Short open tags ("<?") are
-// intentionally not treated as PHP open tags here, since they are disabled
-// by default in modern PHP and commonly appear as literal text (e.g. XML
-// declarations like "<?xml version=\"1.0\"?>") inside inline HTML.
+// recognized PHP open tag ("<?php", "<?=", or short open tag "<?" followed by
+// whitespace/EOF). XML processing instructions like "<?xml ...?>" remain
+// literal inline HTML.
 func (l *Lexer) atOpenTag() bool {
 	rest := l.input[l.pos:]
 	if len(rest) >= 5 && bytes.EqualFold(rest[:5], openTagPHP) {
 		return true
 	}
-	return bytes.HasPrefix(rest, openTagEcho)
+	if bytes.HasPrefix(rest, openTagEcho) {
+		return true
+	}
+	return isShortOpenTag(rest)
 }
 
 // lexInlineHTML scans literal (non-PHP) content until the next recognized
@@ -821,6 +860,11 @@ func (l *Lexer) lexOpenTag(pos token.Position) token.Token {
 		}
 		l.inHTML = false
 		return token.Token{Type: token.T_OPEN_TAG_WITH_ECHO, Literal: "<?=", Pos: pos}
+	case isShortOpenTag(rest):
+		l.readChar()
+		l.readChar()
+		l.inHTML = false
+		return token.Token{Type: token.T_OPEN_TAG, Literal: "<?", Pos: pos}
 	default:
 		// Should be unreachable: callers only invoke lexOpenTag after
 		// atOpenTag() confirmed a match. Fall back to a single literal
@@ -915,6 +959,8 @@ func (l *Lexer) lexSymbol(pos token.Position) token.Token {
 		return l.lexDot(pos)
 	case '"':
 		return l.lexDoubleQuote(pos)
+	case '`':
+		return l.lexBacktick(pos)
 	case '\\':
 		return l.lexBackslash(pos)
 	case '\'':

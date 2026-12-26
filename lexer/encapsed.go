@@ -11,6 +11,7 @@ type encapsedMode int
 const (
 	encapsedNone encapsedMode = iota
 	encapsedDoubleQuote
+	encapsedBacktick
 	encapsedHeredoc
 )
 
@@ -106,6 +107,18 @@ func (l *Lexer) queueEncapsedStep(nowdoc bool) {
 		l.encapsed = encapsedNone
 		return
 	}
+	if l.encapsed == encapsedBacktick && l.char == '`' {
+		pos := token.Position{Line: l.line, Column: l.column, Offset: l.pos}
+		l.readChar()
+		l.queueToken(token.Token{
+			Type:    token.T_CONSTANT_STRING,
+			Literal: "`",
+			Pos:     pos,
+			End:     token.Position{Line: l.line, Column: l.column, Offset: l.pos},
+		})
+		l.encapsed = encapsedNone
+		return
+	}
 	if l.encapsed == encapsedHeredoc {
 		if indent, label, ok := l.matchHeredocTerminator(); ok {
 			pos := token.Position{Line: l.line, Column: l.column, Offset: l.pos}
@@ -157,6 +170,7 @@ func (l *Lexer) queueEncapsedStep(nowdoc bool) {
 		})
 		// Remaining "$var...}" is lexed by normal PHP mode until '}'.
 		l.braceExprDepth = 1
+		l.encapsedResume = l.encapsed
 		l.encapsed = encapsedNone
 		l.afterCurlyOpen = true
 		return
@@ -177,6 +191,9 @@ func (l *Lexer) lexEncapsedChunk(nowdoc bool) {
 			break
 		}
 		if l.encapsed == encapsedDoubleQuote && l.char == '"' {
+			break
+		}
+		if l.encapsed == encapsedBacktick && l.char == '`' {
 			break
 		}
 		if l.encapsed == encapsedHeredoc {
@@ -247,6 +264,7 @@ func (l *Lexer) lexEncapsedVariable() {
 			})
 		}
 		l.braceExprDepth = 1
+		l.encapsedResume = l.encapsed
 		l.encapsed = encapsedNone
 		l.afterCurlyOpen = true
 		return
@@ -327,10 +345,13 @@ func (l *Lexer) lexEncapsedVariable() {
 // expression that was started with {$ or ${. Restores encapsed mode only;
 // the next scanToken step emits the following body token.
 func (l *Lexer) resumeEncapsedAfterBrace() {
-	if l.heredocLabel != "" {
+	if l.encapsedResume != encapsedNone {
+		l.encapsed = l.encapsedResume
+	} else if l.heredocLabel != "" {
 		l.encapsed = encapsedHeredoc
 	} else {
 		l.encapsed = encapsedDoubleQuote
 	}
+	l.encapsedResume = encapsedNone
 	l.afterCurlyOpen = false
 }

@@ -816,3 +816,48 @@ func TestStaticClosureExprIdentity(t *testing.T) {
 		}
 	}
 }
+
+func TestShortOpenTagAndBacktickParseZeroDiagnostics(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "short open tag template block",
+			src:  "<? if ($show) { ?>\n<div><?= $title ?></div>\n<? } ?>\n",
+		},
+		{
+			name: "short open tag with newline",
+			src:  "<?\n$x = 1;\n?>\n",
+		},
+		{
+			name: "xml header stays inline html",
+			src:  "<?xml version=\"1.0\"?>\n<?php echo 1;\n",
+		},
+		{
+			name: "backtick in function call with single quotes and $1",
+			src:  "<?php\n$pids = explode(PHP_EOL, `ps -e | awk '{print $1}'`);\n",
+		},
+		{
+			name: "backtick with variable and curly interpolation",
+			src:  "<?php\n$out = `echo $name {$cfg['flag']} ${port}`;\n",
+		},
+		{
+			name: "empty backtick",
+			src:  "<?php\n$out = ``;\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := Parse([]byte(tc.src))
+			if len(res.Diagnostics) != 0 {
+				t.Fatalf("expected 0 diagnostics, got %+v", res.Diagnostics)
+			}
+			if got := Print(res.File.Root); got != tc.src {
+				t.Fatalf("identity mismatch\nwant %q\ngot  %q", tc.src, got)
+			}
+		})
+	}
+}
+

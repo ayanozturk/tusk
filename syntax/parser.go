@@ -860,9 +860,10 @@ func (p *Parser) parseStringLiteral() *GreenNode {
 
 func (p *Parser) parseInterpolatedString() *GreenNode {
 	var parts []*GreenNode
-	parts = append(parts, p.bump()) // opening "
+	openDelim := p.tok().Literal
+	parts = append(parts, p.bump()) // opening " or `
 	for !p.at(token.T_EOF) {
-		if p.at(token.T_CONSTANT_STRING) && p.tok().Literal == "\"" {
+		if p.at(token.T_CONSTANT_STRING) && p.tok().Literal == openDelim {
 			parts = append(parts, p.bump())
 			break
 		}

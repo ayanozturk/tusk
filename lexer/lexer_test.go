@@ -697,3 +697,117 @@ func TestLexerDoesNotTreatClassPrefixedPropertyAsClassConst(t *testing.T) {
 		t.Fatalf("expected T_DOUBLE_COLON followed by T_VARIABLE, got %v", tokens)
 	}
 }
+
+func TestLexerShortOpenTagAndXMLControl(t *testing.T) {
+	t.Run("short open tag with whitespace", func(t *testing.T) {
+		lex := NewFile("<div><? if ($ok) { ?>hi<? } ?></div>")
+		var openTags []string
+		for {
+			tok := lex.NextToken()
+			if tok.Type == token.T_OPEN_TAG {
+				openTags = append(openTags, tok.Literal)
+			}
+			if tok.Type == token.T_EOF {
+				break
+			}
+		}
+		if len(openTags) != 2 || openTags[0] != "<?" || openTags[1] != "<?" {
+			t.Fatalf("expected two short T_OPEN_TAG tokens, got %v", openTags)
+		}
+	})
+
+	t.Run("xml processing instruction stays inline html", func(t *testing.T) {
+		src := `<?xml version="1.0" encoding="UTF-8"?><root/>`
+		lex := NewFile(src)
+		tok := lex.NextToken()
+		if tok.Type != token.T_INLINE_HTML || tok.Literal != src {
+			t.Fatalf("expected T_INLINE_HTML %q, got %v %q", src, tok.Type, tok.Literal)
+		}
+	})
+}
+
+func TestLexerBacktickExecutionOperator(t *testing.T) {
+	cases := []struct {
+		name string
+		src  string
+		want []token.TokenType
+	}{
+		{
+			name: "plain command with single quotes and $1",
+			src:  "<?php `ps -e | awk '{print $1}'`;",
+			want: []token.TokenType{
+				token.T_OPEN_TAG,
+				token.T_CONSTANT_STRING,
+				token.T_ENCAPSED_AND_WHITESPACE,
+				token.T_CONSTANT_STRING,
+				token.T_SEMICOLON,
+				token.T_EOF,
+			},
+		},
+		{
+			name: "empty backticks",
+			src:  "<?php ``;",
+			want: []token.TokenType{
+				token.T_OPEN_TAG,
+				token.T_CONSTANT_STRING,
+				token.T_CONSTANT_STRING,
+				token.T_SEMICOLON,
+				token.T_EOF,
+			},
+		},
+		{
+			name: "interpolated curly expr resumes backtick mode",
+			src:  "<?php `echo {$a['k']} done`;",
+			want: []token.TokenType{
+				token.T_OPEN_TAG,
+				token.T_CONSTANT_STRING,
+				token.T_ENCAPSED_AND_WHITESPACE,
+				token.T_CURLY_OPEN,
+				token.T_VARIABLE,
+				token.T_LBRACKET,
+				token.T_CONSTANT_ENCAPSED_STRING,
+				token.T_RBRACKET,
+				token.T_RBRACE,
+				token.T_ENCAPSED_AND_WHITESPACE,
+				token.T_CONSTANT_STRING,
+				token.T_SEMICOLON,
+				token.T_EOF,
+			},
+		},
+		{
+			name: "escaped backtick stays inside command",
+			src:  "<?php `echo \\`hi\\``;",
+			want: []token.TokenType{
+				token.T_OPEN_TAG,
+				token.T_CONSTANT_STRING,
+				token.T_ENCAPSED_AND_WHITESPACE,
+				token.T_CONSTANT_STRING,
+				token.T_SEMICOLON,
+				token.T_EOF,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			lex := New(tc.src)
+			var got []token.TokenType
+			for {
+				tok := lex.NextToken()
+				got = append(got, tok.Type)
+				if tok.Type == token.T_EOF {
+					break
+				}
+			}
+			if len(got) != len(tc.want) {
+				t.Fatalf("tokens mismatch:\ngot  %v\nwant %v", got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Fatalf("token[%d] = %v, want %v (all=%v)", i, got[i], tc.want[i], got)
+				}
+			}
+		})
+	}
+}
+
