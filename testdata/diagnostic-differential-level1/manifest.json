@@ -450,6 +450,26 @@
       "phpstanIdentifiers": [
         "new.noConstructor"
       ]
+    },
+    {
+      "id": "condition-assignment-and-receiver-by-reference",
+      "capability": "condition short-circuit assignments, isset/empty/coalesce guards, and typed receiver by-reference outputs",
+      "file": "condition-assignment-and-receiver-by-reference.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "condition-branch-undefined-variable",
+      "capability": "possibly undefined variable after short-circuit condition assignment and undefined variable on negated isset branch",
+      "file": "condition-branch-undefined-variable.php",
+      "engineCodes": [
+        "Level1.Variables",
+        "Level1.Variables"
+      ],
+      "phpstanIdentifiers": [
+        "variable.undefined",
+        "variable.undefined"
+      ]
     }
   ]
 }

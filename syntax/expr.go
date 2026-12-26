@@ -116,6 +116,15 @@ func (p *Parser) parseExprBp(minPrec int) *GreenNode {
 	if left == nil {
 		return nil
 	}
+	if isAssignableTarget(left) && isAssignOp(p.currentType()) {
+		op := p.bump()
+		right := p.parseExprBp(precAssign)
+		if right == nil {
+			left = p.intern.Node(KindAssignExpr, left, op)
+		} else {
+			left = p.intern.Node(KindAssignExpr, left, op, right)
+		}
+	}
 	return p.parseInfixExpr(left, minPrec)
 }
 
@@ -170,6 +179,20 @@ func (p *Parser) parsePrefixExpr() *GreenNode {
 		return nil
 	}
 	return p.parsePostfixExpr(left)
+}
+
+func isAssignableTarget(node *GreenNode) bool {
+	if node == nil {
+		return false
+	}
+	switch node.Kind() {
+	case KindVariableExpr, KindVariableVariableExpr, KindArrayAccessExpr,
+		KindMemberAccessExpr, KindStaticMemberAccessExpr,
+		KindArrayExpr, KindListExpr:
+		return true
+	default:
+		return false
+	}
 }
 
 func (p *Parser) parseYieldExpr() *GreenNode {

@@ -632,6 +632,78 @@ function collect(bool $condition): array {
 	}
 }
 
+func TestVariableFlowConditionBranchingAndReceiverByRef(t *testing.T) {
+	const filename = "condition-receiver-flow.php"
+	nodes := parseControlFlowPHP(t, `<?php
+class Runner {
+    public function execute(string $cmd, &$output = null): int {
+        $output = 'ok';
+        return 0;
+    }
+}
+
+class Service {
+    private Runner $runner;
+
+    public function __construct(Runner $runner) {
+        $this->runner = $runner;
+    }
+
+    public function run(string $path, Runner $paramRunner, bool $flag): void {
+        if ($flag && false !== $pos = strrpos($path, '/')) {
+            echo $pos;
+        }
+        echo $pos;
+
+        if (!$flag || !($other = getenv('HOME'))) {
+            return;
+        }
+        echo $other;
+
+        if (isset($maybe)) {
+            echo $maybe;
+        }
+        if (!empty($nonEmpty)) {
+            echo $nonEmpty;
+        }
+        echo $coalesced ?? 'default';
+
+        $local = new Runner();
+        $local->execute('ls', $localOut);
+        echo $localOut;
+
+        $paramRunner->execute('ls', $paramOut);
+        echo $paramOut;
+
+        $this->runner->execute('ls', $propOut);
+        echo $propOut;
+
+        apcu_fetch('k', $apcuHit);
+        echo $apcuHit;
+    }
+}
+`)
+	snapshot := variableFlowSnapshot(t, filename, nodes)
+
+	// $pos is definitely defined inside the if-branch, possibly defined after.
+	assertVariableReadStates(t, snapshot, filename, "pos", []VariableDefinedness{
+		VariableDefinitelyDefined,
+		VariablePossiblyDefined,
+	})
+	assertVariableReadState(t, snapshot, filename, "other", VariableDefinitelyDefined)
+	assertVariableReadState(t, snapshot, filename, "maybe", VariableDefinitelyDefined)
+	assertVariableReadState(t, snapshot, filename, "nonEmpty", VariableDefinitelyDefined)
+	assertVariableReadState(t, snapshot, filename, "localOut", VariableDefinitelyDefined)
+	assertVariableReadState(t, snapshot, filename, "paramOut", VariableDefinitelyDefined)
+	assertVariableReadState(t, snapshot, filename, "propOut", VariableDefinitelyDefined)
+	assertVariableReadState(t, snapshot, filename, "apcuHit", VariableDefinitelyDefined)
+	for _, read := range snapshot.VariableReadsForFile(filename) {
+		if read.Key.Name == "coalesced" {
+			t.Fatalf("null-coalesce LHS read should be suppressed, got %#v", read)
+		}
+	}
+}
+
 func variableFlowSnapshot(t *testing.T, filename string, nodes []ast.Node) *SemanticSnapshot {
 	t.Helper()
 	snapshot, err := NewSemanticSnapshot(map[string][]ast.Node{filename: nodes}, nil)

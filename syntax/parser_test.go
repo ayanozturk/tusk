@@ -458,6 +458,41 @@ func TestParseFunctionBodyFullyStructured(t *testing.T) {
 	}
 }
 
+func TestParseEmbeddedAssignmentsPreserveZendPrecedenceAndIdentity(t *testing.T) {
+	cases := []struct {
+		name      string
+		src       string
+		outerKind Kind
+	}{
+		{"comparison rhs", "<?php\nfalse !== $pos = strrpos($a, $b);\n", KindBinaryExpr},
+		{"logical and rhs", "<?php\n$ok && $file = findFile();\n", KindBinaryExpr},
+		{"logical or rhs", "<?php\n$ok || $file = findFile();\n", KindBinaryExpr},
+		{"coalesce rhs", "<?php\n$a ?? $b = compute();\n", KindBinaryExpr},
+		{"negated assignment", "<?php\n!$a = compute();\n", KindUnaryExpr},
+		{"variable variable assignment", "<?php\n$$name = 1;\n", KindAssignExpr},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := Parse([]byte(tc.src))
+			if len(res.Diagnostics) != 0 {
+				t.Fatalf("unexpected parse diagnostics: %v", res.Diagnostics)
+			}
+			if got := Print(res.File.Root); got != tc.src {
+				t.Fatalf("lossless identity failed:\nwant %q\ngot  %q", tc.src, got)
+			}
+			exprStmt := firstNodeOfKind(res.File.Root, KindExpressionStmt)
+			if exprStmt == nil {
+				t.Fatal("expected KindExpressionStmt")
+			}
+			firstExpr := ExpressionStmtExpr(exprStmt)
+			if firstExpr == nil || firstExpr.Kind() != tc.outerKind {
+				t.Fatalf("outer expr kind = %v, want %v (children=%d)", firstExpr, tc.outerKind, len(exprStmt.Children()))
+			}
+		})
+	}
+}
+
+
 func TestParseGroupUseStructured(t *testing.T) {
 	src := "<?php\nuse Foo\\Bar\\{A, B as C};\n"
 	res := Parse([]byte(src))

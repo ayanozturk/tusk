@@ -99,6 +99,9 @@ and pre-indexed analysis separately and verify both editor build modes.
   Verified on `composer-src` (`cmd/phpstan-compat` levels 2/3/5/8: -85/-90/-113/-113
   engine-only false positives, F1 +0.62pp to +0.82pp) and `symfony` snapshots.
 
+- [x] Fix PHP embedded-assignment precedence (`false !== $pos = ...`, `$a && $file = ...`, `null ?? $c = ...`, `!$a = ...`) in `syntax/expr.go` and extend `analyse/variable_flow.go` with true/false condition-state splitting (`&&`/`and`, `||`/`or`, `!`, `isset`, `empty`), `??`/`??=` LHS suppression, `apcu_fetch` out-param, and scoped receiver-class tracking for method by-reference parameters, plus zero-allocation 2-state flow joins (`joinedTwoVariableFlowStates`).
+  Verified with new Level-1 differential fixtures (48/48 engine-only, both new cases matching PHPStan 2.2.16), `composer-src` `cmd/phpstan-compat` (-380 engine-only `Level1.Variables` across levels 1/2/3/5/8; Level-1 F1 9.29% -> 22.56%, +13.27pp; reviewed F1 9.77% -> 25.64%, +15.87pp; 0 exact matches lost), Composer/Symfony corpus snapshots (-395 / -1,977 `Level1.Variables`, 0 added), and interleaved `wordpress-develop` cold benchmark (1166.9ms -> 1170.9ms, CV 0.021, peakRSS 368.6MB -> 369.6MB).
+
 These slices do not complete the first milestone or the broader roadmap item.
 Next, continue PHPDoc/type semantics with explicit regression/reference evidence
 for unsupported union structures, dependent bounds, and generic callback

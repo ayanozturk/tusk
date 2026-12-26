@@ -249,6 +249,7 @@ func (idx *ProjectIndex) seedBuiltins() {
 	for _, fn := range []ResolvedFunction{
 		{Name: "abs", Params: []ResolvedParam{{Name: "num"}}},
 		{Name: "addslashes", Params: []ResolvedParam{{Name: "string"}}},
+		{Name: "apcu_fetch", Params: []ResolvedParam{{Name: "key"}, {Name: "success", HasDefault: true, IsByRef: true, IsOut: true}}},
 		{Name: "array_any", Params: []ResolvedParam{{Name: "array"}, {Name: "callback"}}},
 		{Name: "array_chunk", Params: []ResolvedParam{{Name: "array"}, {Name: "length"}, {Name: "preserve_keys", HasDefault: true}}},
 		{Name: "array_combine", Params: []ResolvedParam{{Name: "keys"}, {Name: "values"}}},

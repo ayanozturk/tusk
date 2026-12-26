@@ -125,6 +125,7 @@ type variableFlowAnalyzer struct {
 	resolver                 SymbolResolver
 	typeContext              FileTypeContext
 	currentClassName         string
+	varClasses               map[string]string
 	readIndex                map[any]int
 	reads                    []variableReadFact
 	variableIDs              map[string]int
@@ -212,7 +213,62 @@ func cloneVariableFlowState(state *variableFlowState) *variableFlowState {
 	}
 }
 
+func joinedTwoVariableFlowStates(left, right *variableFlowState) *variableFlowState {
+	if left == nil {
+		return cloneVariableFlowState(right)
+	}
+	if right == nil || equalVariableFlowState(left, right) {
+		return cloneVariableFlowState(left)
+	}
+	valueCount := len(left.values)
+	if len(right.values) > valueCount {
+		valueCount = len(right.values)
+	}
+	joined := &variableFlowState{owner: left.owner, values: make([]VariableDefinedness, valueCount)}
+	dynamicDefinition := joinVariableDefinedness(left.dynamicDefinedness(), right.dynamicDefinedness())
+	lastDefined := -1
+	for id := 0; id < valueCount; id++ {
+		value := joinVariableDefinedness(left.explicitDefinednessByID(id), right.explicitDefinednessByID(id))
+		if value != VariableUndefined {
+			joined.values[id] = value
+			lastDefined = id
+		}
+	}
+	joined.values = joined.values[:lastDefined+1]
+	var knownStrings map[int]string
+	var knownExtractShapes map[int]variableFlowExtractShape
+	if left.dynamic != nil && right.dynamic != nil {
+		if len(left.dynamic.knownStrings) > 0 && len(right.dynamic.knownStrings) > 0 {
+			for id, value := range left.dynamic.knownStrings {
+				if right.dynamic.knownStrings[id] == value {
+					if knownStrings == nil {
+						knownStrings = make(map[int]string)
+					}
+					knownStrings[id] = value
+				}
+			}
+		}
+		if len(left.dynamic.knownExtractShapes) > 0 && len(right.dynamic.knownExtractShapes) > 0 {
+			for id, shape := range left.dynamic.knownExtractShapes {
+				if other, ok := right.dynamic.knownExtractShapes[id]; ok && shape.complete == other.complete && equalStrings(shape.keys, other.keys) {
+					if knownExtractShapes == nil {
+						knownExtractShapes = make(map[int]variableFlowExtractShape)
+					}
+					knownExtractShapes[id] = shape
+				}
+			}
+		}
+	}
+	if dynamicDefinition != VariableUndefined || len(knownStrings) > 0 || len(knownExtractShapes) > 0 {
+		joined.dynamic = &variableFlowDynamicState{knownStrings: knownStrings, knownExtractShapes: knownExtractShapes, definition: dynamicDefinition}
+	}
+	return joined
+}
+
 func joinedVariableFlowState(states ...*variableFlowState) *variableFlowState {
+	if len(states) == 2 {
+		return joinedTwoVariableFlowStates(states[0], states[1])
+	}
 	var present []*variableFlowState
 	for _, state := range states {
 		if state != nil {
@@ -579,7 +635,7 @@ func (a *variableFlowAnalyzer) statement(node ast.Node, state *variableFlowState
 	case *ast.BlockNode:
 		return a.statements(n.Statements, state)
 	case *ast.FunctionNode:
-		a.statements(n.Body, functionVariableFlowState(a, n, false))
+		a.analyzeFunctionBody(n, false)
 		return variableFlowResult{normal: state}
 	case *ast.ClassNode:
 		a.propertyHooks(n.Properties)
@@ -587,7 +643,7 @@ func (a *variableFlowAnalyzer) statement(node ast.Node, state *variableFlowState
 		a.currentClassName = a.typeContext.resolveClassLike(n.Name)
 		for _, method := range n.Methods {
 			if function, ok := method.(*ast.FunctionNode); ok {
-				a.statements(function.Body, functionVariableFlowState(a, function, true))
+				a.analyzeFunctionBody(function, true)
 			}
 		}
 		a.currentClassName = previousClassName
@@ -602,7 +658,7 @@ func (a *variableFlowAnalyzer) statement(node ast.Node, state *variableFlowState
 		}
 		for _, member := range n.Body {
 			if function, ok := member.(*ast.FunctionNode); ok {
-				a.statements(function.Body, functionVariableFlowState(a, function, true))
+				a.analyzeFunctionBody(function, true)
 			}
 		}
 		a.currentClassName = previousClassName
@@ -612,7 +668,7 @@ func (a *variableFlowAnalyzer) statement(node ast.Node, state *variableFlowState
 		a.currentClassName = a.typeContext.resolveClassLike(n.Name)
 		for _, member := range n.Methods {
 			if function, ok := member.(*ast.FunctionNode); ok {
-				a.statements(function.Body, functionVariableFlowState(a, function, true))
+				a.analyzeFunctionBody(function, true)
 			}
 		}
 		a.currentClassName = previousClassName
@@ -751,17 +807,17 @@ func propertyHookVariableName(header string) string {
 }
 
 func (a *variableFlowAnalyzer) ifStatement(node *ast.IfNode, input *variableFlowState) variableFlowResult {
-	remaining := cloneVariableFlowState(input)
-	a.expression(node.Condition, remaining, false)
-	branches := []variableFlowResult{a.statements(node.Body, remaining)}
+	trueState, remaining := a.condition(node.Condition, cloneVariableFlowState(input))
+	branches := []variableFlowResult{a.statements(node.Body, trueState)}
 	for _, elseif := range node.ElseIfs {
-		a.expression(elseif.Condition, remaining, false)
-		branches = append(branches, a.statements(elseif.Body, remaining))
+		var elseifTrue *variableFlowState
+		elseifTrue, remaining = a.condition(elseif.Condition, remaining)
+		branches = append(branches, a.statements(elseif.Body, elseifTrue))
 	}
 	if node.Else != nil {
 		branches = append(branches, a.statements(node.Else.Body, remaining))
 	} else {
-		branches = append(branches, variableFlowResult{normal: cloneVariableFlowState(remaining)})
+		branches = append(branches, variableFlowResult{normal: remaining})
 	}
 	return joinVariableFlowResults(branches...)
 }
@@ -769,18 +825,18 @@ func (a *variableFlowAnalyzer) ifStatement(node *ast.IfNode, input *variableFlow
 func (a *variableFlowAnalyzer) whileStatement(node *ast.WhileNode, input *variableFlowState) variableFlowResult {
 	header := cloneVariableFlowState(input)
 	var body variableFlowResult
-	var conditionState *variableFlowState
+	var exitState *variableFlowState
 	mayIterate, mayExit := loopConditionPaths(node)
 	for iteration := 0; iteration < maxVariableFlowIterations; iteration++ {
-		conditionState = cloneVariableFlowState(header)
-		a.expression(node.Condition, conditionState, false)
+		condTrue, condFalse := a.condition(node.Condition, cloneVariableFlowState(header))
+		exitState = condFalse
 		if !mayIterate {
 			break
 		}
-		body = a.statements(node.Body, conditionState)
+		body = a.statements(node.Body, condTrue)
 		localContinues, _ := consumeVariableFlowTransfers(body.continues)
 		back := joinedVariableFlowState(append([]*variableFlowState{body.normal}, localContinues...)...)
-		next := joinedVariableFlowState(input, back)
+		next := joinedTwoVariableFlowStates(input, back)
 		if equalVariableFlowState(next, header) {
 			header = next
 			break
@@ -791,7 +847,7 @@ func (a *variableFlowAnalyzer) whileStatement(node *ast.WhileNode, input *variab
 	_, outerContinues := consumeVariableFlowTransfers(body.continues)
 	exits := append([]*variableFlowState(nil), localBreaks...)
 	if mayExit {
-		exits = append(exits, conditionState)
+		exits = append(exits, exitState)
 	}
 	return variableFlowResult{normal: joinedVariableFlowState(exits...), breaks: outerBreaks, continues: outerContinues, terminates: body.terminates}
 }
@@ -803,17 +859,25 @@ func (a *variableFlowAnalyzer) forStatement(node *ast.ForNode, input *variableFl
 	}
 	header := cloneVariableFlowState(entry)
 	var body variableFlowResult
-	var conditionState *variableFlowState
+	var exitState *variableFlowState
 	mayIterate, mayExit := loopConditionPaths(node)
 	for iteration := 0; iteration < maxVariableFlowIterations; iteration++ {
-		conditionState = cloneVariableFlowState(header)
-		for _, condition := range node.Conditions {
-			a.expression(condition, conditionState, false)
+		condState := cloneVariableFlowState(header)
+		var condTrue, condFalse *variableFlowState
+		if len(node.Conditions) == 0 {
+			condTrue = condState
+			condFalse = cloneVariableFlowState(condState)
+		} else {
+			for i := 0; i < len(node.Conditions)-1; i++ {
+				a.expression(node.Conditions[i], condState, false)
+			}
+			condTrue, condFalse = a.condition(node.Conditions[len(node.Conditions)-1], condState)
 		}
+		exitState = condFalse
 		if !mayIterate {
 			break
 		}
-		body = a.statements(node.Body, conditionState)
+		body = a.statements(node.Body, condTrue)
 		localContinues, _ := consumeVariableFlowTransfers(body.continues)
 		back := joinedVariableFlowState(append([]*variableFlowState{body.normal}, localContinues...)...)
 		if back != nil {
@@ -821,7 +885,7 @@ func (a *variableFlowAnalyzer) forStatement(node *ast.ForNode, input *variableFl
 				a.expression(update, back, false)
 			}
 		}
-		next := joinedVariableFlowState(entry, back)
+		next := joinedTwoVariableFlowStates(entry, back)
 		if equalVariableFlowState(next, header) {
 			header = next
 			break
@@ -832,7 +896,7 @@ func (a *variableFlowAnalyzer) forStatement(node *ast.ForNode, input *variableFl
 	_, outerContinues := consumeVariableFlowTransfers(body.continues)
 	exits := append([]*variableFlowState(nil), localBreaks...)
 	if mayExit {
-		exits = append(exits, conditionState)
+		exits = append(exits, exitState)
 	}
 	return variableFlowResult{normal: joinedVariableFlowState(exits...), breaks: outerBreaks, continues: outerContinues, terminates: body.terminates}
 }
@@ -849,7 +913,7 @@ func (a *variableFlowAnalyzer) foreachStatement(node *ast.ForeachNode, input *va
 		body = a.statements(node.Body, bodyInput)
 		localContinues, _ := consumeVariableFlowTransfers(body.continues)
 		back := joinedVariableFlowState(append([]*variableFlowState{body.normal}, localContinues...)...)
-		next := joinedVariableFlowState(entry, back)
+		next := joinedTwoVariableFlowStates(entry, back)
 		if equalVariableFlowState(next, header) {
 			header = next
 			break
@@ -865,19 +929,22 @@ func (a *variableFlowAnalyzer) foreachStatement(node *ast.ForeachNode, input *va
 func (a *variableFlowAnalyzer) doWhileStatement(node *ast.DoWhileNode, input *variableFlowState) variableFlowResult {
 	bodyInput := cloneVariableFlowState(input)
 	var body variableFlowResult
-	var conditionState *variableFlowState
+	var exitState *variableFlowState
 	mayIterate, mayExit := loopConditionPaths(node)
 	for iteration := 0; iteration < maxVariableFlowIterations; iteration++ {
 		body = a.statements(node.Body, bodyInput)
 		localContinues, _ := consumeVariableFlowTransfers(body.continues)
-		conditionState = joinedVariableFlowState(append([]*variableFlowState{body.normal}, localContinues...)...)
+		conditionState := joinedVariableFlowState(append([]*variableFlowState{body.normal}, localContinues...)...)
+		var condTrue *variableFlowState
 		if conditionState != nil {
-			a.expression(node.Condition, conditionState, false)
+			condTrue, exitState = a.condition(node.Condition, conditionState)
+		} else {
+			exitState = nil
 		}
 		if !mayIterate {
 			break
 		}
-		next := joinedVariableFlowState(input, conditionState)
+		next := joinedTwoVariableFlowStates(input, condTrue)
 		if equalVariableFlowState(next, bodyInput) {
 			break
 		}
@@ -887,7 +954,7 @@ func (a *variableFlowAnalyzer) doWhileStatement(node *ast.DoWhileNode, input *va
 	_, outerContinues := consumeVariableFlowTransfers(body.continues)
 	exits := append([]*variableFlowState(nil), localBreaks...)
 	if mayExit {
-		exits = append(exits, conditionState)
+		exits = append(exits, exitState)
 	}
 	return variableFlowResult{normal: joinedVariableFlowState(exits...), breaks: outerBreaks, continues: outerContinues, terminates: body.terminates}
 }
@@ -1040,7 +1107,9 @@ func (a *variableFlowAnalyzer) assignment(node *ast.AssignmentNode, state *varia
 			return
 		}
 	}
-	if node.Operator != "" && node.Operator != "=" {
+	if node.Operator == "??=" {
+		a.coalesceLeft(node.Left, state, false)
+	} else if node.Operator != "" && node.Operator != "=" {
 		a.expression(node.Left, state, false)
 	} else {
 		a.assignmentTargetExpressions(node.Left, state)
@@ -1054,6 +1123,16 @@ func (a *variableFlowAnalyzer) assignment(node *ast.AssignmentNode, state *varia
 	variable, ok := node.Left.(*ast.VariableNode)
 	if !ok {
 		return
+	}
+	if newNode, ok := node.Right.(*ast.NewNode); ok {
+		if className := a.newNodeClassName(newNode); className != "" {
+			if a.varClasses == nil {
+				a.varClasses = make(map[string]string, 4)
+			}
+			a.varClasses[variable.Name] = className
+		}
+	} else if a.varClasses != nil {
+		delete(a.varClasses, variable.Name)
 	}
 	if _, tracked := a.dynamicNameVariables[variable.Name]; tracked {
 		if value, ok := stringLiteralValue(node.Right); ok {
@@ -1157,16 +1236,103 @@ func (a *variableFlowAnalyzer) resolveCallClassName(name string) string {
 	}
 }
 
+func (a *variableFlowAnalyzer) analyzeFunctionBody(function *ast.FunctionNode, includeThis bool) {
+	previousVarClasses := a.varClasses
+	a.varClasses = nil
+	for _, parameter := range function.Params {
+		param, ok := parameter.(*ast.ParamNode)
+		if !ok || param.TypeHint == nil {
+			continue
+		}
+		if className := a.singleClassFromTypeExpr(ast.TypeText(param.TypeHint), false); className != "" {
+			if a.varClasses == nil {
+				a.varClasses = make(map[string]string, 4)
+			}
+			a.varClasses[param.Name] = className
+		}
+	}
+	a.statements(function.Body, functionVariableFlowState(a, function, includeThis))
+	a.varClasses = previousVarClasses
+}
+
+func (a *variableFlowAnalyzer) singleClassFromTypeExpr(typeExpr string, alreadyResolved bool) string {
+	typeExpr = strings.TrimSpace(typeExpr)
+	if typeExpr == "" {
+		return ""
+	}
+	typeExpr = strings.TrimPrefix(typeExpr, "?")
+	if strings.Contains(typeExpr, "|") {
+		var candidate string
+		for _, part := range strings.Split(typeExpr, "|") {
+			part = strings.TrimSpace(part)
+			if part == "" || strings.EqualFold(part, "null") {
+				continue
+			}
+			if candidate != "" {
+				return ""
+			}
+			candidate = part
+		}
+		typeExpr = candidate
+	}
+	if typeExpr == "" || strings.ContainsAny(typeExpr, "&<>()[]{}, ") {
+		return ""
+	}
+	switch asciiLowerIdent(strings.TrimPrefix(typeExpr, `\`)) {
+	case "int", "integer", "float", "double", "string", "bool", "boolean", "array", "object",
+		"callable", "iterable", "mixed", "void", "never", "null", "false", "true", "resource", "scalar":
+		return ""
+	}
+	if alreadyResolved {
+		return strings.TrimPrefix(typeExpr, `\`)
+	}
+	return a.resolveCallClassName(typeExpr)
+}
+
+func (a *variableFlowAnalyzer) newNodeClassName(call *ast.NewNode) string {
+	if call == nil {
+		return ""
+	}
+	if call.ClassName != "" {
+		return a.resolveCallClassName(call.ClassName)
+	}
+	if identifier, ok := call.ClassExpr.(*ast.IdentifierNode); ok {
+		return a.resolveCallClassName(identifier.Value)
+	}
+	return ""
+}
+
+func (a *variableFlowAnalyzer) receiverClassName(object ast.Node) string {
+	switch obj := object.(type) {
+	case *ast.VariableNode:
+		if obj.Name == "this" {
+			return a.currentClassName
+		}
+		if a.varClasses != nil {
+			return a.varClasses[obj.Name]
+		}
+		return ""
+	case *ast.PropertyFetchNode:
+		ownerClass := a.receiverClassName(obj.Object)
+		if ownerClass == "" || a.resolver == nil {
+			return ""
+		}
+		if prop, ok := a.resolver.ResolveProperty(ownerClass, obj.Property); ok && prop.Type != "" {
+			return a.singleClassFromTypeExpr(prop.Type, true)
+		}
+		return ""
+	case *ast.NewNode:
+		return a.newNodeClassName(obj)
+	default:
+		return methodCallClassName(object, a.typeContext)
+	}
+}
+
 func (a *variableFlowAnalyzer) methodCallParams(call *ast.MethodCallNode) []ResolvedParam {
 	if a == nil || a.resolver == nil || call == nil || call.Method == "" {
 		return nil
 	}
-	className := ""
-	if variable, ok := call.Object.(*ast.VariableNode); ok && variable.Name == "this" {
-		className = a.currentClassName
-	} else {
-		className = methodCallClassName(call.Object, a.typeContext)
-	}
+	className := a.receiverClassName(call.Object)
 	if className == "" {
 		return nil
 	}
@@ -1181,12 +1347,7 @@ func (a *variableFlowAnalyzer) constructorParams(call *ast.NewNode) []ResolvedPa
 	if a == nil || a.resolver == nil || call == nil {
 		return nil
 	}
-	className := ""
-	if call.ClassName != "" {
-		className = a.resolveCallClassName(call.ClassName)
-	} else if identifier, ok := call.ClassExpr.(*ast.IdentifierNode); ok {
-		className = a.resolveCallClassName(identifier.Value)
-	}
+	className := a.newNodeClassName(call)
 	if className == "" {
 		return nil
 	}
@@ -1227,6 +1388,89 @@ func resolvedArgumentParam(params []ResolvedParam, argument ast.Node, position i
 	return ResolvedParam{}, false
 }
 
+func (a *variableFlowAnalyzer) condition(node ast.Node, state *variableFlowState) (*variableFlowState, *variableFlowState) {
+	if state == nil {
+		return nil, nil
+	}
+	if node == nil {
+		return state, cloneVariableFlowState(state)
+	}
+	switch n := node.(type) {
+	case *ast.UnaryExpr:
+		if n.Operator == "!" {
+			innerTrue, innerFalse := a.condition(n.Operand, state)
+			return innerFalse, innerTrue
+		}
+	case *ast.BinaryExpr:
+		switch n.Operator {
+		case "&&", "and":
+			leftTrue, leftFalse := a.condition(n.Left, state)
+			rightTrue, rightFalse := a.condition(n.Right, leftTrue)
+			return rightTrue, joinedTwoVariableFlowStates(leftFalse, rightFalse)
+		case "||", "or":
+			leftTrue, leftFalse := a.condition(n.Left, state)
+			rightTrue, rightFalse := a.condition(n.Right, leftFalse)
+			return joinedTwoVariableFlowStates(leftTrue, rightTrue), rightFalse
+		}
+	case *ast.FunctionCallNode:
+		name := asciiLowerIdent(functionCallName(n))
+		if name == "isset" {
+			for _, argument := range n.Args {
+				a.coalesceLeft(argumentValue(argument), state, true)
+			}
+			trueState := cloneVariableFlowState(state)
+			falseState := cloneVariableFlowState(state)
+			for _, argument := range n.Args {
+				defineIssetTarget(argumentValue(argument), trueState)
+			}
+			return trueState, falseState
+		}
+		if name == "empty" {
+			for _, argument := range n.Args {
+				a.coalesceLeft(argumentValue(argument), state, true)
+			}
+			trueState := cloneVariableFlowState(state)
+			falseState := cloneVariableFlowState(state)
+			for _, argument := range n.Args {
+				defineIssetTarget(argumentValue(argument), falseState)
+			}
+			return trueState, falseState
+		}
+	}
+	a.expression(node, state, false)
+	return state, cloneVariableFlowState(state)
+}
+
+func defineIssetTarget(node ast.Node, state *variableFlowState) {
+	switch n := node.(type) {
+	case *ast.VariableNode:
+		state.set(n.Name, VariableDefinitelyDefined)
+	case *ast.ArrayAccessNode:
+		defineIssetTarget(n.Var, state)
+	case *ast.PropertyFetchNode:
+		defineIssetTarget(n.Object, state)
+	}
+}
+
+func (a *variableFlowAnalyzer) coalesceLeft(node ast.Node, state *variableFlowState, suppressed bool) {
+	if node == nil || state == nil {
+		return
+	}
+	switch n := node.(type) {
+	case *ast.VariableNode:
+		// PHP's ?? operator never raises an undefined-variable notice on a direct
+		// variable operand (matching PHPStan's variable.undefined semantics).
+		return
+	case *ast.ArrayAccessNode:
+		a.coalesceLeft(n.Var, state, suppressed)
+		a.expression(n.Index, state, suppressed)
+	case *ast.PropertyFetchNode:
+		a.coalesceLeft(n.Object, state, suppressed)
+	default:
+		a.expression(node, state, suppressed)
+	}
+}
+
 func (a *variableFlowAnalyzer) expression(node ast.Node, state *variableFlowState, suppressed bool) {
 	if node == nil || state == nil {
 		return
@@ -1246,6 +1490,9 @@ func (a *variableFlowAnalyzer) expression(node ast.Node, state *variableFlowStat
 	case *ast.FunctionCallNode:
 		name := asciiLowerIdent(functionCallName(n))
 		if name == "isset" || name == "empty" {
+			for _, argument := range n.Args {
+				a.coalesceLeft(argumentValue(argument), state, true)
+			}
 			return
 		}
 		if name == "compact" {
@@ -1278,13 +1525,23 @@ func (a *variableFlowAnalyzer) expression(node ast.Node, state *variableFlowStat
 		a.expression(n.Var, state, suppressed)
 		a.expression(n.Index, state, suppressed)
 	case *ast.BinaryExpr:
-		a.expression(n.Left, state, suppressed)
-		if n.Operator == "&&" || n.Operator == "||" || n.Operator == "and" || n.Operator == "or" || n.Operator == "??" {
+		switch n.Operator {
+		case "&&", "and":
+			leftTrue, leftFalse := a.condition(n.Left, cloneVariableFlowState(state))
+			a.expression(n.Right, leftTrue, suppressed)
+			replaceVariableFlowState(state, joinedTwoVariableFlowStates(leftFalse, leftTrue))
+		case "||", "or":
+			leftTrue, leftFalse := a.condition(n.Left, cloneVariableFlowState(state))
+			a.expression(n.Right, leftFalse, suppressed)
+			replaceVariableFlowState(state, joinedTwoVariableFlowStates(leftTrue, leftFalse))
+		case "??":
+			a.coalesceLeft(n.Left, state, suppressed)
 			skipped := cloneVariableFlowState(state)
 			evaluated := cloneVariableFlowState(state)
 			a.expression(n.Right, evaluated, suppressed)
-			replaceVariableFlowState(state, joinedVariableFlowState(skipped, evaluated))
-		} else {
+			replaceVariableFlowState(state, joinedTwoVariableFlowStates(skipped, evaluated))
+		default:
+			a.expression(n.Left, state, suppressed)
 			a.expression(n.Right, state, suppressed)
 		}
 	case *ast.UnaryExpr:
@@ -1295,12 +1552,18 @@ func (a *variableFlowAnalyzer) expression(node ast.Node, state *variableFlowStat
 	case *ast.TypeCastNode:
 		a.expression(n.Expr, state, suppressed)
 	case *ast.TernaryExpr:
-		a.expression(n.Condition, state, suppressed)
-		ifState := cloneVariableFlowState(state)
-		elseState := cloneVariableFlowState(state)
+		if n.IfTrue == nil {
+			a.expression(n.Condition, state, suppressed)
+			skipped := cloneVariableFlowState(state)
+			evaluated := cloneVariableFlowState(state)
+			a.expression(n.IfFalse, evaluated, suppressed)
+			replaceVariableFlowState(state, joinedTwoVariableFlowStates(skipped, evaluated))
+			return
+		}
+		ifState, elseState := a.condition(n.Condition, cloneVariableFlowState(state))
 		a.expression(n.IfTrue, ifState, suppressed)
 		a.expression(n.IfFalse, elseState, suppressed)
-		replaceVariableFlowState(state, joinedVariableFlowState(ifState, elseState))
+		replaceVariableFlowState(state, joinedTwoVariableFlowStates(ifState, elseState))
 	case *ast.ArrayNode:
 		for _, element := range n.Elements {
 			a.expression(element, state, suppressed)

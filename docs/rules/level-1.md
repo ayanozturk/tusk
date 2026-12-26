@@ -71,7 +71,7 @@ that any particular variable exists. A by-value closure capture overwritten
 by a literal in the first statement is unused. A by-reference write can
 change the outer variable and is excluded from this check.
 
-`Level1.Variables` reports always-undefined and possibly-undefined variable reads using joined flow facts. It covers branches, short-circuit expressions, ternaries, bounded loops, `foreach` values read after the loop, `switch`, `try`/`catch`/`finally`, interpolated strings, globals and statics, destructuring, closure captures, references, selected by-reference outputs, known-string dynamic reads and writes, `extract`, `compact`, and `isset`/`empty` suppression.
+`Level1.Variables` reports always-undefined and possibly-undefined variable reads using joined flow facts. It covers branches, short-circuit condition splitting (`&&`/`and`, `||`/`or`, `!`, `isset`, `empty`, and embedded condition assignments), null-coalescing (`??`, `??=`) LHS suppression, ternaries, bounded loops, `foreach` values read after the loop, `switch`, `try`/`catch`/`finally`, interpolated strings, globals and statics, destructuring, closure captures, references, by-reference outputs on built-ins (including `apcu_fetch`) and typed/local/property method receivers, known-string dynamic reads and writes, `extract`, `compact`, and `isset`/`empty` suppression.
 
 `Level1.Core` adds these PHPStan level-1 checks:
 
