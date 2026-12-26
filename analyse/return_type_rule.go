@@ -43,9 +43,6 @@ type scopeTypeLayer struct {
 const maxScopeTypeLayerDepth = 16
 
 func rootScopeTypeLayer(values map[string]Type) *scopeTypeLayer {
-	if values == nil {
-		values = make(map[string]Type)
-	}
 	return &scopeTypeLayer{values: values, depth: 1}
 }
 
@@ -1584,17 +1581,9 @@ func newFunctionScope(class *ast.ClassNode, fn *ast.FunctionNode, typeCtx FileTy
 func newFunctionScopeWithContext(ctx *AnalysisContext, class *ast.ClassNode, fn *ast.FunctionNode, typeCtx FileTypeContext) *functionScope {
 	scope := &functionScope{
 		functionScopeContext: &functionScopeContext{
-			typeCtx:                 typeCtx,
-			typeAliases:             phpDocTypeAliasBindingsForClass(class, fn.PHPDoc, typeCtx, ctx),
-			propertyDecls:           make(map[string]Type),
-			methods:                 make(map[string]ResolvedMethod),
-			methodReturns:           make(map[string]Type),
-			propertyCallableReturns: make(map[string]Type),
+			typeCtx:     typeCtx,
+			typeAliases: phpDocTypeAliasBindingsForClass(class, fn.PHPDoc, typeCtx, ctx),
 		},
-		variables:       rootScopeTypeLayer(nil),
-		properties:      rootScopeTypeLayer(nil),
-		variablesOwned:  true,
-		propertiesOwned: true,
 	}
 
 	if class != nil {
@@ -1602,8 +1591,9 @@ func newFunctionScopeWithContext(ctx *AnalysisContext, class *ast.ClassNode, fn 
 		classData := analysisClassScopeData(ctx, class, typeCtx)
 		scope.className = classData.className
 		scope.propertyDecls = classData.propertyDecls
-		scope.properties = rootScopeTypeLayer(classData.properties)
-		scope.propertiesOwned = false
+		if len(classData.properties) != 0 {
+			scope.properties = rootScopeTypeLayer(classData.properties)
+		}
 		scope.methods = classData.methods
 		scope.methodReturns = classData.methodReturns
 		scope.propertyCallableReturns = classData.propertyCallableReturns
@@ -1725,10 +1715,13 @@ func inheritedMethodParameterType(ctx *AnalysisContext, className, methodName st
 }
 
 func localTemplateBounds(class *ast.ClassNode, fn *ast.FunctionNode, typeCtx FileTypeContext) map[string]string {
-	bounds := make(map[string]string)
+	var bounds map[string]string
 	add := func(doc *ast.PHPDocNode) {
-		if doc == nil {
+		if doc == nil || len(doc.Templates) == 0 {
 			return
+		}
+		if bounds == nil {
+			bounds = make(map[string]string, len(doc.Templates))
 		}
 		for _, template := range doc.Templates {
 			bound := normalizeTypeWithContext(template.Bound, typeCtx)
@@ -1780,20 +1773,6 @@ func buildClassScopeDataWithSeen(ctx *AnalysisContext, class *ast.ClassNode, typ
 			mergeClassScopeData(&data, parentData)
 		}
 	}
-	scope := &functionScope{
-		functionScopeContext: &functionScopeContext{
-			className:               data.className,
-			typeCtx:                 typeCtx,
-			propertyDecls:           data.propertyDecls,
-			methods:                 data.methods,
-			methodReturns:           data.methodReturns,
-			propertyCallableReturns: data.propertyCallableReturns,
-		},
-		variables:       rootScopeTypeLayer(nil),
-		properties:      rootScopeTypeLayer(data.properties),
-		variablesOwned:  true,
-		propertiesOwned: true,
-	}
 
 	classAliases := phpDocTypeAliasBindingsForClass(class, nil, typeCtx, ctx)
 	for _, propertyNode := range class.Properties {
@@ -1836,7 +1815,7 @@ func buildClassScopeDataWithSeen(ctx *AnalysisContext, class *ast.ClassNode, typ
 			data.properties[property.Name] = propertyType
 		}
 	}
-	for _, promoted := range promotedClassProperties(class, typeCtx, scope) {
+	for _, promoted := range promotedClassProperties(class, typeCtx) {
 		data.propertyDecls[promoted.name] = promoted.typ
 		data.properties[promoted.name] = promoted.typ
 	}
@@ -2315,7 +2294,7 @@ type promotedProperty struct {
 	typ  Type
 }
 
-func promotedClassProperties(class *ast.ClassNode, typeCtx FileTypeContext, scope *functionScope) []promotedProperty {
+func promotedClassProperties(class *ast.ClassNode, typeCtx FileTypeContext) []promotedProperty {
 	if class == nil {
 		return nil
 	}
