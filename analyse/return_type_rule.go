@@ -243,9 +243,10 @@ func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.Functi
 		if !hasCompatible {
 			pos := fn.GetPos()
 			if len(observedReturns) == 1 && firstMismatch != nil && firstMismatch.Pos.Line > pos.Line &&
-				returnsDirectFunctionTemplate(observedReturns[0].Expr, scope, ctx) {
-				// A single direct template-return call has one offending return
-				// site. Keep declaration anchors for aggregate diagnostics.
+				(returnsDirectFunctionTemplate(observedReturns[0].Expr, scope, ctx) ||
+					returnsDirectStringLiteral(declaredType, observedReturns[0])) {
+				// A sole return with a known literal or template result has one
+				// offending site. Keep declaration anchors for aggregate diagnostics.
 				pos = firstMismatch.Pos
 			}
 			return []error{&ReturnTypeError{
@@ -280,6 +281,21 @@ func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.Functi
 		return []error{firstMismatch}
 	}
 	return nil
+}
+
+// returnsDirectStringLiteral identifies a quoted return checked against a
+// single documented string value, not a general native string contract.
+func returnsDirectStringLiteral(declared Type, ret observedReturn) bool {
+	switch ret.Expr.(type) {
+	case *ast.StringLiteral, *ast.StringNode:
+		if _, ok := singleStringLiteralValue(declared); !ok {
+			return false
+		}
+		_, ok := singleStringLiteralValue(ret.Type)
+		return ok
+	default:
+		return false
+	}
 }
 
 // returnsDirectFunctionTemplate identifies a named function call whose documented

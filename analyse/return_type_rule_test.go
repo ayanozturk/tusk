@@ -794,3 +794,51 @@ function open_stream(string $path) {
 		t.Fatalf("resource-or-false returns should accept false and fopen: %#v", issues)
 	}
 }
+
+func TestDocumentedStringLiteralReturnMismatchLocation(t *testing.T) {
+	const source = `<?php
+class Status
+{
+    /** @return 'ready' */
+    public function correct(): string
+    {
+        return 'ready';
+    }
+
+    /** @return 'ready' */
+    public function wrong(): string
+    {
+        return 'wrong';
+    }
+
+    public function nativeMismatch(): int
+    {
+        return 'wrong';
+    }
+
+    /** @return 'ready' */
+    public function aggregate(bool $choose): string
+    {
+        if ($choose) {
+            return 'pending';
+        }
+        return 'failed';
+    }
+}
+`
+	issues := runAnalysisLevelOnFiles(t, map[string]string{"status.php": source}, 3)
+	want := map[string]int{"wrong": 13, "nativeMismatch": 16, "aggregate": 22}
+	for _, issue := range issues {
+		if issue.Code != "A.RETURN.TYPE" {
+			continue
+		}
+		name, _, _ := strings.Cut(strings.TrimPrefix(issue.Message, "Function "), ":")
+		if line, ok := want[name]; !ok || issue.Line != line {
+			t.Errorf("unexpected return diagnostic: %#v; expected line %d", issue, line)
+		}
+		delete(want, name)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing return diagnostics: %v", want)
+	}
+}
