@@ -1,6 +1,7 @@
 package ast
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -381,5 +382,24 @@ func TestIsTemplateBindingParamTypeAndUnionReturn(t *testing.T) {
 `)
 	if doc2.ReturnType != "Foo" {
 		t.Fatalf("empty template-union (? ) should not overwrite return, got %q", doc2.ReturnType)
+	}
+}
+
+func TestLogicalPHPDocLinesPreserveCompoundTagBoundaries(t *testing.T) {
+	cases := []struct {
+		input string
+		want  []string
+	}{
+		{"", []string{""}},
+		{" * Narrative with example@example.com", []string{"Narrative with example@example.com"}},
+		{" * Narrative with @return int", []string{"Narrative with @return int"}},
+		{" * @return list<@nested> text", []string{"@return list<@nested> text"}},
+		{" * @param string $foo  @return int	@deprecated", []string{"@param string $foo", "@return int", "@deprecated"}},
+		{" * @return array{\r\n * field: '@nested'\r\n * }|null @deprecated old", []string{"@return array{ field: '@nested' }|null", "@deprecated old"}},
+	}
+	for _, tt := range cases {
+		if got := logicalPHPDocLines(tt.input); !slices.Equal(got, tt.want) {
+			t.Errorf("logicalPHPDocLines(%q) = %q, want %q", tt.input, got, tt.want)
+		}
 	}
 }
