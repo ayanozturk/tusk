@@ -8,6 +8,74 @@
   },
   "cases": [
     {
+      "id": "attribute-alias",
+      "capability": "attribute alias",
+      "file": "attribute-alias.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "attribute-multiline",
+      "capability": "attribute multiline",
+      "file": "attribute-multiline.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "attribute-whitespace",
+      "capability": "attribute whitespace",
+      "file": "attribute-whitespace.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "attribute-group",
+      "capability": "attribute group",
+      "file": "attribute-group.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "attribute-prefix-lookalike",
+      "capability": "attribute prefix lookalike",
+      "file": "attribute-prefix-lookalike.php",
+      "engineCodes": [
+        "Level1.Core"
+      ],
+      "phpstanIdentifiers": [
+        "constructor.unusedParameter"
+      ]
+    },
+    {
+      "id": "attribute-namespace-lookalike",
+      "capability": "attribute namespace lookalike",
+      "file": "attribute-namespace-lookalike.php",
+      "engineCodes": [
+        "Level1.Core"
+      ],
+      "phpstanIdentifiers": [
+        "constructor.unusedParameter"
+      ]
+    },
+    {
+      "id": "attribute-adjacent-class",
+      "capability": "attribute adjacent class",
+      "file": "attribute-adjacent-class.php",
+      "engineCodes": [
+        "Level1.Core"
+      ],
+      "phpstanIdentifiers": [
+        "constructor.unusedParameter"
+      ]
+    },
+    {
+      "id": "attribute-separate-comment",
+      "capability": "attribute separate comment",
+      "file": "attribute-separate-comment.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
       "id": "branch-defined-variable",
       "capability": "possibly undefined variables after a non-exhaustive branch",
       "file": "branch-defined-variable.php",

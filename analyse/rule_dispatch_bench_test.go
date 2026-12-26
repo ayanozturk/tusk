@@ -1,6 +1,8 @@
 package analyse
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/ayanozturk/tusk/ast"
@@ -66,5 +68,28 @@ func BenchmarkLevel1Core(b *testing.B) {
 	for b.Loop() {
 		ctx := &AnalysisContext{Content: src, Parsed: parsed, Resolver: idx}
 		checkLevel1Core("sample.php", nodes, ctx)
+	}
+}
+
+// Exercise repeated unused-parameter candidates in a single parsed file.
+// Half of the constructors are exempt because their class is an attribute.
+func BenchmarkConstructorAttributes(b *testing.B) {
+	var source strings.Builder
+	source.WriteString("<?php\n")
+	for i := 0; i < 32; i++ {
+		if i%2 == 0 {
+			source.WriteString("#[\\Attribute]\n")
+		}
+		fmt.Fprintf(&source, "class Item%d { public function __construct(string $unused) {} }\n", i)
+	}
+	src := []byte(source.String())
+	nodes, parsed := syntax.ParseAndLower(src)
+	idx := BuildProjectIndex(map[string][]ast.Node{"sample.php": nodes})
+	b.ReportAllocs()
+	for b.Loop() {
+		ctx := &AnalysisContext{Content: src, Parsed: parsed, Resolver: idx}
+		if issues := checkLevel1Core("sample.php", nodes, ctx); len(issues) != 16 {
+			b.Fatalf("expected 16 diagnostics, got %d", len(issues))
+		}
 	}
 }

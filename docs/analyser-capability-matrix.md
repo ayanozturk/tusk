@@ -36,7 +36,7 @@ go run ./cmd/diagnostic-diff --fixtures testdata/diagnostic-differential-level7 
 go run ./cmd/diagnostic-diff --fixtures testdata/diagnostic-differential-level8 --phpstan-bin /absolute/path/to/phpstan --json
 ```
 
-Current executable gates: **127 / 38 / 119 / 58 / 19 / 109 / 30 / 19 / 52** (levels 0–8). These are case counts from the checked-in manifests. The ordinary Go suite uses engine-only mode so it does not silently download or depend on an external analyser. Ranked next coverage work is in `../roadmap.md`.
+Current executable gates: **127 / 46 / 119 / 58 / 19 / 109 / 30 / 19 / 52** (levels 0–8). These are case counts from the checked-in manifests. The ordinary Go suite uses engine-only mode so it does not silently download or depend on an external analyser. Ranked next coverage work is in `../roadmap.md`.
 
 Fixture differential evidence comes from `cmd/diagnostic-diff` against the checked-in packs above. Corpus diagnostic F1 is a separate workload-scoped metric produced by `cmd/phpstan-compat`; its methodology and reporting format are documented in `docs/phpstan-compatibility-metric.md`. The pack gate counts above remain the executable compatibility evidence; corpus F1 indicates diagnostic alignment on a selected project corpus and must not be treated as a substitute for those counts.
 
@@ -160,7 +160,7 @@ Fixture differential evidence comes from `cmd/diagnostic-diff` against the check
 | Arguments passed without a constructor | Partial, differential-gated | `no-constructor-arguments` | `Level1.Core` | `new.noConstructor` | Both levels report arguments when the class has no constructor (`new.noConstructor`); the diagnostic is part of the cumulative baseline. |
 | Unknown `$this` magic methods and properties | Partial, differential-gated | `magic-this-members`, `magic-this-members-clean` | `Level0.Symbols` | `method.notFound`, `property.notFound` | PHPStan suppresses missing members through `__call`/`__get` at level 0 and reports them at level 1. Other receivers are outside this level-1 gate. |
 | Undefined global constants | Partial, differential-gated | `undefined-constant` | `Level1.Core` | `constant.notFound` | Checks known and unknown bare constant reads; namespace/import resolution remains incomplete. |
-| Unused constructor parameters and closure captures | Partial, differential-gated | `constructor-unused-parameter`, `closure-unused-use` | `Level1.Core` | `constructor.unusedParameter`, `closure.unusedUse` | Includes used-parameter, promoted-property, and used-capture controls. |
+| Unused constructor parameters and closure captures | Partial, differential-gated | `constructor-unused-parameter`, `closure-unused-use` | `Level1.Core` | `constructor.unusedParameter`, `closure.unusedUse` | Includes used-parameter, promoted-property, used-capture and attribute-class controls, including imported aliases and namespace lookalikes. |
 | Redundant nullability checks | Partial, differential-gated | `isset-empty-coalesce-types`, `empty-falsey-type` | `Level1.Core` | `isset.variable`, `empty.variable`, `nullCoalesce.variable` | Checks function parameter/PHPDoc types and nullable controls; general expression-flow inference remains partial. |
 | Known symbols without false positives | Partial, differential-gated | `clean-known-symbols` | none | none | The clean fixture covers a declared function and compatible call, not the full false-positive surface. |
 

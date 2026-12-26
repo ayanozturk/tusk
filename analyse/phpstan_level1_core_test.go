@@ -113,3 +113,23 @@ class Service {
 		t.Fatalf("unexpected unused input diagnostics: %+v", core)
 	}
 }
+
+func TestConstructorAttributeIdentityWithoutSource(t *testing.T) {
+	const source = `<?php
+namespace First {
+    use Attribute as Marker;
+    #[Marker]
+    class Exempt { public function __construct(int $value) {} }
+}
+namespace Second {
+    #[\Attribute]
+    class Marker {}
+    #[Marker]
+    class Normal { public function __construct(int $value) {} }
+}`
+	nodes := parseControlFlowPHP(t, source)
+	issues := checkLevel1Core("attributes.php", nodes, &AnalysisContext{})
+	if len(issues) != 1 || issues[0].Line != 11 || !hasIssueContaining(issues, level1CoreCode, `Second\Normal has an unused parameter $value`) {
+		t.Fatalf("unexpected constructor diagnostics: %+v", issues)
+	}
+}

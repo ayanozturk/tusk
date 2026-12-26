@@ -40,7 +40,9 @@ and unknown names against the reference before refreshing expectations.
 
 Reuse the shared method receiver type for discarded throwable getters.
 Measure indexed analysis and level-1 input tracking separately, including
-the cost of checking constructor attributes.
+the cost of checking constructor attributes. Resolve attribute markers from
+declaration siblings using namespace imports. Check the AST-only path and
+benchmark files with multiple constructor diagnostics.
 
 Reuse versioned builtin symbols across project builds, isolate mutable index
 data and dispatch rules from a stable registry snapshot. Validate native
