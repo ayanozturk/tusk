@@ -29,6 +29,8 @@ func (idx *ProjectIndex) indexNodes(filename string, nodes []ast.Node, ft FileTy
 				TemplateBounds:        templateBounds,
 				TemplateVariances:     templateVariances,
 				GenericParents:        genericParents,
+				TypeAliases:           resolvedClassTypeAliases(n.PHPDoc, ft),
+				TypeImports:           resolvedTypeImports(n.PHPDoc, ft),
 				Traits:                traitUsesFromMembers(n.Properties, ft),
 				Kind:                  "class",
 				Final:                 n.Modifiers.HasName("final"),
@@ -42,7 +44,7 @@ func (idx *ProjectIndex) indexNodes(filename string, nodes []ast.Node, ft FileTy
 			name := ft.resolveClassLike(n.Name)
 			templates, templateBounds, genericParents := resolvedGenericMetadata(n.PHPDoc, ft)
 			templateVariances := resolvedTemplateVariances(n.PHPDoc)
-			idx.addClass(filename, ResolvedClass{Name: name, Extends: resolvedList(ft, n.Extends), TemplateParams: templates, TemplateBounds: templateBounds, TemplateVariances: templateVariances, GenericParents: genericParents, Kind: "interface"}, n)
+			idx.addClass(filename, ResolvedClass{Name: name, Extends: resolvedList(ft, n.Extends), TemplateParams: templates, TemplateBounds: templateBounds, TemplateVariances: templateVariances, GenericParents: genericParents, TypeAliases: resolvedClassTypeAliases(n.PHPDoc, ft), TypeImports: resolvedTypeImports(n.PHPDoc, ft), Kind: "interface"}, n)
 			idx.indexInterfaceMembers(filename, name, n.Members, ft, n.PHPDoc, templates)
 		case *ast.TraitNode:
 			if n.Name != nil {
@@ -227,6 +229,7 @@ func (idx *ProjectIndex) indexPromotedProperties(filename, className string, con
 }
 
 func (idx *ProjectIndex) indexClassMembers(filename, className string, properties, methods, constants []ast.Node, ft FileTypeContext, classDoc *ast.PHPDocNode, templateParams []string) {
+	classAliases := phpDocTypeAliasBindings(classDoc)
 	for _, propNode := range properties {
 		switch p := propNode.(type) {
 		case *ast.PropertyNode:
@@ -234,6 +237,9 @@ func (idx *ProjectIndex) indexClassMembers(filename, className string, propertie
 			docType := ""
 			if p.PHPDoc != nil {
 				docType = p.PHPDoc.VarType
+				if docType != "" && len(classAliases) > 0 {
+					docType = expandPHPDocTypeAliases(docType, classAliases)
+				}
 			}
 			callableReturn := callableReturnType(docType, ft)
 			if callableReturn.IsEmpty() {
@@ -573,6 +579,149 @@ func (idx *ProjectIndex) addGlobalConstant(filename, name string) {
 	idx.globalConstantFiles[key] = internString(filename)
 }
 
+func resolvedClassTypeAliases(doc *ast.PHPDocNode, ft FileTypeContext) map[string]string {
+	aliases := phpDocTypeAliasBindings(doc)
+	if len(aliases) == 0 {
+		return nil
+	}
+	resolved := make(map[string]string, len(aliases))
+	for name, target := range aliases {
+		expanded := expandPHPDocTypeAliases(target, aliases)
+		resolved[name] = qualifyPHPDocTypeNames(expanded, ft)
+	}
+	return resolved
+}
+
+func qualifyPHPDocTypeNames(raw string, ft FileTypeContext) string {
+	if raw == "" || (ft.Namespace == "" && len(ft.Aliases) == 0) {
+		return raw
+	}
+	var b strings.Builder
+	b.Grow(len(raw) + 16)
+	braceDepth := 0
+	for i := 0; i < len(raw); {
+		ch := raw[i]
+		if ch == '\'' || ch == '"' {
+			quote := ch
+			start := i
+			i++
+			for i < len(raw) {
+				if raw[i] == '\\' && i+1 < len(raw) {
+					i += 2
+					continue
+				}
+				if raw[i] == quote {
+					i++
+					break
+				}
+				i++
+			}
+			b.WriteString(raw[start:i])
+			continue
+		}
+		if ch == '{' {
+			braceDepth++
+			b.WriteByte(ch)
+			i++
+			continue
+		}
+		if ch == '}' {
+			if braceDepth > 0 {
+				braceDepth--
+			}
+			b.WriteByte(ch)
+			i++
+			continue
+		}
+		if isPHPDocTypeIdentStart(ch) {
+			start := i
+			i++
+			for i < len(raw) && isPHPDocTypeIdentPart(raw[i]) {
+				i++
+			}
+			tok := raw[start:i]
+			if tok[0] == '\\' || isPHPDocTypeKeyword(tok) {
+				b.WriteString(tok)
+				continue
+			}
+			// Skip array-shape keys (`key:` or `key?:`) inside `{...}`.
+			if braceDepth > 0 {
+				j := i
+				for j < len(raw) && (raw[j] == ' ' || raw[j] == '\t') {
+					j++
+				}
+				if j < len(raw) && raw[j] == '?' {
+					j++
+					for j < len(raw) && (raw[j] == ' ' || raw[j] == '\t') {
+						j++
+					}
+				}
+				if j < len(raw) && raw[j] == ':' && (j+1 >= len(raw) || raw[j+1] != ':') {
+					b.WriteString(tok)
+					continue
+				}
+			}
+			// Skip hyphenated pseudo-types like `non-empty-string`, `int-mask-of`.
+			if (start > 0 && raw[start-1] == '-') || (i < len(raw) && raw[i] == '-') {
+				b.WriteString(tok)
+				continue
+			}
+			resolved := strings.TrimPrefix(ft.resolveClassLike(tok), `\`)
+			if resolved != "" {
+				b.WriteByte('\\')
+				b.WriteString(resolved)
+			} else {
+				b.WriteString(tok)
+			}
+			continue
+		}
+		b.WriteByte(ch)
+		i++
+	}
+	return b.String()
+}
+
+func isPHPDocTypeIdentStart(ch byte) bool {
+	return ch == '\\' || ch == '_' || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')
+}
+
+func isPHPDocTypeIdentPart(ch byte) bool {
+	return isPHPDocTypeIdentStart(ch) || (ch >= '0' && ch <= '9')
+}
+
+func isPHPDocTypeKeyword(tok string) bool {
+	switch asciiLowerIdent(tok) {
+	case "int", "integer", "float", "double", "string", "bool", "boolean",
+		"true", "false", "null", "void", "never", "mixed", "object",
+		"array", "list", "iterable", "callable", "scalar", "numeric",
+		"resource", "self", "static", "parent", "max", "min", "is", "not":
+		return true
+	}
+	return false
+}
+
+func resolvedTypeImports(doc *ast.PHPDocNode, ft FileTypeContext) []ResolvedTypeImport {
+	if doc == nil || len(doc.TypeImports) == 0 {
+		return nil
+	}
+	imports := make([]ResolvedTypeImport, 0, len(doc.TypeImports))
+	for _, imp := range doc.TypeImports {
+		from := ft.resolveClassLike(imp.From)
+		if imp.Name == "" || from == "" || imp.LocalName == "" {
+			continue
+		}
+		imports = append(imports, ResolvedTypeImport{
+			Name:      imp.Name,
+			From:      from,
+			LocalName: imp.LocalName,
+		})
+	}
+	if len(imports) == 0 {
+		return nil
+	}
+	return imports
+}
+
 func phpDocTypeAliasBindings(docs ...*ast.PHPDocNode) map[string]string {
 	var bindings map[string]string
 	for _, doc := range docs {
@@ -592,6 +741,127 @@ func phpDocTypeAliasBindings(docs ...*ast.PHPDocNode) map[string]string {
 		}
 	}
 	return bindings
+}
+
+// phpDocTypeAliasBindingsForClass collects local @phpstan-type/@psalm-type
+// bindings along with @phpstan-import-type/@psalm-import-type bindings and
+// inherited class/interface type aliases resolved via ctx.Resolver.
+func phpDocTypeAliasBindingsForClass(class *ast.ClassNode, doc *ast.PHPDocNode, ft FileTypeContext, ctx *AnalysisContext) map[string]string {
+	var classDoc *ast.PHPDocNode
+	if class != nil {
+		classDoc = class.PHPDoc
+	}
+	bindings := phpDocTypeAliasBindings(classDoc, doc)
+	if ctx == nil || ctx.Resolver == nil {
+		return bindings
+	}
+	addBinding := func(name, typ string) {
+		if name == "" || typ == "" {
+			return
+		}
+		if bindings == nil {
+			bindings = make(map[string]string, 4)
+		}
+		if _, exists := bindings[name]; !exists {
+			bindings[name] = typ
+		}
+	}
+	if classDoc != nil && len(classDoc.TypeImports) > 0 {
+		for _, imp := range classDoc.TypeImports {
+			if source, ok := resolveClassView(ctx.Resolver, ft.resolveClassLike(imp.From)); ok {
+				if typ, found := lookupClassTypeAlias(ctx.Resolver, source, imp.Name); found {
+					addBinding(imp.LocalName, typ)
+				}
+			}
+		}
+	}
+	if class != nil && class.Name != "" {
+		if resolved, ok := resolveClassView(ctx.Resolver, ft.resolveClassLike(class.Name)); ok {
+			for _, parentName := range append(append(append([]string(nil), resolved.Extends...), resolved.Implements...), resolved.Traits...) {
+				if parent, ok := resolveClassView(ctx.Resolver, parentName); ok && len(parent.TypeAliases) > 0 {
+					for name, typ := range parent.TypeAliases {
+						addBinding(name, typ)
+					}
+				}
+			}
+		}
+	}
+	return bindings
+}
+
+func lookupClassTypeAlias(resolver SymbolResolver, class ResolvedClass, aliasName string) (string, bool) {
+	if typ, ok := class.TypeAliases[aliasName]; ok && typ != "" {
+		return typ, true
+	}
+	if resolver == nil {
+		return "", false
+	}
+	for _, imp := range class.TypeImports {
+		if imp.LocalName == aliasName {
+			if source, ok := resolveClassView(resolver, imp.From); ok {
+				if typ, ok := source.TypeAliases[imp.Name]; ok && typ != "" {
+					return typ, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+// expandResolvedClassTypeAliases expands any imported or inherited PHPDoc type
+// aliases that remained qualified in an indexed method/property type because
+// the source class was indexed in a different file.
+func expandResolvedClassTypeAliases(resolver SymbolResolver, declaringClass, raw string) string {
+	if resolver == nil || declaringClass == "" || raw == "" {
+		return raw
+	}
+	cls, ok := resolveClassView(resolver, declaringClass)
+	if !ok {
+		return raw
+	}
+	hasImports := len(cls.TypeImports) > 0
+	var aliases map[string]string
+	namespacePrefix := ""
+	if idx := strings.LastIndex(cls.Name, `\`); idx >= 0 {
+		namespacePrefix = cls.Name[:idx+1]
+	}
+	addAlias := func(localName, typ string) {
+		if localName == "" || typ == "" {
+			return
+		}
+		if aliases == nil {
+			aliases = make(map[string]string, 4)
+		}
+		if _, exists := aliases[localName]; !exists {
+			aliases[localName] = typ
+		}
+		if namespacePrefix != "" {
+			qualified := namespacePrefix + localName
+			if _, exists := aliases[qualified]; !exists {
+				aliases[qualified] = typ
+			}
+		}
+	}
+	if hasImports {
+		for _, imp := range cls.TypeImports {
+			if source, ok := resolveClassView(resolver, imp.From); ok {
+				if typ, found := lookupClassTypeAlias(resolver, source, imp.Name); found {
+					addAlias(imp.LocalName, typ)
+				}
+			}
+		}
+	}
+	for _, parentName := range cls.Extends {
+		if parent, ok := resolveClassView(resolver, parentName); ok && len(parent.TypeAliases) > 0 {
+			for name, typ := range parent.TypeAliases {
+				addAlias(name, typ)
+			}
+		}
+	}
+	if len(aliases) == 0 {
+		return raw
+	}
+	return expandPHPDocTypeAliases(raw, aliases)
 }
 
 func methodFromFunction(filename, className string, fn *ast.FunctionNode, ft FileTypeContext, classDoc *ast.PHPDocNode, templateParams []string) ResolvedMethod {

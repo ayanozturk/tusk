@@ -14,6 +14,7 @@ type PHPDocNode struct {
 	VarName            string
 	Templates          []PHPDocTemplate
 	TypeAliases        []PHPDocTypeAlias
+	TypeImports        []PHPDocTypeImport
 	Extends            []PHPDocTypeReference
 	Implements         []PHPDocTypeReference
 	Deprecated         bool
@@ -37,6 +38,14 @@ type PHPDocTemplate struct {
 type PHPDocTypeAlias struct {
 	Name string
 	Type string
+}
+
+// PHPDocTypeImport describes an imported type alias such as
+// @phpstan-import-type AutoloadRules from PackageInterface [as Rules].
+type PHPDocTypeImport struct {
+	Name      string
+	From      string
+	LocalName string
 }
 
 // PHPDocTypeReference describes a generic inheritance annotation such as
@@ -81,6 +90,10 @@ func ParsePHPDoc(rawContent string) *PHPDocNode {
 	lines := logicalPHPDocLines(content)
 	var descriptionLines []string
 	var inDescription = true
+	var varPriority uint8
+	var returnPriority uint8
+	var paramPrioBuf [8]uint8
+	paramPrios := paramPrioBuf[:0]
 
 	for _, line := range lines {
 		// Parse the leading @tag at most once per line. The previous
@@ -94,26 +107,33 @@ func ParsePHPDoc(rawContent string) *PHPDocNode {
 				typeName, remainder := splitPHPDocParamTypeAndRest(value)
 				name, desc, hasName := firstFieldRest(remainder)
 				if typeName != "" && hasName {
-					prefer := IsTemplateBindingParamType(typeName)
-					if !prefer && tag != "param" {
-						break
-					}
-					upsertPHPDocParam(phpdoc, PHPDocParam{
+					paramPrios = upsertPHPDocParam(phpdoc, paramPrios, PHPDocParam{
 						Type:        typeName,
 						Name:        strings.TrimPrefix(name, "$"),
 						Description: desc,
-					}, prefer)
+					}, phpDocTagPriority(tag))
 				}
 			case isPHPDocReturnTag(tag):
 				returnType, _ := splitPHPDocTypeAndRest(value)
-				if phpdoc.ReturnType == "" || isTemplateUnionReturnType(returnType) {
-					phpdoc.ReturnType = returnType
+				if strings.TrimSpace(strings.TrimPrefix(returnType, "?")) != "" {
+					prio := phpDocTagPriority(tag)
+					if phpdoc.ReturnType == "" || prio > returnPriority || (prio == returnPriority && isTemplateUnionReturnType(returnType)) {
+						phpdoc.ReturnType = returnType
+						returnPriority = prio
+					}
 				}
-			case tag == "var":
-				var remainder string
-				phpdoc.VarType, remainder = splitPHPDocTypeAndRest(value)
-				if name, _, ok := firstFieldRest(remainder); ok && strings.HasPrefix(name, "$") {
-					phpdoc.VarName = strings.TrimPrefix(name, "$")
+			case isPHPDocVarTag(tag):
+				prio := phpDocTagPriority(tag)
+				if prio >= varPriority {
+					var remainder string
+					varType, remainder := splitPHPDocTypeAndRest(value)
+					if strings.TrimSpace(strings.TrimPrefix(varType, "?")) != "" {
+						phpdoc.VarType = varType
+						varPriority = prio
+						if name, _, ok := firstFieldRest(remainder); ok && strings.HasPrefix(name, "$") {
+							phpdoc.VarName = strings.TrimPrefix(name, "$")
+						}
+					}
 				}
 			case isTemplateTag(tag):
 				if template, ok := parsePHPDocTemplate(tag, value); ok {
@@ -122,6 +142,10 @@ func ParsePHPDoc(rawContent string) *PHPDocNode {
 			case isTypeAliasTag(tag):
 				if alias, ok := parsePHPDocTypeAlias(value); ok {
 					phpdoc.TypeAliases = append(phpdoc.TypeAliases, alias)
+				}
+			case isTypeImportTag(tag):
+				if imp, ok := parsePHPDocTypeImport(value); ok {
+					phpdoc.TypeImports = append(phpdoc.TypeImports, imp)
 				}
 			case isExtendsTag(tag):
 				if ref, ok := parsePHPDocTypeReference(value); ok {
@@ -158,18 +182,41 @@ func ParsePHPDoc(rawContent string) *PHPDocNode {
 }
 
 func logicalPHPDocLines(content string) []string {
-	physical := strings.Split(content, "\n")
-	lines := make([]string, 0, len(physical))
-	for index := 0; index < len(physical); index++ {
-		line := strings.TrimSpace(physical[index])
+	lineCount := strings.Count(content, "\n") + 1
+	lines := make([]string, 0, lineCount)
+	rest := content
+	hasMore := true
+	nextLine := func() (string, bool) {
+		if !hasMore {
+			return "", false
+		}
+		if idx := strings.IndexByte(rest, '\n'); idx >= 0 {
+			raw := rest[:idx]
+			rest = rest[idx+1:]
+			return raw, true
+		}
+		raw := rest
+		rest = ""
+		hasMore = false
+		return raw, true
+	}
+	for {
+		raw, ok := nextLine()
+		if !ok {
+			break
+		}
+		line := strings.TrimSpace(raw)
 		if strings.HasPrefix(line, "*") {
 			line = strings.TrimSpace(line[1:])
 		}
 		combined := line
 		joinType := phpDocLineStartsTypeTag(line)
-		for joinType && phpDocTypeDelimiterDepth(combined) > 0 && index+1 < len(physical) {
-			index++
-			continuation := strings.TrimSpace(physical[index])
+		for joinType && phpDocTypeDelimiterDepth(combined) > 0 {
+			contRaw, contOK := nextLine()
+			if !contOK {
+				break
+			}
+			continuation := strings.TrimSpace(contRaw)
 			if strings.HasPrefix(continuation, "*") {
 				continuation = strings.TrimSpace(continuation[1:])
 			}
@@ -221,7 +268,7 @@ func phpDocLineStartsTypeTag(line string) bool {
 	if !ok {
 		return false
 	}
-	return isPHPDocParamTag(tag) || isPHPDocReturnTag(tag) || tag == "var" || isTypeAliasTag(tag) || isExtendsTag(tag) || isImplementsTag(tag)
+	return isPHPDocParamTag(tag) || isPHPDocReturnTag(tag) || isPHPDocVarTag(tag) || isTypeAliasTag(tag) || isExtendsTag(tag) || isImplementsTag(tag)
 }
 
 func phpDocTypeDelimiterDepth(value string) int {
@@ -414,20 +461,42 @@ func isPHPDocReturnTag(tag string) bool {
 	}
 }
 
-func upsertPHPDocParam(phpdoc *PHPDocNode, param PHPDocParam, preferTemplates bool) {
+func isPHPDocVarTag(tag string) bool {
+	switch tag {
+	case "var", "phpstan-var", "psalm-var":
+		return true
+	default:
+		return false
+	}
+}
+
+func phpDocTagPriority(tag string) uint8 {
+	switch tag {
+	case "phpstan-param", "phpstan-return", "phpstan-var":
+		return 3
+	case "psalm-param", "psalm-return", "psalm-var":
+		return 2
+	default:
+		return 1
+	}
+}
+
+func upsertPHPDocParam(phpdoc *PHPDocNode, priorities []uint8, param PHPDocParam, prio uint8) []uint8 {
 	if phpdoc == nil {
-		return
+		return priorities
 	}
 	for i, existing := range phpdoc.Params {
 		if existing.Name != param.Name {
 			continue
 		}
-		if preferTemplates {
+		if prio > priorities[i] || (prio == priorities[i] && IsTemplateBindingParamType(param.Type)) {
 			phpdoc.Params[i] = param
+			priorities[i] = prio
 		}
-		return
+		return priorities
 	}
 	phpdoc.Params = append(phpdoc.Params, param)
+	return append(priorities, prio)
 }
 
 func IsTemplateBindingParamType(typ string) bool {
@@ -529,6 +598,32 @@ func isTypeAliasTag(tag string) bool {
 	default:
 		return false
 	}
+}
+
+func isTypeImportTag(tag string) bool {
+	switch tag {
+	case "phpstan-import-type", "psalm-import-type":
+		return true
+	default:
+		return false
+	}
+}
+
+func parsePHPDocTypeImport(value string) (PHPDocTypeImport, bool) {
+	parts := strings.Fields(value)
+	if len(parts) < 3 || !strings.EqualFold(parts[1], "from") {
+		return PHPDocTypeImport{}, false
+	}
+	name := strings.TrimSpace(parts[0])
+	from := strings.TrimSpace(parts[2])
+	if name == "" || from == "" {
+		return PHPDocTypeImport{}, false
+	}
+	localName := name
+	if len(parts) >= 5 && strings.EqualFold(parts[3], "as") && strings.TrimSpace(parts[4]) != "" {
+		localName = strings.TrimSpace(parts[4])
+	}
+	return PHPDocTypeImport{Name: name, From: from, LocalName: localName}, true
 }
 
 func parsePHPDocTypeAlias(value string) (PHPDocTypeAlias, bool) {

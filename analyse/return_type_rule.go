@@ -180,7 +180,7 @@ func (r *ReturnTypeRule) CheckFunctionReturnType(fn *ast.FunctionNode, class *as
 }
 
 func (r *ReturnTypeRule) checkFunctionReturnType(filename string, fn *ast.FunctionNode, class *ast.ClassNode, typeCtx FileTypeContext, ctx *AnalysisContext) []error {
-	declaredType := declaredFunctionReturnTypeInClass(fn, class, typeCtx)
+	declaredType := declaredFunctionReturnTypeInClassWithContext(fn, class, typeCtx, ctx)
 	if declaredType.IsEmpty() {
 		return nil // no declared return type, nothing to check
 	}
@@ -1530,6 +1530,10 @@ func declaredFunctionReturnType(fn *ast.FunctionNode, typeCtx FileTypeContext) T
 }
 
 func declaredFunctionReturnTypeInClass(fn *ast.FunctionNode, class *ast.ClassNode, typeCtx FileTypeContext) Type {
+	return declaredFunctionReturnTypeInClassWithContext(fn, class, typeCtx, nil)
+}
+
+func declaredFunctionReturnTypeInClassWithContext(fn *ast.FunctionNode, class *ast.ClassNode, typeCtx FileTypeContext, ctx *AnalysisContext) Type {
 	if fn == nil {
 		return EmptyType()
 	}
@@ -1547,11 +1551,7 @@ func declaredFunctionReturnTypeInClass(fn *ast.FunctionNode, class *ast.ClassNod
 	}
 	if fn.PHPDoc != nil && fn.PHPDoc.ReturnType != "" {
 		raw := collapsePHPDocConditionalType(fn.PHPDoc.ReturnType, native)
-		var classDoc *ast.PHPDocNode
-		if class != nil {
-			classDoc = class.PHPDoc
-		}
-		raw = expandPHPDocTypeAliases(raw, phpDocTypeAliasBindings(classDoc, fn.PHPDoc))
+		raw = expandPHPDocTypeAliases(raw, phpDocTypeAliasBindingsForClass(class, fn.PHPDoc, typeCtx, ctx))
 		if indexed, ok := resolvePHPDocIndexedTypes(raw, typeCtx); ok {
 			raw = indexed
 		}
@@ -1582,14 +1582,10 @@ func newFunctionScope(class *ast.ClassNode, fn *ast.FunctionNode, typeCtx FileTy
 }
 
 func newFunctionScopeWithContext(ctx *AnalysisContext, class *ast.ClassNode, fn *ast.FunctionNode, typeCtx FileTypeContext) *functionScope {
-	var classDoc *ast.PHPDocNode
-	if class != nil {
-		classDoc = class.PHPDoc
-	}
 	scope := &functionScope{
 		functionScopeContext: &functionScopeContext{
 			typeCtx:                 typeCtx,
-			typeAliases:             phpDocTypeAliasBindings(classDoc, fn.PHPDoc),
+			typeAliases:             phpDocTypeAliasBindingsForClass(class, fn.PHPDoc, typeCtx, ctx),
 			propertyDecls:           make(map[string]Type),
 			methods:                 make(map[string]ResolvedMethod),
 			methodReturns:           make(map[string]Type),
@@ -1753,10 +1749,14 @@ func localTemplateBounds(class *ast.ClassNode, fn *ast.FunctionNode, typeCtx Fil
 }
 
 func buildClassScopeData(class *ast.ClassNode, typeCtx FileTypeContext) classScopeData {
-	return buildClassScopeDataWithSeen(class, typeCtx, map[string]struct{}{})
+	return buildClassScopeDataWithSeen(nil, class, typeCtx, map[string]struct{}{})
 }
 
-func buildClassScopeDataWithSeen(class *ast.ClassNode, typeCtx FileTypeContext, seen map[string]struct{}) classScopeData {
+func buildClassScopeDataWithContext(ctx *AnalysisContext, class *ast.ClassNode, typeCtx FileTypeContext) classScopeData {
+	return buildClassScopeDataWithSeen(ctx, class, typeCtx, map[string]struct{}{})
+}
+
+func buildClassScopeDataWithSeen(ctx *AnalysisContext, class *ast.ClassNode, typeCtx FileTypeContext, seen map[string]struct{}) classScopeData {
 	data := classScopeData{
 		className:               typeCtx.resolveClassLike(class.Name),
 		propertyDecls:           make(map[string]Type),
@@ -1776,7 +1776,7 @@ func buildClassScopeDataWithSeen(class *ast.ClassNode, typeCtx FileTypeContext, 
 	if class.Extends != "" {
 		parentName := typeCtx.resolveClassLike(class.Extends)
 		if parent, ok := typeCtx.ClassNodes[asciiLowerIdent(strings.TrimPrefix(parentName, `\`))]; ok {
-			parentData := buildClassScopeDataWithSeen(parent, typeCtx, seen)
+			parentData := buildClassScopeDataWithSeen(ctx, parent, typeCtx, seen)
 			mergeClassScopeData(&data, parentData)
 		}
 	}
@@ -1795,6 +1795,7 @@ func buildClassScopeDataWithSeen(class *ast.ClassNode, typeCtx FileTypeContext, 
 		propertiesOwned: true,
 	}
 
+	classAliases := phpDocTypeAliasBindingsForClass(class, nil, typeCtx, ctx)
 	for _, propertyNode := range class.Properties {
 		property, ok := propertyNode.(*ast.PropertyNode)
 		if !ok {
@@ -1802,20 +1803,24 @@ func buildClassScopeDataWithSeen(class *ast.ClassNode, typeCtx FileTypeContext, 
 		}
 		propertyType := TypeFromAST(property.TypeHint, typeCtx)
 		if property.PHPDoc != nil && property.PHPDoc.VarType != "" {
-			if fields := parseArrayShapeFields(property.PHPDoc.VarType, typeCtx); len(fields) > 0 {
+			rawVarType := expandPHPDocTypeAliases(property.PHPDoc.VarType, classAliases)
+			if len(property.PHPDoc.TypeAliases) > 0 {
+				rawVarType = expandPHPDocTypeAliases(rawVarType, phpDocTypeAliasBindings(property.PHPDoc))
+			}
+			if fields := parseArrayShapeFields(rawVarType, typeCtx); len(fields) > 0 {
 				data.propertyArrayShapes[property.Name] = fields
 			}
-			if callableReturn := callableReturnType(property.PHPDoc.VarType, typeCtx); !callableReturn.IsEmpty() {
+			if callableReturn := callableReturnType(rawVarType, typeCtx); !callableReturn.IsEmpty() {
 				propertyType = ParseType("callable")
 				data.propertyCallableReturns[property.Name] = callableReturn
 			} else {
 				propertyTemplates := phpDocTemplateNames(class, nil)
 				documented := ParseType(normalizeTemplateAwareType(
-					property.PHPDoc.VarType,
+					rawVarType,
 					typeCtx,
 					propertyTemplates,
 				))
-				documentedTemplate := asciiLowerIdent(strings.TrimSpace(property.PHPDoc.VarType))
+				documentedTemplate := asciiLowerIdent(strings.TrimSpace(rawVarType))
 				_, isBareTemplate := propertyTemplates[documentedTemplate]
 				if phpDocRefinesNativeType(documented, propertyType) ||
 					phpDocGenericRefinesNativeType(documented, propertyType) ||
@@ -1840,7 +1845,7 @@ func buildClassScopeDataWithSeen(class *ast.ClassNode, typeCtx FileTypeContext, 
 		if !ok {
 			continue
 		}
-		methodType := declaredFunctionReturnTypeInClass(method, class, typeCtx)
+		methodType := declaredFunctionReturnTypeInClassWithContext(method, class, typeCtx, ctx)
 		conditionalReturn := ""
 		if method.PHPDoc != nil {
 			if _, conditional := parsePHPDocConditionalType(method.PHPDoc.ReturnType); conditional {
@@ -3009,7 +3014,7 @@ func inferPropertyFetchType(node *ast.PropertyFetchNode, scope *functionScope, c
 		}
 		if ctx != nil && ctx.Resolver != nil && scope.className != "" {
 			if property, ok := ctx.Resolver.ResolveProperty(scope.className, node.Property); ok {
-				return ParseType(property.Type)
+				return ParseType(expandResolvedClassTypeAliases(ctx.Resolver, property.DeclaringClass, property.Type))
 			}
 		}
 	}
@@ -3034,7 +3039,7 @@ func inferPropertyFetchType(node *ast.PropertyFetchNode, scope *functionScope, c
 	}
 	if ctx != nil && ctx.Resolver != nil {
 		if property, ok := ctx.Resolver.ResolveProperty(className, node.Property); ok {
-			return ParseType(property.Type)
+			return ParseType(expandResolvedClassTypeAliases(ctx.Resolver, property.DeclaringClass, property.Type))
 		}
 	}
 	return MixedType()

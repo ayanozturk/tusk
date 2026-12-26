@@ -152,12 +152,22 @@ type ResolvedClass struct {
 	TemplateBounds        []string
 	TemplateVariances     []GenericVariance
 	GenericParents        []ResolvedGenericParent
+	TypeAliases           map[string]string    `json:",omitempty"`
+	TypeImports           []ResolvedTypeImport `json:",omitempty"`
 	Traits                []string
 	Kind                  string
 	Final                 bool
 	Abstract              bool
 	Readonly              bool
 	ConsistentConstructor bool
+}
+
+// ResolvedTypeImport records a class-level @phpstan-import-type or
+// @psalm-import-type declaration with its resolved source class name.
+type ResolvedTypeImport struct {
+	Name      string
+	From      string
+	LocalName string
 }
 
 // ResolvedGenericParent binds a class-like inheritance target to the type
@@ -417,7 +427,7 @@ func analysisClassScopeData(ctx *AnalysisContext, class *ast.ClassNode, typeCtx 
 	if data, ok := ctx.classScopeByNode[class]; ok {
 		return data
 	}
-	data := buildClassScopeData(class, typeCtx)
+	data := buildClassScopeDataWithContext(ctx, class, typeCtx)
 	ctx.classScopeByNode[class] = data
 	return data
 }

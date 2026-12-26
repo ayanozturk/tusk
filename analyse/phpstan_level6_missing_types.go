@@ -41,16 +41,15 @@ func appendMissingTypeIssuesOnNode(filename string, node ast.Node, class *ast.Cl
 			*issues = append(*issues, issueSpan(filename, n, level6MissingPropertyCode, fmt.Sprintf("Property $%s has no type specified.", n.Name)))
 			return
 		}
+		if aliases := phpDocTypeAliasBindingsForClass(class, n.PHPDoc, ft, ctx); len(aliases) > 0 {
+			raw = expandPHPDocTypeAliases(raw, aliases)
+		}
 		appendMissingTypeIssues(filename, n, raw, ft, ctx, issues)
 	}
 }
 
 func appendCallableMissingTypeIssues(filename string, declaration ast.Node, name string, isMethod bool, params []ast.Node, nativeReturn string, doc *ast.PHPDocNode, class *ast.ClassNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
-	var classDoc *ast.PHPDocNode
-	if class != nil {
-		classDoc = class.PHPDoc
-	}
-	aliases := phpDocTypeAliasBindings(classDoc, doc)
+	aliases := phpDocTypeAliasBindingsForClass(class, doc, ft, ctx)
 	var inherited []ResolvedMethod
 	inheritedLoaded := false
 	loadInherited := func() []ResolvedMethod {
@@ -79,8 +78,26 @@ func appendCallableMissingTypeIssues(filename string, declaration ast.Node, name
 			hasDocumentedType = true
 		}
 		if !hasDocumentedType && typeHasMissingDeclaration(raw, ft, ctx) {
+			isCtor := strings.EqualFold(name, "__construct")
 			for _, contract := range loadInherited() {
-				if paramIndex < len(contract.Params) && typeSuppliesMissingDeclarationDetail(contract.Params[paramIndex].Type) {
+				var inheritedParam ResolvedParam
+				var found bool
+				if isCtor {
+					for _, candidate := range contract.Params {
+						if candidate.Name == param.Name {
+							inheritedParam = candidate
+							found = true
+							break
+						}
+					}
+				} else if paramIndex < len(contract.Params) {
+					inheritedParam = contract.Params[paramIndex]
+					found = true
+				}
+				if !found {
+					continue
+				}
+				if inheritedParamSatisfiesMissingDeclaration(raw, inheritedParam, ft, ctx) {
 					inheritsDetailedType = true
 					break
 				}
@@ -90,7 +107,9 @@ func appendCallableMissingTypeIssues(filename string, declaration ast.Node, name
 			*issues = append(*issues, issueSpan(filename, param, level6MissingParameterCode, fmt.Sprintf("Parameter $%s has no type specified.", param.Name)))
 			continue
 		}
-		raw = expandPHPDocTypeAliases(raw, aliases)
+		if len(aliases) > 0 {
+			raw = expandPHPDocTypeAliases(raw, aliases)
+		}
 		if !inheritsDetailedType {
 			appendMissingTypeIssues(filename, param, raw, ft, ctx, issues)
 		}
@@ -102,7 +121,7 @@ func appendCallableMissingTypeIssues(filename string, declaration ast.Node, name
 		rawReturn = doc.ReturnType
 	} else if typeHasMissingDeclaration(rawReturn, ft, ctx) && !(rawReturn == "" && isMethod && isReturnTypeExemptMethod(name)) {
 		for _, contract := range loadInherited() {
-			if typeSuppliesMissingDeclarationDetail(contract.ReturnType) {
+			if inheritedReturnSatisfiesMissingDeclaration(rawReturn, contract.ReturnType, ft, ctx) {
 				inheritsDetailedReturn = true
 				break
 			}
@@ -112,10 +131,38 @@ func appendCallableMissingTypeIssues(filename string, declaration ast.Node, name
 		*issues = append(*issues, issueSpan(filename, declaration, level6MissingReturnCode, fmt.Sprintf("Function or method %s has no return type specified.", name)))
 		return
 	}
-	rawReturn = expandPHPDocTypeAliases(rawReturn, aliases)
+	if len(aliases) > 0 {
+		rawReturn = expandPHPDocTypeAliases(rawReturn, aliases)
+	}
 	if !inheritsDetailedReturn {
 		appendMissingTypeIssues(filename, declaration, rawReturn, ft, ctx, issues)
 	}
+}
+
+func inheritedParamSatisfiesMissingDeclaration(raw string, inherited ResolvedParam, ft FileTypeContext, ctx *AnalysisContext) bool {
+	if inherited.Type == "" {
+		return false
+	}
+	if raw == "" {
+		// PHPStan inherits parent/interface PHPDoc @param types onto untyped
+		// child parameters, but does not inherit native-only parameter types
+		// when a child widens the parameter by omitting its native type.
+		if inherited.NativeType != "" && inherited.NativeType != "mixed" && inherited.NativeType == inherited.Type {
+			return false
+		}
+		return typeSuppliesMissingDeclarationDetail(inherited.Type) || !typeHasMissingDeclaration(inherited.Type, ft, ctx)
+	}
+	return typeSuppliesMissingDeclarationDetail(inherited.Type)
+}
+
+func inheritedReturnSatisfiesMissingDeclaration(rawReturn, inheritedReturn string, ft FileTypeContext, ctx *AnalysisContext) bool {
+	if inheritedReturn == "" {
+		return false
+	}
+	if rawReturn == "" {
+		return typeSuppliesMissingDeclarationDetail(inheritedReturn) || !typeHasMissingDeclaration(inheritedReturn, ft, ctx)
+	}
+	return typeSuppliesMissingDeclarationDetail(inheritedReturn)
 }
 
 func inheritedMethodContracts(class *ast.ClassNode, methodName string, ft FileTypeContext, ctx *AnalysisContext) []ResolvedMethod {
@@ -133,6 +180,9 @@ func inheritedMethodContracts(class *ast.ClassNode, methodName string, ft FileTy
 		queue = append(queue, resolvedList(ft, optionalList(class.Extends))...)
 		queue = append(queue, resolvedList(ft, class.Implements)...)
 		queue = append(queue, traitUsesFromMembers(class.Properties, ft)...)
+	}
+	if len(queue) == 0 {
+		return nil
 	}
 	seen := make(map[string]struct{}, len(queue))
 	var contracts []ResolvedMethod

@@ -525,3 +525,50 @@ class NestedType {}
 		t.Fatal("a nested generic subtype beyond the recursion limit should stop conservatively")
 	}
 }
+
+func TestLevel2PHPDocImportedTypeAliasesAndConditionalParam(t *testing.T) {
+	const source = `<?php
+namespace Source {
+    class Target {}
+
+    /**
+     * @phpstan-type Payload array{target: Target}
+     */
+    class Base {}
+}
+
+namespace Consumer {
+    use Source\Base;
+    use Source\Target;
+
+    /**
+     * @phpstan-import-type Payload from Base as ImportedPayload
+     */
+    class ConsumerClass extends Base {
+        /** @var ImportedPayload */
+        public array $imported = [];
+
+        /** @var Payload */
+        public array $inherited = [];
+
+        /**
+         * @phpstan-param ($flag is true ? null : Target) $target
+         */
+        public function conditionalParam(bool $flag, ?Target $target = null): void {}
+
+        /**
+         * @phpstan-param ImportedPayload $bad
+         */
+        public function badNative(int $bad): void {}
+    }
+}
+`
+	issues := runAnalysisLevelOnFiles(t, map[string]string{"test.php": source}, 2)
+	if got := filterIssuesByCode(issues, level2PHPDocClassCode); len(got) != 0 {
+		t.Fatalf("expected no Level2.PHPDocClass issues for imported/inherited aliases, got %#v", got)
+	}
+	paramIssues := filterIssuesByCode(issues, level2PHPDocParamTypeCode)
+	if len(paramIssues) != 1 {
+		t.Fatalf("expected exactly 1 Level2.PHPDocParamType issue on badNative, got %#v", paramIssues)
+	}
+}

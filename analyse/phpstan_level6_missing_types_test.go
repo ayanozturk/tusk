@@ -385,3 +385,136 @@ class Widget {
 		t.Fatalf("expected diagnostic span to stay on the signature line (3), got EndLine %d spanning into the body: %#v", issue.EndLine, issue)
 	}
 }
+
+func TestLevel6InheritedPHPDocSignaturesAndConstructorNameMatching(t *testing.T) {
+	const source = `<?php
+interface GreeterContract {
+    /**
+     * @param string $name
+     * @return string
+     */
+    public function greet($name);
+
+    public function nativeOnly(int $count): int;
+}
+
+class BaseWorker {
+    /**
+     * @param string $label
+     * @param int $retries
+     */
+    public function __construct($label, $retries) {}
+}
+
+class CleanChild extends BaseWorker implements GreeterContract {
+    public function __construct($retries, $label) {
+        parent::__construct($label, $retries);
+    }
+
+    public function greet($name) {
+        return $name;
+    }
+
+    public function nativeOnly(int $count): int {
+        return $count;
+    }
+}
+
+class FailingChild implements GreeterContract {
+    public function greet($name) {
+        return $name;
+    }
+
+    public function nativeOnly($count): int {
+        return (int) $count;
+    }
+
+    public function uninherited($value) {
+        return $value;
+    }
+}
+`
+	issues := runAnalysisLevelOnFiles(t, map[string]string{"test.php": source}, 6)
+	missingParams := filterIssuesByCode(issues, level6MissingParameterCode)
+	missingReturns := filterIssuesByCode(issues, level6MissingReturnCode)
+	if len(missingParams) != 2 {
+		t.Fatalf("expected 2 missing parameter issues (nativeOnly widening + uninherited), got %#v", missingParams)
+	}
+	if len(missingReturns) != 1 {
+		t.Fatalf("expected 1 missing return issue (uninherited), got %#v", missingReturns)
+	}
+}
+
+func TestLevel6AndLevel8PHPStanVarPrecedenceAndImportedTypeAliases(t *testing.T) {
+	files := map[string]string{
+		"models.php": `<?php
+namespace Models;
+class Entry {}
+`,
+		"contract.php": `<?php
+namespace Contracts;
+use Models\Entry;
+
+/**
+ * @phpstan-type EntryMap array{entry: Entry, tags: list<string>}
+ */
+interface RegistryContract {
+    /** @return EntryMap */
+    public function getMap(): array;
+}
+`,
+		"impl.php": `<?php
+namespace Impl;
+use Contracts\RegistryContract;
+use Models\Entry;
+
+/**
+ * @phpstan-import-type EntryMap from RegistryContract as LocalMap
+ */
+class Registry implements RegistryContract {
+    /**
+     * @var array
+     * @phpstan-var LocalMap
+     */
+    private $map;
+
+    /**
+     * @param array $map
+     * @phpstan-param LocalMap $map
+     */
+    public function __construct(array $map) {
+        $this->map = $map;
+    }
+
+    public function getMap(): array {
+        return $this->map;
+    }
+
+    /**
+     * @phpstan-param LocalMap $map
+     */
+    public function accept(array $map): void {
+        $this->map = $map;
+    }
+}
+
+function runValid(Registry $r, Entry $e): void {
+    $r->accept(['entry' => $e, 'tags' => ['a']]);
+}
+
+function runInvalid(Registry $r): void {
+    $r->accept('not-an-array');
+}
+`,
+	}
+	issues := runAnalysisLevelOnFiles(t, files, 8)
+	for _, code := range []string{level2PHPDocClassCode, level6MissingIterableTypeCode, level6MissingPropertyCode, level6MissingParameterCode, level6MissingReturnCode} {
+		if got := filterIssuesByCode(issues, code); len(got) != 0 {
+			t.Fatalf("expected no %s issues for @phpstan-var/@phpstan-import-type, got %#v", code, got)
+		}
+	}
+	argIssues := filterIssuesByCode(issues, "A.ARG.TYPE")
+	if len(argIssues) != 1 {
+		t.Fatalf("expected 1 A.ARG.TYPE issue on runInvalid, got %#v", argIssues)
+	}
+}

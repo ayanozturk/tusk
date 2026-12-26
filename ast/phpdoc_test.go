@@ -325,15 +325,15 @@ func TestParsePHPDocPrefersPhpstanParamAndReturn(t *testing.T) {
 	}
 }
 
-func TestParsePHPDocKeepsCallableParamOverGenericClosure(t *testing.T) {
+func TestParsePHPDocPrefersPHPStanParamOverStandardParam(t *testing.T) {
 	doc := ParsePHPDoc(`/**
  * @param Closure $p
  * @phpstan-param Closure(T, int|string):bool $p
  * @return Collection
  */
 `)
-	if got := doc.GetParamTypeFromPHPDoc("p"); got != "Closure" {
-		t.Fatalf("expected documented Closure to stay, got %q", got)
+	if got := doc.GetParamTypeFromPHPDoc("p"); got != "Closure(T, int|string):bool" {
+		t.Fatalf("expected phpstan-param to override @param, got %q", got)
 	}
 	if doc.ReturnType != "Collection" {
 		t.Fatalf("expected @return Collection, got %q", doc.ReturnType)
@@ -401,5 +401,43 @@ func TestLogicalPHPDocLinesPreserveCompoundTagBoundaries(t *testing.T) {
 		if got := logicalPHPDocLines(tt.input); !slices.Equal(got, tt.want) {
 			t.Errorf("logicalPHPDocLines(%q) = %q, want %q", tt.input, got, tt.want)
 		}
+	}
+}
+
+func TestParsePHPDocTagPrecedenceAndTypeImports(t *testing.T) {
+	doc := ParsePHPDoc(`/**
+ * @phpstan-import-type Payload from SourceClass
+ * @psalm-import-type Item from OtherClass as LocalItem
+ * @var array
+ * @psalm-var array<string, mixed>
+ * @phpstan-var array{
+ *   id: int,
+ *   name: string
+ * }
+ * @param mixed $data
+ * @psalm-param array<string, mixed> $data
+ * @phpstan-param Payload $data
+ * @return mixed
+ * @psalm-return array<int, LocalItem>
+ * @phpstan-return list<LocalItem>
+ */`)
+
+	if doc.VarType != "array{ id: int, name: string }" {
+		t.Fatalf("expected @phpstan-var to win over @psalm-var and @var, got %q", doc.VarType)
+	}
+	if got := doc.GetParamTypeFromPHPDoc("data"); got != "Payload" {
+		t.Fatalf("expected @phpstan-param to win over @psalm-param and @param, got %q", got)
+	}
+	if doc.ReturnType != "list<LocalItem>" {
+		t.Fatalf("expected @phpstan-return to win over @psalm-return and @return, got %q", doc.ReturnType)
+	}
+	if len(doc.TypeImports) != 2 {
+		t.Fatalf("expected 2 type imports, got %#v", doc.TypeImports)
+	}
+	if doc.TypeImports[0] != (PHPDocTypeImport{Name: "Payload", From: "SourceClass", LocalName: "Payload"}) {
+		t.Fatalf("unexpected first type import: %#v", doc.TypeImports[0])
+	}
+	if doc.TypeImports[1] != (PHPDocTypeImport{Name: "Item", From: "OtherClass", LocalName: "LocalItem"}) {
+		t.Fatalf("unexpected second type import: %#v", doc.TypeImports[1])
 	}
 }

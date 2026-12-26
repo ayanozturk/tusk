@@ -1850,22 +1850,26 @@ func methodCalleeClass(method ResolvedMethod, call *ast.MethodCallNode, scope *f
 }
 
 func expectedCallParamType(param ResolvedParam, method ResolvedMethod, calleeClass string, ctx *AnalysisContext) Type {
-	if bound, ok := resolvedMethodTemplateBound(param.Type, method); ok {
+	paramType := param.Type
+	if ctx != nil && ctx.Resolver != nil && method.DeclaringClass != "" {
+		paramType = expandResolvedClassTypeAliases(ctx.Resolver, method.DeclaringClass, paramType)
+	}
+	if bound, ok := resolvedMethodTemplateBound(paramType, method); ok {
 		if strings.TrimSpace(bound) == "" {
 			return MixedType()
 		}
 		return ParseType(bound)
 	}
-	if _, bound, ok := classTemplateParamBound(param.Type, method.DeclaringClass, ctx); ok {
+	if _, bound, ok := classTemplateParamBound(paramType, method.DeclaringClass, ctx); ok {
 		if strings.TrimSpace(bound) == "" {
 			return MixedType()
 		}
 		return ParseType(bound)
 	}
-	if name := openTemplateParamName(param.Type, ctx); name != "" {
+	if name := openTemplateParamName(paramType, ctx); name != "" {
 		return MixedType()
 	}
-	return bindCalleeSignatureType(expandUnboundClassTemplates(param.Type, method.DeclaringClass, ctx), method.DeclaringClass, calleeClass, ctx)
+	return bindCalleeSignatureType(expandUnboundClassTemplates(paramType, method.DeclaringClass, ctx), method.DeclaringClass, calleeClass, ctx)
 }
 
 func resolvedMethodTemplateBound(raw string, method ResolvedMethod) (string, bool) {

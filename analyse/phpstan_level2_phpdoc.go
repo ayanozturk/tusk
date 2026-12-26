@@ -59,18 +59,15 @@ func appendCallablePHPDocIssues(filename string, declaration ast.Node, params []
 		}
 	}
 	templates := phpDocTemplateNames(class, doc)
-	var classDoc *ast.PHPDocNode
-	if class != nil {
-		classDoc = class.PHPDoc
-	}
 	className := ""
 	if class != nil && class.Name != "" {
 		className = ft.resolveClassLike(class.Name)
 	}
-	aliases := phpDocTypeAliasBindings(classDoc, doc)
+	aliases := phpDocTypeAliasBindingsForClass(class, doc, ft, ctx)
 
 	for _, documented := range doc.Params {
 		effectiveType := expandPHPDocTypeAliases(documented.Type, aliases)
+		effectiveType = collapsePHPDocConditionalType(effectiveType, "")
 		if indexed, ok := resolvePHPDocIndexedTypes(effectiveType, ft); ok {
 			effectiveType = indexed
 		}
@@ -171,15 +168,11 @@ func appendPropertyPHPDocIssues(filename string, property *ast.PropertyNode, cla
 	}
 	templates := phpDocTemplateNames(class, property.PHPDoc)
 	documented := property.PHPDoc.VarType
-	var classDoc *ast.PHPDocNode
 	className := ""
-	if class != nil {
-		classDoc = class.PHPDoc
-		if class.Name != "" {
-			className = ft.resolveClassLike(class.Name)
-		}
+	if class != nil && class.Name != "" {
+		className = ft.resolveClassLike(class.Name)
 	}
-	effectiveType := expandPHPDocTypeAliases(documented, phpDocTypeAliasBindings(classDoc, property.PHPDoc))
+	effectiveType := expandPHPDocTypeAliases(documented, phpDocTypeAliasBindingsForClass(class, property.PHPDoc, ft, ctx))
 	appendPHPDocTypeIssues(filename, property, effectiveType, templates, ft, ctx, issues)
 	nativeHint := ast.TypeText(property.TypeHint)
 	if nativeHint == "" || phpDocUsesTemplate(effectiveType, templates) || phpDocTypeFitsNativeWithClass(effectiveType, nativeHint, className, ft, ctx) {
@@ -498,6 +491,15 @@ func collectPHPDocAliasNames(doc *ast.PHPDocNode, aliases *map[string]struct{}) 
 			*aliases = make(map[string]struct{})
 		}
 		(*aliases)[asciiLowerIdent(alias.Name)] = struct{}{}
+	}
+	for _, imp := range doc.TypeImports {
+		if strings.TrimSpace(imp.LocalName) == "" {
+			continue
+		}
+		if *aliases == nil {
+			*aliases = make(map[string]struct{})
+		}
+		(*aliases)[asciiLowerIdent(imp.LocalName)] = struct{}{}
 	}
 }
 
