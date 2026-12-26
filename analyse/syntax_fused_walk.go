@@ -20,7 +20,7 @@ type fusedFlatCSTOut struct {
 	emptyStatement   []AnalysisIssue
 }
 
-func collectFusedFlatCSTDiagnostics(filename string, res *syntax.ParseResult) fusedFlatCSTOut {
+func collectFusedFlatCSTDiagnostics(filename string, res *syntax.ParseResult, pathMappings map[string]string) fusedFlatCSTOut {
 	out := fusedFlatCSTOut{}
 	if res == nil || res.File == nil || res.File.Root == nil {
 		return out
@@ -36,7 +36,7 @@ func collectFusedFlatCSTDiagnostics(filename string, res *syntax.ParseResult) fu
 			return false
 		case syntax.KindLabelStmt, syntax.KindGotoStmt,
 			syntax.KindArrayExpr, syntax.KindUnaryExpr, syntax.KindIncludeExpr, syntax.KindCastExpr:
-			appendLanguageNonCallIssuesFromCST(filename, n, labels, &gotos, &out.language)
+			appendLanguageNonCallIssuesFromCST(filename, n, pathMappings, labels, &gotos, &out.language)
 		case syntax.KindPropertyDecl:
 			appendPropertyCallableTypeIssueFromCST(filename, n, &out.propertyCallable)
 		case syntax.KindParam:

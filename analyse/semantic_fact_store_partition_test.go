@@ -141,7 +141,7 @@ func TestSemanticFactStoreBuiltInInsertionAllocationCeiling(t *testing.T) {
 	keys := semanticFactStoreBenchmarkKeys(256)
 	candidate := testing.Benchmark(func(b *testing.B) {
 		b.ReportAllocs()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			store := make(semanticFactStore)
 			for _, key := range keys {
 				if !store.putGeneratedInferred(key, "function:benchmark", "User") {
@@ -153,7 +153,7 @@ func TestSemanticFactStoreBuiltInInsertionAllocationCeiling(t *testing.T) {
 	})
 	legacy := testing.Benchmark(func(b *testing.B) {
 		b.ReportAllocs()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			store := make(legacySemanticFactStore)
 			for _, key := range keys {
 				fileFacts := store[key.File]

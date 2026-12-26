@@ -111,7 +111,7 @@ func (v *VariableVariableNode) TokenLiteral() string {
 // LiteralNode represents a literal value - this is now an interface
 type LiteralNode interface {
 	Node
-	GetValue() interface{}
+	GetValue() any
 }
 
 // StringLiteral represents a string literal
@@ -129,8 +129,8 @@ func (s *StringLiteral) SetEndPos(pos Position) { s.EndPos = pos }
 func (s *StringLiteral) String() string {
 	return fmt.Sprintf("String(%q) @ %d:%d", s.Value, s.Pos.Line, s.Pos.Column)
 }
-func (s *StringLiteral) TokenLiteral() string  { return s.Value }
-func (s *StringLiteral) GetValue() interface{} { return s.Value }
+func (s *StringLiteral) TokenLiteral() string { return s.Value }
+func (s *StringLiteral) GetValue() any        { return s.Value }
 
 // InterpolatedStringLiteral represents a string with interpolated expressions
 type InterpolatedStringLiteral struct {
@@ -170,8 +170,8 @@ func (i *IntegerLiteral) SetEndPos(pos Position) { i.EndPos = pos }
 func (i *IntegerLiteral) String() string {
 	return fmt.Sprintf("Integer(%d) @ %d:%d", i.Value, i.Pos.Line, i.Pos.Column)
 }
-func (i *IntegerLiteral) TokenLiteral() string  { return fmt.Sprintf("%d", i.Value) }
-func (i *IntegerLiteral) GetValue() interface{} { return i.Value }
+func (i *IntegerLiteral) TokenLiteral() string { return fmt.Sprintf("%d", i.Value) }
+func (i *IntegerLiteral) GetValue() any        { return i.Value }
 
 // FloatLiteral represents a floating point literal
 type FloatLiteral struct {
@@ -188,8 +188,8 @@ func (f *FloatLiteral) SetEndPos(pos Position) { f.EndPos = pos }
 func (f *FloatLiteral) String() string {
 	return fmt.Sprintf("Float(%g) @ %d:%d", f.Value, f.Pos.Line, f.Pos.Column)
 }
-func (f *FloatLiteral) TokenLiteral() string  { return fmt.Sprintf("%g", f.Value) }
-func (f *FloatLiteral) GetValue() interface{} { return f.Value }
+func (f *FloatLiteral) TokenLiteral() string { return fmt.Sprintf("%g", f.Value) }
+func (f *FloatLiteral) GetValue() any        { return f.Value }
 
 // BooleanLiteral represents a boolean literal
 type BooleanLiteral struct {
@@ -206,8 +206,8 @@ func (b *BooleanLiteral) SetEndPos(pos Position) { b.EndPos = pos }
 func (b *BooleanLiteral) String() string {
 	return fmt.Sprintf("Boolean(%t) @ %d:%d", b.Value, b.Pos.Line, b.Pos.Column)
 }
-func (b *BooleanLiteral) TokenLiteral() string  { return fmt.Sprintf("%t", b.Value) }
-func (b *BooleanLiteral) GetValue() interface{} { return b.Value }
+func (b *BooleanLiteral) TokenLiteral() string { return fmt.Sprintf("%t", b.Value) }
+func (b *BooleanLiteral) GetValue() any        { return b.Value }
 
 // NullLiteral represents a null literal
 type NullLiteral struct {
@@ -223,8 +223,8 @@ func (n *NullLiteral) SetEndPos(pos Position) { n.EndPos = pos }
 func (n *NullLiteral) String() string {
 	return fmt.Sprintf("Null @ %d:%d", n.Pos.Line, n.Pos.Column)
 }
-func (n *NullLiteral) TokenLiteral() string  { return "null" }
-func (n *NullLiteral) GetValue() interface{} { return nil }
+func (n *NullLiteral) TokenLiteral() string { return "null" }
+func (n *NullLiteral) GetValue() any        { return nil }
 
 // AssignmentNode represents a variable assignment
 type AssignmentNode struct {

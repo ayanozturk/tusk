@@ -1,6 +1,8 @@
 package style
 
 import (
+	"slices"
+
 	"github.com/ayanozturk/tusk/ast"
 	"github.com/ayanozturk/tusk/style/helper"
 	"regexp"
@@ -260,13 +262,7 @@ func (c *ControlStructureSpacingChecker) checkControlKeywordSpacing(line, filena
 			continue
 		}
 
-		isKw := false
-		for _, kw := range c.controlKeywords {
-			if keyword == kw {
-				isKw = true
-				break
-			}
-		}
+		isKw := slices.Contains(c.controlKeywords, keyword)
 		if !isKw {
 			continue
 		}
@@ -381,13 +377,7 @@ func (c *ControlStructureSpacingChecker) checkFunctionCallSpacing(line, filename
 		end := i
 		name := line[start:end]
 
-		isControl := false
-		for _, kw := range c.controlKeywords {
-			if name == kw {
-				isControl = true
-				break
-			}
-		}
+		isControl := slices.Contains(c.controlKeywords, name)
 		if isControl {
 			continue
 		}
@@ -593,13 +583,7 @@ func fixFuncCallSpacingNoRegex(line, masked string, controlKeywords []string, no
 				j++
 			}
 			if j < len(line) && j < len(masked) && masked[j] == line[j] && line[j] == '(' {
-				isControl := false
-				for _, kw := range controlKeywords {
-					if name == kw {
-						isControl = true
-						break
-					}
-				}
+				isControl := slices.Contains(controlKeywords, name)
 				if !isControl && spaceCount > 0 {
 					if _, ok := nonCallKeywords[name]; ok {
 						out.WriteByte(' ')

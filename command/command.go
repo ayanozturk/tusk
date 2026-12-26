@@ -156,7 +156,7 @@ type ParseErrorDetail struct {
 }
 
 type MemStats struct {
-	Start, End interface{}
+	Start, End any
 }
 
 func ProcessSingleFileWithWriter(filePath, commandName string, debug bool, rules []string, matcher *overrides.Compiled, w io.Writer) (int, int) {

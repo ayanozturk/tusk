@@ -342,6 +342,7 @@ func (idx *ProjectIndex) addClass(filename string, class ResolvedClass, node ast
 	key := indexKey(class.Name)
 	class.ID = stableSymbolID("class", "", class.Name)
 	class.Declaration = sourceLocation(filename, node)
+	internResolvedClass(&class)
 	_, exists := idx.Classes[key]
 	if exists {
 		idx.collidingDefinitions[classDefinitionKey(class.Name)] = struct{}{}
@@ -376,6 +377,7 @@ func (idx *ProjectIndex) addFunction(fn ResolvedFunction) {
 			}
 		}
 	}
+	internResolvedFunction(&fn)
 	idx.Functions[key] = fn
 }
 
@@ -406,6 +408,7 @@ func (idx *ProjectIndex) addMethodMaybe(className string, method ResolvedMethod,
 	if exists {
 		idx.collidingDefinitions[memberDefinitionKey("method", key, methodKey)] = struct{}{}
 	}
+	internResolvedMethod(&method)
 	idx.Methods[key][methodKey] = method
 	idx.methodsDeclared = nil
 }
@@ -528,6 +531,7 @@ func (idx *ProjectIndex) addProperty(className string, property ResolvedProperty
 	if exists {
 		idx.collidingDefinitions[memberDefinitionKey("property", key, propertyKey)] = struct{}{}
 	}
+	internResolvedProperty(&property)
 	idx.Properties[key][propertyKey] = property
 }
 
@@ -554,6 +558,7 @@ func (idx *ProjectIndex) addClassConstantMaybe(className string, constant Resolv
 	if exists {
 		idx.collidingDefinitions[memberDefinitionKey("class-constant", key, constantKey)] = struct{}{}
 	}
+	internResolvedConstant(&constant)
 	idx.ClassConsts[key][constantKey] = constant
 	idx.Constants[indexKey(className+"::"+constant.Name)] = struct{}{}
 }
@@ -565,7 +570,7 @@ func (idx *ProjectIndex) addGlobalConstant(filename, name string) {
 		idx.collidingDefinitions[globalConstantDefinitionKey(key)] = struct{}{}
 	}
 	idx.Constants[key] = struct{}{}
-	idx.globalConstantFiles[key] = filename
+	idx.globalConstantFiles[key] = internString(filename)
 }
 
 func phpDocTypeAliasBindings(docs ...*ast.PHPDocNode) map[string]string {

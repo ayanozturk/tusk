@@ -213,9 +213,6 @@ func offsetLineCol(lines token.LineTable, offset int) (line, col int) {
 			hi = mid - 1
 		}
 	}
-	idx := hi
-	if idx < 0 {
-		idx = 0
-	}
+	idx := max(hi, 0)
 	return idx, offset - lines[idx]
 }

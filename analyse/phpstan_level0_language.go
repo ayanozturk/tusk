@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/ayanozturk/tusk/ast"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -85,10 +86,61 @@ func literalKey(node ast.Node) (string, bool) {
 }
 
 func resolveIncludePath(filename, include string) string {
+	return resolveIncludePathWithMappings(filename, include, nil)
+}
+
+func resolveIncludePathWithMappings(filename, include string, mappings map[string]string) string {
+	if mapped, ok := mapIncludePath(include, mappings); ok {
+		return mapped
+	}
 	if filepath.IsAbs(include) {
 		return include
 	}
 	return filepath.Join(filepath.Dir(filename), include)
+}
+
+func mapIncludePath(include string, mappings map[string]string) (string, bool) {
+	if len(mappings) == 0 || include == "" {
+		return "", false
+	}
+	normalized := path.Clean(strings.ReplaceAll(include, "\\", "/"))
+	bestPrefixLen := -1
+	bestRemote := ""
+	bestLocal := ""
+	bestRel := ""
+	for remote, local := range mappings {
+		if remote == "" || local == "" {
+			continue
+		}
+		cleanRemote := path.Clean(strings.ReplaceAll(remote, "\\", "/"))
+		var rel string
+		switch {
+		case normalized == cleanRemote:
+			rel = ""
+		case cleanRemote == "/":
+			if !strings.HasPrefix(normalized, "/") {
+				continue
+			}
+			rel = strings.TrimPrefix(normalized, "/")
+		case strings.HasPrefix(normalized, cleanRemote+"/"):
+			rel = strings.TrimPrefix(normalized, cleanRemote+"/")
+		default:
+			continue
+		}
+		if len(cleanRemote) > bestPrefixLen || (len(cleanRemote) == bestPrefixLen && cleanRemote < bestRemote) {
+			bestPrefixLen = len(cleanRemote)
+			bestRemote = cleanRemote
+			bestLocal = local
+			bestRel = rel
+		}
+	}
+	if bestPrefixLen < 0 {
+		return "", false
+	}
+	if bestRel == "" {
+		return filepath.Clean(bestLocal), true
+	}
+	return filepath.Join(filepath.Clean(bestLocal), filepath.FromSlash(bestRel)), true
 }
 
 func extractRegexpBody(pattern string) string {

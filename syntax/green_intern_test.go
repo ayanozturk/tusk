@@ -216,7 +216,7 @@ func TestGreenBlockIsolation(t *testing.T) {
 	first := in.Node(KindName, children...)
 	children[0] = right
 	last := first
-	for i := 0; i < 150; i++ {
+	for range 150 {
 		last = in.Node(KindName, last, right)
 	}
 	if first.Children()[0] != left || first.Children()[1] != right || first != in.Node(KindName, left, right) {
@@ -239,7 +239,7 @@ func TestCompactTokenTriviaRoundTrip(t *testing.T) {
 	if g.contentStartRel != 1 || g.contentEndRel != 2 || PrintGreen(g, nil) != " x!" {
 		t.Fatal("incorrect compact token bounds or fallback printing")
 	}
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		got, ok := g.Token()
 		if !ok || got.Literal != "x" || len(got.LeadingTrivia) != 1 || len(got.TrailingTrivia) != 1 {
 			t.Fatalf("token: %+v", got)

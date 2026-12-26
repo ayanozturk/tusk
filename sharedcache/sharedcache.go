@@ -3,13 +3,15 @@ package sharedcache
 import (
 	"bytes"
 	"os"
+	"runtime"
 	"sync"
 	"sync/atomic"
+	"weak"
 )
 
 var fileContentCache sync.Map
 var linesCache sync.Map
-var linesCacheCount int64
+var linesCacheCount atomic.Int64
 
 // linesCacheEvictionThreshold bounds the split-lines cache's live entry
 // count as a memory safety valve for very long-lived processes, not as a
@@ -54,21 +56,44 @@ type linesCacheEntry struct {
 	firstByte byte
 	lastByte  byte
 	lines     []string
+	cleanup   runtime.Cleanup
+}
+
+func decrementLinesCacheCount() {
+	// Saturating decrement: concurrent ClearLinesCache may already have
+	// zeroed the counter before this delete lands.
+	for {
+		c := linesCacheCount.Load()
+		if c <= 0 {
+			return
+		}
+		if linesCacheCount.CompareAndSwap(c, c-1) {
+			return
+		}
+	}
+}
+
+func cleanupLinesCacheEntry(key weak.Pointer[byte]) {
+	if _, ok := linesCache.LoadAndDelete(key); ok {
+		decrementLinesCacheCount()
+	}
 }
 
 // SplitLinesCached converts content into lines once per backing array.
-// The cache retains the source backing array until deletion or eviction;
-// callers should delete entries when they release their source content.
+// Cache keys use weak pointers with automatic GC cleanup so unreachable
+// source backing arrays can be reclaimed without manual deletion; callers
+// may still call DeleteCachedLines for immediate deterministic release.
 func SplitLinesCached(content []byte) []string {
 	if len(content) == 0 {
 		return nil
 	}
-	// A GC-visible key keeps the backing array alive and makes its identity
-	// stable when the compiler would otherwise place it on a movable stack.
-	key := &content[0]
+	ptr := &content[0]
+	key := weak.Make(ptr)
 	first := content[0]
 	last := content[len(content)-1]
 
+	var existingCleanup runtime.Cleanup
+	var hasExisting bool
 	if v, ok := linesCache.Load(key); ok {
 		entry := v.(linesCacheEntry)
 		if entry.length == len(content) && entry.firstByte == first && entry.lastByte == last {
@@ -76,12 +101,14 @@ func SplitLinesCached(content []byte) []string {
 		}
 		// A different view or edge mutation of this backing array replaces
 		// its entry without double-counting linesCacheCount.
-	} else if atomic.AddInt64(&linesCacheCount, 1) > linesCacheEvictionThreshold {
+		existingCleanup = entry.cleanup
+		hasExisting = true
+	} else if linesCacheCount.Add(1) > linesCacheEvictionThreshold {
 		// ClearLinesCache zeros the live counter. Re-count the entry we are
 		// about to store so eviction does not leave the cache under-counted
 		// (which would delay the next safety-valve clear).
 		ClearLinesCache()
-		atomic.AddInt64(&linesCacheCount, 1)
+		linesCacheCount.Add(1)
 	}
 
 	src := string(content)
@@ -102,12 +129,22 @@ func SplitLinesCached(content []byte) []string {
 		end--
 	}
 	lines = append(lines, src[start:end])
-	linesCache.Store(key, linesCacheEntry{
+
+	cleanup := existingCleanup
+	if !hasExisting {
+		cleanup = runtime.AddCleanup(ptr, cleanupLinesCacheEntry, key)
+	}
+	prev, loaded := linesCache.Swap(key, linesCacheEntry{
 		length:    len(content),
 		firstByte: first,
 		lastByte:  last,
 		lines:     lines,
+		cleanup:   cleanup,
 	})
+	if loaded && !hasExisting {
+		prev.(linesCacheEntry).cleanup.Stop()
+		decrementLinesCacheCount()
+	}
 	return lines
 }
 
@@ -116,26 +153,20 @@ func DeleteCachedLines(content []byte) {
 	if len(content) == 0 {
 		return
 	}
-	if _, ok := linesCache.LoadAndDelete(&content[0]); ok {
-		// Saturating decrement: concurrent ClearLinesCache may already have
-		// zeroed the counter before this delete lands.
-		for {
-			c := atomic.LoadInt64(&linesCacheCount)
-			if c <= 0 {
-				return
-			}
-			if atomic.CompareAndSwapInt64(&linesCacheCount, c, c-1) {
-				return
-			}
-		}
+	key := weak.Make(&content[0])
+	if v, ok := linesCache.LoadAndDelete(key); ok {
+		v.(linesCacheEntry).cleanup.Stop()
+		decrementLinesCacheCount()
 	}
 }
 
 // ClearLinesCache removes all cached split-line entries.
 func ClearLinesCache() {
-	atomic.StoreInt64(&linesCacheCount, 0)
-	linesCache.Range(func(k, _ interface{}) bool {
-		linesCache.Delete(k)
+	linesCacheCount.Store(0)
+	linesCache.Range(func(k, _ any) bool {
+		if v, ok := linesCache.LoadAndDelete(k); ok {
+			v.(linesCacheEntry).cleanup.Stop()
+		}
 		return true
 	})
 }

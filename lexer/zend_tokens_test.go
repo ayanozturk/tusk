@@ -174,7 +174,7 @@ type dumpLine struct {
 
 func parseDumpLines(s string) []dumpLine {
 	var out []dumpLine
-	for _, raw := range strings.Split(strings.TrimRight(s, "\n"), "\n") {
+	for raw := range strings.SplitSeq(strings.TrimRight(s, "\n"), "\n") {
 		if raw == "" {
 			continue
 		}
@@ -263,14 +263,11 @@ func zendComparableKind(kind, text string) string {
 
 func diffDumpLines(php, ours []dumpLine) string {
 	var sb strings.Builder
-	n := len(php)
-	if len(ours) > n {
-		n = len(ours)
-	}
+	n := max(len(ours), len(php))
 	if len(php) != len(ours) {
 		sb.WriteString(fmt.Sprintf("len php=%d ours=%d\n", len(php), len(ours)))
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		var a, b dumpLine
 		if i < len(php) {
 			a = php[i]

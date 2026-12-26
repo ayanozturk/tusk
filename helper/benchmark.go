@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -78,17 +79,17 @@ func generateBenchmarkHTML(h BenchmarkHistory) string {
 	latest := h.Results[len(h.Results)-1]
 	avgWarm := avgField(h.Results, "warm")
 
-	rows := ""
+	var rows strings.Builder
 	for i, r := range h.Results {
 		cacheSym := "—"
 		if r.CacheHit {
 			cacheSym = "✓"
 		}
-		rows += fmt.Sprintf(
+		rows.WriteString(fmt.Sprintf(
 			"<tr><td>%d</td><td>%s</td><td>%d</td><td>%d</td><td>%.2fs</td><td>%.2fs</td><td>%.1fMB</td><td>%s</td></tr>\n",
 			i+1, r.Timestamp.Format("2006-01-02 15:04"), r.FilesCount, r.LinesCount,
 			r.ColdTime, r.WarmTime, float64(r.PeakMemory)/(1024*1024), cacheSym,
-		)
+		))
 	}
 
 	return fmt.Sprintf(`<!DOCTYPE html>
@@ -159,7 +160,7 @@ func generateBenchmarkHTML(h BenchmarkHistory) string {
 		avgWarm,
 		float64(latest.PeakMemory)/(1024*1024),
 		len(h.Results),
-		rows,
+		rows.String(),
 		time.Now().Format("2006-01-02 15:04:05"),
 	)
 }

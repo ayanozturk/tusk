@@ -130,14 +130,12 @@ func scanFiles(files []string, root string, workers int) []fileResult {
 	results := make(chan fileResult, workers)
 	var wg sync.WaitGroup
 
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range workers {
+		wg.Go(func() {
 			for path := range jobs {
 				results <- parseFile(path, root)
 			}
-		}()
+		})
 	}
 
 	go func() {

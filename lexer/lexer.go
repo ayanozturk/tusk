@@ -17,7 +17,7 @@ var (
 var asciiStrings [128]string
 
 func init() {
-	for i := 0; i < 128; i++ {
+	for i := range 128 {
 		asciiStrings[i] = string(rune(i))
 	}
 }
@@ -467,11 +467,11 @@ func (l *Lexer) skipCloseTagAndInlineHTML() {
 			rest := l.input[l.pos:]
 			switch {
 			case len(rest) >= 5 && bytes.EqualFold(rest[:5], openTagPHP):
-				for i := 0; i < 5; i++ {
+				for range 5 {
 					l.readChar()
 				}
 			case bytes.HasPrefix(rest, openTagEcho):
-				for i := 0; i < 3; i++ {
+				for range 3 {
 					l.readChar()
 				}
 			}
@@ -849,13 +849,13 @@ func (l *Lexer) lexOpenTag(pos token.Position) token.Token {
 	rest := l.input[l.pos:]
 	switch {
 	case len(rest) >= 5 && bytes.EqualFold(rest[:5], openTagPHP):
-		for i := 0; i < 5; i++ {
+		for range 5 {
 			l.readChar()
 		}
 		l.inHTML = false
 		return token.Token{Type: token.T_OPEN_TAG, Literal: "<?php", Pos: pos}
 	case bytes.HasPrefix(rest, openTagEcho):
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			l.readChar()
 		}
 		l.inHTML = false

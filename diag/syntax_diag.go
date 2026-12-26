@@ -56,10 +56,7 @@ func offsetRuneLineCol(src []byte, lines token.LineTable, offset int) (line, col
 				hi = mid - 1
 			}
 		}
-		line0 = hi
-		if line0 < 0 {
-			line0 = 0
-		}
+		line0 = max(hi, 0)
 	}
 	lineStart := 0
 	if line0 < len(lines) {

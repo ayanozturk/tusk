@@ -538,8 +538,8 @@ func parsePHPDocTypeAlias(value string) (PHPDocTypeAlias, bool) {
 		return PHPDocTypeAlias{}, false
 	}
 	rest = strings.TrimSpace(rest)
-	if strings.HasPrefix(rest, "=") {
-		rest = strings.TrimSpace(strings.TrimPrefix(rest, "="))
+	if after, ok := strings.CutPrefix(rest, "="); ok {
+		rest = strings.TrimSpace(after)
 	}
 	aliasType, _ := splitPHPDocTypeAndRest(rest)
 	if aliasType == "" {

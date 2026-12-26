@@ -77,7 +77,7 @@ func languageNonCallIssuesFromCST(filename string, res *syntax.ParseResult) []An
 			return false
 		case syntax.KindLabelStmt, syntax.KindGotoStmt,
 			syntax.KindArrayExpr, syntax.KindUnaryExpr, syntax.KindIncludeExpr, syntax.KindCastExpr:
-			appendLanguageNonCallIssuesFromCST(filename, n, labels, &gotos, &issues)
+			appendLanguageNonCallIssuesFromCST(filename, n, nil, labels, &gotos, &issues)
 		}
 		return true
 	})

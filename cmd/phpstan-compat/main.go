@@ -643,7 +643,7 @@ func maximumMatches(adjacency [][]int, referenceCount int) (int, []bool, []bool)
 
 func phpstanAnalyzedFiles(root, debugOutput string) map[string]bool {
 	result := make(map[string]bool)
-	for _, line := range strings.Split(debugOutput, "\n") {
+	for line := range strings.SplitSeq(debugOutput, "\n") {
 		path := strings.TrimSpace(line)
 		if !strings.EqualFold(filepath.Ext(path), ".php") {
 			continue
@@ -716,7 +716,7 @@ func f1(matches, engineCount, referenceCount int) float64 {
 
 func splitList(value string) []string {
 	var result []string
-	for _, part := range strings.Split(value, ",") {
+	for part := range strings.SplitSeq(value, ",") {
 		if part = strings.TrimSpace(part); part != "" {
 			result = append(result, part)
 		}

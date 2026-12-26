@@ -12,7 +12,7 @@ type ClassBraceOnOwnLineChecker struct{}
 
 func (c *ClassBraceOnOwnLineChecker) CheckIssues(lines []string, filename string) []StyleIssue {
 	var issues []StyleIssue
-	for i := 0; i < len(lines); i++ {
+	for i := range lines {
 		trimmed := lines[i]
 		if helper.IsClassDeclaration(trimmed) {
 			if braceColumn := braceOnSameLineColumn(trimmed); braceColumn > 0 {
@@ -84,9 +84,9 @@ func FixClassBraceOnOwnLine(content string) string {
 	for i, line := range lines {
 		if helper.IsClassDeclaration(line) && containsBraceOnSameLine(line) {
 			// Find the position of the brace
-			idx := strings.Index(line, "{")
-			if idx != -1 {
-				before := strings.TrimRight(line[:idx], " \t")
+			before, _, ok := strings.Cut(line, "{")
+			if ok {
+				before := strings.TrimRight(before, " \t")
 				indent := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
 				// Insert a new line with just the brace after the declaration
 				lines[i] = before

@@ -168,6 +168,7 @@ func RunScanOrCommand(args CliArgs, c *config.Config, filesToScan []string, outW
 		return outcome
 	}
 	command.ConfigureAnalysis(c.AnalysisLevel)
+	command.ConfigurePathMappings(c.PathMappings)
 	if args.CommandName == "analyze" {
 		// Resolve the user's analyze target. A bare `analyze` reports on the
 		// whole configured project; `analyze <file>` reports on a single

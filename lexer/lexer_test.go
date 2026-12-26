@@ -12,7 +12,7 @@ func TestLexerNextTokenBasic(t *testing.T) {
 	lex := New(input)
 	// Print first few tokens for debugging
 	tokens := []token.Token{}
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		tokens = append(tokens, lex.NextToken())
 	}
 	for i, tok := range tokens {
@@ -404,7 +404,7 @@ func TestLexerIdentifiersAndKeywords(t *testing.T) {
 	input := `function myFunc() { return 42; }`
 	lex := New(input)
 	var foundFunc, foundReturn bool
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		tok := lex.NextToken()
 		if tok.Type == token.T_FUNCTION {
 			foundFunc = true
@@ -810,4 +810,3 @@ func TestLexerBacktickExecutionOperator(t *testing.T) {
 		})
 	}
 }
-

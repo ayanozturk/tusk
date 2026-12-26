@@ -3,6 +3,7 @@ package syntax
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/ayanozturk/tusk/lexer"
@@ -627,7 +628,7 @@ func isPrimitiveTypeKeyword(s string) bool {
 		return false
 	}
 	var buf [8]byte
-	for i := 0; i < n; i++ {
+	for i := range n {
 		c := s[i]
 		if c >= 'A' && c <= 'Z' {
 			c += 'a' - 'A'
@@ -1553,12 +1554,7 @@ func (p *Parser) appendControlBody(parts []*GreenNode, stop ...token.TokenType) 
 }
 
 func (p *Parser) atAny(types ...token.TokenType) bool {
-	for _, tt := range types {
-		if p.at(tt) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(types, p.at)
 }
 
 func (p *Parser) parseColonStatementList(stop ...token.TokenType) *GreenNode {
@@ -2267,10 +2263,7 @@ func (p *Parser) parseBalancedBlockSpanLexFor(openDelim, closeDelim rune) *Green
 			Span:    Span{Start: pos, End: pos},
 		})
 	}
-	w := end.Offset - start
-	if w < 0 {
-		w = 0
-	}
+	w := max(end.Offset-start, 0)
 	return p.intern.Node(KindTokenList, p.intern.OpaqueSpanToken(w))
 }
 

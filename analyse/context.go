@@ -257,6 +257,10 @@ type AnalysisContext struct {
 	PHPVersion         string
 	AnalysisLevel      *int
 	DisabledIssueCodes map[string]bool
+	// PathMappings maps runtime/container absolute path prefixes (e.g.
+	// "/rg_core") to local filesystem paths (e.g. "/Volumes/RG-DOCK/rg_core")
+	// when checking include/require path existence.
+	PathMappings map[string]string
 
 	// Content, when set by the caller, is the raw PHP source for filename and
 	// selects the production CST-direct rule paths. The registry runner reuses

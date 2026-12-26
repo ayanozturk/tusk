@@ -232,7 +232,7 @@ func TestRuneColumnAtFallsBackOnNonBoundaryOffsets(t *testing.T) {
 func TestLowerASTFastOnLongSingleLineArray(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("<?php\nreturn [")
-	for i := 0; i < 20000; i++ {
+	for i := range 20000 {
 		fmt.Fprintf(&b, "'key%d' => 'value%d', ", i, i)
 	}
 	b.WriteString("];\n")

@@ -95,7 +95,7 @@ func (w workspace) symbolContext(ctx context.Context, in contextInput) (contextR
 	if err != nil {
 		return out, err
 	}
-	out.Diagnostics, err = w.project.diagnosticsAt(ctx, checkInput{Input: file, Project: true, Page: Page{Limit: in.Limit}}, 5, src, idx)
+	out.Diagnostics, err = w.project.diagnosticsAt(ctx, checkInput{Input: file, Project: true, Limit: in.Limit}, 5, src, idx)
 	if err != nil {
 		return out, err
 	}

@@ -95,8 +95,7 @@ class GenericAllocationChild extends GenericAllocationBase {}
 func BenchmarkProjectIndexResolveMethod(b *testing.B) {
 	snapshot := inheritedResolverAllocationSnapshot(b)
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		method, ok := snapshot.project.ResolveMethod("AllocationProbe", "middle")
 		if !ok {
 			b.Fatal("expected AllocationProbe::middle method")

@@ -61,7 +61,6 @@ func TestNodeEndPosContract(t *testing.T) {
 	}
 
 	for _, n := range nodes {
-		n := n
 		t.Run(n.NodeType(), func(t *testing.T) {
 			assertLoopControlSpan(t, n, start, end)
 		})

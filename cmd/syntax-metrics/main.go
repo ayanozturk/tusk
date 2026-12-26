@@ -150,14 +150,12 @@ func scanFiles(files []string, workers int) []fileResult {
 	results := make(chan fileResult, workers)
 	var wg sync.WaitGroup
 
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range workers {
+		wg.Go(func() {
 			for path := range jobs {
 				results <- checkFile(path)
 			}
-		}()
+		})
 	}
 
 	go func() {
@@ -208,11 +206,8 @@ func checkFile(path string) fileResult {
 }
 
 func firstMismatchOffset(want, got string) int {
-	n := len(want)
-	if len(got) < n {
-		n = len(got)
-	}
-	for i := 0; i < n; i++ {
+	n := min(len(got), len(want))
+	for i := range n {
 		if want[i] != got[i] {
 			return i
 		}

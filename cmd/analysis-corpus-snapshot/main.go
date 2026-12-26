@@ -206,7 +206,7 @@ func buildSnapshot(root string, files []string, workers, level, analysisOffset, 
 	targetJobs := make(chan string)
 	var runWg sync.WaitGroup
 	runWg.Add(workers)
-	for i := 0; i < workers; i++ {
+	for range workers {
 		go func() {
 			defer runWg.Done()
 			for path := range targetJobs {

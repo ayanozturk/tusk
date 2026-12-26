@@ -263,7 +263,7 @@ func FixClassClosingBraceOnOwnLine(content string) string {
 	inClass := false
 	braceDepth := 0
 	commentState := &helper.CommentState{}
-	for i := 0; i < len(lines); i++ {
+	for i := range lines {
 		line := lines[i]
 		trimmed := helper.TrimWhitespace(line)
 		if helper.IsClassDeclaration(trimmed) {

@@ -1,6 +1,7 @@
 package syntax_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -485,12 +486,7 @@ func countSubtreeNodeTypes(n ast.Node, counts map[string]int) {
 }
 
 func bodyHasStaticMemberCall(body []ast.Node) bool {
-	for _, n := range body {
-		if staticMemberCallInSubtree(n) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(body, staticMemberCallInSubtree)
 }
 
 func staticMemberCallInSubtree(n ast.Node) bool {
@@ -507,53 +503,37 @@ func staticMemberCallInSubtree(n ast.Node) bool {
 	case *ast.AssignmentNode:
 		return staticMemberCallInSubtree(x.Right)
 	case *ast.WhileNode:
-		for _, s := range x.Body {
-			if staticMemberCallInSubtree(s) {
-				return true
-			}
+		if slices.ContainsFunc(x.Body, staticMemberCallInSubtree) {
+			return true
 		}
 	case *ast.DoWhileNode:
-		for _, s := range x.Body {
-			if staticMemberCallInSubtree(s) {
-				return true
-			}
+		if slices.ContainsFunc(x.Body, staticMemberCallInSubtree) {
+			return true
 		}
 	case *ast.ForeachNode:
-		for _, s := range x.Body {
-			if staticMemberCallInSubtree(s) {
-				return true
-			}
+		if slices.ContainsFunc(x.Body, staticMemberCallInSubtree) {
+			return true
 		}
 	case *ast.ForNode:
-		for _, s := range x.Body {
-			if staticMemberCallInSubtree(s) {
-				return true
-			}
+		if slices.ContainsFunc(x.Body, staticMemberCallInSubtree) {
+			return true
 		}
 	case *ast.TryNode:
-		for _, s := range x.Body {
-			if staticMemberCallInSubtree(s) {
-				return true
-			}
+		if slices.ContainsFunc(x.Body, staticMemberCallInSubtree) {
+			return true
 		}
 		for _, c := range x.Catches {
-			for _, s := range c.Body {
-				if staticMemberCallInSubtree(s) {
-					return true
-				}
-			}
-		}
-		for _, s := range x.Finally {
-			if staticMemberCallInSubtree(s) {
+			if slices.ContainsFunc(c.Body, staticMemberCallInSubtree) {
 				return true
 			}
+		}
+		if slices.ContainsFunc(x.Finally, staticMemberCallInSubtree) {
+			return true
 		}
 	case *ast.SwitchNode:
 		for _, c := range x.Cases {
-			for _, s := range c.Body {
-				if staticMemberCallInSubtree(s) {
-					return true
-				}
+			if slices.ContainsFunc(c.Body, staticMemberCallInSubtree) {
+				return true
 			}
 		}
 	}

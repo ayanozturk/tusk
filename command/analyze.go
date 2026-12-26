@@ -133,14 +133,12 @@ func analyzeWithCachedIndex(files []string, targets []string, level *int, matche
 	jobs := make(chan string)
 	parsedFiles := make(chan parsedAnalysisFile, parallelism)
 	var parseWorkers sync.WaitGroup
-	for i := 0; i < parallelism; i++ {
-		parseWorkers.Add(1)
-		go func() {
-			defer parseWorkers.Done()
+	for range parallelism {
+		parseWorkers.Go(func() {
 			for path := range jobs {
 				parsedFiles <- parseAnalysisFile(path)
 			}
-		}()
+		})
 	}
 	go func() {
 		for _, path := range parseSet {
@@ -213,9 +211,7 @@ func analyzeFilesWithCache(files []string, targets []string, level *int, matcher
 	parsedFiles := make(chan parsedAnalysisFile, parallelism)
 	var parseWorkers sync.WaitGroup
 	for i := 0; i < parallelism; i++ {
-		parseWorkers.Add(1)
-		go func() {
-			defer parseWorkers.Done()
+		parseWorkers.Go(func() {
 			for path := range jobs {
 				// Try AST cache first
 				checksum := checksums[path]
@@ -239,7 +235,7 @@ func analyzeFilesWithCache(files []string, targets []string, level *int, matcher
 				}
 				parsedFiles <- paf
 			}
-		}()
+		})
 	}
 	go func() {
 		for _, path := range files {
@@ -347,10 +343,8 @@ func runHybridHostAnalysis(snapshot *analyse.SemanticSnapshot, contents map[stri
 	issueResults := make(chan []analyse.AnalysisIssue, parallelism)
 	var contentsMu sync.Mutex
 	var analysisWorkers sync.WaitGroup
-	for i := 0; i < parallelism; i++ {
-		analysisWorkers.Add(1)
-		go func() {
-			defer analysisWorkers.Done()
+	for range parallelism {
+		analysisWorkers.Go(func() {
 			for path := range analysisJobs {
 				contentsMu.Lock()
 				content := contents[path]
@@ -358,6 +352,7 @@ func runHybridHostAnalysis(snapshot *analyse.SemanticSnapshot, contents map[stri
 				nodes, res := syntax.ParseCompactForAnalysis(content)
 				ctx := snapshot.AnalysisContextForFile(path, nodes)
 				ctx.AnalysisLevel = level
+				ctx.PathMappings = configuredPathMappings
 				ctx.Content = content
 				ctx.Parsed = res
 				issues := analyse.FilterIssues(analyse.RunAnalysisRulesWithContext(path, nodes, ctx), matcher)
@@ -369,7 +364,7 @@ func runHybridHostAnalysis(snapshot *analyse.SemanticSnapshot, contents map[stri
 				contentsMu.Unlock()
 				issueResults <- issues
 			}
-		}()
+		})
 	}
 	go func() {
 		for _, path := range snapshot.Files() {
@@ -572,10 +567,7 @@ func printIssueSnippet(w io.Writer, issue analyse.AnalysisIssue, sourceCache map
 		if issue.EndLine == issue.Line && issue.EndColumn > issue.Column {
 			underlineWidth = issue.EndColumn - issue.Column
 		}
-		col := issue.Column - 1
-		if col < 0 {
-			col = 0
-		}
+		col := max(issue.Column-1, 0)
 		padding := strings.Repeat(" ", len(gutter)) + " " + ansiDim + "│" + ansiReset + " " + strings.Repeat(" ", col)
 		fmt.Fprintf(w, "%s%s%s%s\n", padding, color, strings.Repeat("^", underlineWidth), ansiReset)
 		fmt.Fprintf(w, "   %s│%s\n", ansiDim, ansiReset)

@@ -42,7 +42,7 @@ func GetCachedTokens(filename string) []token.Token {
 // Deletes entries in place so concurrent readers/writers do not race on a
 // package-level map reassignment.
 func ClearTokenCache() {
-	tokenCache.Range(func(k, _ interface{}) bool {
+	tokenCache.Range(func(k, _ any) bool {
 		tokenCache.Delete(k)
 		return true
 	})

@@ -1,6 +1,7 @@
 package style
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -125,12 +126,7 @@ func (s *MethodCamelCaseSniff) isMagicMethod(name string) bool {
 		"__debugInfo", "__autoload",
 	}
 
-	for _, magic := range magicMethods {
-		if name == magic {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(magicMethods, name)
 }
 
 func init() {

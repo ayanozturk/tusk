@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"maps"
 	"regexp"
 	"sort"
 	"strings"
@@ -129,9 +130,7 @@ func compareEdits(ctx context.Context, s snapshot, edits []edit, checks []string
 
 func buildEditOverlay(s snapshot, edits []edit) (snapshot, []comparison, error) {
 	overlay := snapshot{paths: s.paths, files: make(map[string][]byte, len(s.files))}
-	for path, src := range s.files {
-		overlay.files[path] = src
-	}
+	maps.Copy(overlay.files, s.files)
 	var files []comparison
 	size := 0
 	for i := 0; i < len(edits); {
@@ -208,7 +207,7 @@ func evaluateSnapshot(ctx context.Context, snap snapshot, files []comparison, af
 		return err
 	}
 	for i, f := range files {
-		issues, err := checkSource(ctx, checkInput{Input: Input{Path: f.Path}, Page: Page{Limit: 10}}, snap.files[f.Path], idx, 5)
+		issues, err := checkSource(ctx, checkInput{Path: f.Path, Limit: 10}, snap.files[f.Path], idx, 5)
 		if err != nil {
 			return err
 		}

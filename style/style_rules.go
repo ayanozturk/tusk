@@ -156,10 +156,7 @@ func runRulesParallel(ruleCodes []string, registry map[string]RuleFunc, filename
 func createBatches(rules []string, batchSize int) [][]string {
 	var batches [][]string
 	for i := 0; i < len(rules); i += batchSize {
-		end := i + batchSize
-		if end > len(rules) {
-			end = len(rules)
-		}
+		end := min(i+batchSize, len(rules))
 		batches = append(batches, rules[i:end])
 	}
 	return batches
@@ -168,7 +165,7 @@ func createBatches(rules []string, batchSize int) [][]string {
 // GetRuleTimings returns performance statistics for rules
 func GetRuleTimings() map[string]time.Duration {
 	timings := make(map[string]time.Duration)
-	ruleTimings.Range(func(key, value interface{}) bool {
+	ruleTimings.Range(func(key, value any) bool {
 		timings[key.(string)] = value.(time.Duration)
 		return true
 	})

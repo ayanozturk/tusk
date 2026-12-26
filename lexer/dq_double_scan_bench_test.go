@@ -48,8 +48,7 @@ func BenchmarkDQPlain64KiB(b *testing.B) {
 	src := makePHPDQ(makePlainDQ(64 << 10))
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		drainLexer(src)
 	}
 }
@@ -58,8 +57,7 @@ func BenchmarkDQInterp64KiB(b *testing.B) {
 	src := makePHPDQ(makeInterpDQ(64 << 10))
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		drainLexer(src)
 	}
 }
@@ -68,8 +66,7 @@ func BenchmarkSQPlain64KiB(b *testing.B) {
 	src := makePHPDQ(makePlainSQ(64 << 10))
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		drainLexer(src)
 	}
 }
@@ -78,8 +75,7 @@ func BenchmarkDQPlain1MiB(b *testing.B) {
 	src := makePHPDQ(makePlainDQ(1 << 20))
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		drainLexer(src)
 	}
 }
@@ -88,8 +84,7 @@ func BenchmarkDQInterp1MiB(b *testing.B) {
 	src := makePHPDQ(makeInterpDQ(1 << 20))
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		drainLexer(src)
 	}
 }
@@ -98,8 +93,7 @@ func BenchmarkSQPlain1MiB(b *testing.B) {
 	src := makePHPDQ(makePlainSQ(1 << 20))
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		drainLexer(src)
 	}
 }
@@ -109,8 +103,7 @@ func BenchmarkDQPlainOnly64KiB(b *testing.B) {
 	body := makePlainDQ(64 << 10)
 	b.SetBytes(int64(len(body)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		lex := New(body)
 		_ = lex.NextToken()
 	}
@@ -120,8 +113,7 @@ func BenchmarkSQPlainOnly64KiB(b *testing.B) {
 	body := makePlainSQ(64 << 10)
 	b.SetBytes(int64(len(body)))
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		lex := New(body)
 		_ = lex.NextToken()
 	}
@@ -133,14 +125,14 @@ func BenchmarkDQVsSQRatio64KiB(b *testing.B) {
 	b.ReportAllocs()
 	b.Run("DQ", func(b *testing.B) {
 		b.SetBytes(int64(len(dq)))
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			lex := New(dq)
 			_ = lex.NextToken()
 		}
 	})
 	b.Run("SQ", func(b *testing.B) {
 		b.SetBytes(int64(len(sq)))
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			lex := New(sq)
 			_ = lex.NextToken()
 		}

@@ -685,11 +685,11 @@ func fixArgumentSpacing(args string) string {
 		return ""
 	}
 
-	leading := ""
+	var leading strings.Builder
 	trailing := ""
 	core := args
 	for len(core) > 0 && (core[0] == ' ' || core[0] == '\t') {
-		leading += string(core[0])
+		leading.WriteString(string(core[0]))
 		core = core[1:]
 	}
 	for len(core) > 0 && (core[len(core)-1] == ' ' || core[len(core)-1] == '\t') {
@@ -706,7 +706,7 @@ func fixArgumentSpacing(args string) string {
 		parts[i] = arg
 	}
 
-	return leading + strings.Join(parts, ", ") + trailing
+	return leading.String() + strings.Join(parts, ", ") + trailing
 }
 
 func init() {

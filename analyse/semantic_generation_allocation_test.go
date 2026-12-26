@@ -29,8 +29,7 @@ function AllocationProbeFunction(string $input): string {
 	parsed := map[string][]ast.Node{"src/AllocationProbe.php": nodes}
 	index := BuildProjectIndex(parsed)
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		snapshot, err := NewSemanticSnapshotWithIndex(index, parsed, nil, nil)
 		if err != nil {
 			b.Fatal(err)

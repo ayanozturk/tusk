@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -24,8 +25,8 @@ func TestFixPreviews(t *testing.T) {
 		var result fixResult
 		call(t, c, "fix", map[string]any{"source": tc.src, "code": tc.code}, &result)
 		got := tc.src
-		for i := len(result.Edits) - 1; i >= 0; i-- {
-			e := result.Edits[i]
+		for _, e := range slices.Backward(result.Edits) {
+
 			if got[e.Start:e.End] != e.Expected {
 				t.Fatal(e)
 			}

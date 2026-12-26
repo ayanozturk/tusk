@@ -52,8 +52,7 @@ func BenchmarkSyntaxCorpusParseCST(b *testing.B) {
 	b.ReportAllocs()
 	b.SetBytes(totalBytes)
 	runtime.GC()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		for _, input := range inputs {
 			corpusBenchParseSink = Parse(input.src)
 		}
@@ -65,8 +64,7 @@ func BenchmarkSyntaxCorpusLowerAST(b *testing.B) {
 	b.ReportAllocs()
 	b.SetBytes(totalBytes)
 	runtime.GC()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		for _, input := range inputs {
 			corpusBenchASTSink = LowerAST(input.res)
 		}
@@ -78,8 +76,7 @@ func BenchmarkSyntaxCorpusParseAndLowerAST(b *testing.B) {
 	b.ReportAllocs()
 	b.SetBytes(totalBytes)
 	runtime.GC()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		for _, input := range inputs {
 			res := Parse(input.src)
 			corpusBenchASTSink = LowerAST(res)
@@ -179,10 +176,7 @@ func selectCorpusBenchFiles(files []corpusBenchFile, limit int) []corpusBenchFil
 		}
 		return bySize[i].path < bySize[j].path
 	})
-	largestCount := limit / 8
-	if largestCount < 1 {
-		largestCount = 1
-	}
+	largestCount := max(limit/8, 1)
 	selected := make(map[string]struct{}, limit)
 	result := make([]corpusBenchFile, 0, limit)
 	for _, file := range bySize[:largestCount] {

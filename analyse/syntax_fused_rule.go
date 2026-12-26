@@ -46,7 +46,7 @@ func ensureSharedFileDiagnosticsFromCST(filename string, content []byte, nodes [
 			returnType:          &returnType,
 		})
 
-		flat := collectFusedFlatCSTDiagnostics(filename, res)
+		flat := collectFusedFlatCSTDiagnostics(filename, res, ctx.PathMappings)
 		level0 = append(level0, flat.language...)
 		ctx.level0PropertyCallableIssues = flat.propertyCallable
 		ctx.emptyStatementIssues = flat.emptyStatement

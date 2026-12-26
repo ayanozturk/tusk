@@ -12,7 +12,7 @@ func BenchmarkEnsureSharedFileDiagnosticsFromCST(b *testing.B) {
 	nodes, _ := syntax.ParseAST(content)
 	project := BuildProjectIndex(map[string][]ast.Node{"bench.php": nodes})
 	level := 6
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		ctx := &AnalysisContext{Content: content, AnalysisLevel: &level, Resolver: project}
 		ensureSharedFileDiagnosticsFromCST("bench.php", content, nodes, ctx)
 	}

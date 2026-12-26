@@ -118,8 +118,7 @@ func BenchmarkParseTypeCacheHit(b *testing.B) {
 	const raw = "array<string, list<WorkspaceEntity>>|null"
 	ParseType(raw)
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		ParseType(raw)
 	}
 }
@@ -128,8 +127,9 @@ func BenchmarkParseTypeCacheMiss(b *testing.B) {
 	resetParsedTypeCache(b)
 	run := parseTypeBenchmarkRun.Add(1)
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	i := 0
+	for b.Loop() {
 		ParseType(fmt.Sprintf("WorkspaceEntity%d_%d|null", run, i))
+		i++
 	}
 }

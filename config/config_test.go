@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -155,6 +156,7 @@ ignore:
 rules:
   - "PSR12.Files.EndFileNewline"
 analysis_level: 0
+path_mappings: {}
 overrides:
   "A.Rule":
     classes:
@@ -181,6 +183,7 @@ extensions: []
 ignore: []
 rules: []
 analysis_level: null
+path_mappings: {}
 overrides: {}
 `
 	if got := buf.String(); got != want {
@@ -385,10 +388,8 @@ func TestGetIncludeFilesIndexesComposerAutoloadDirsOutsideConfigPath(t *testing.
 			if err != nil {
 				t.Fatalf("include scan: %v", err)
 			}
-			for _, file := range includes {
-				if file == indexedFile {
-					return
-				}
+			if slices.Contains(includes, indexedFile) {
+				return
 			}
 			t.Fatalf("expected Composer target %q to be indexed, got %#v", indexedFile, includes)
 		})
@@ -516,6 +517,7 @@ extensions: []
 ignore: []
 rules: []
 analysis_level: null
+path_mappings: {}
 overrides:
   "Empty.Classes":
     classes: []

@@ -8,8 +8,8 @@ release checklist.
 
 ## Go toolchain and build targets
 
-- **Minimum Go version:** Go 1.26, matching the `go` directive in `go.mod`.
-  There is no declared maximum Go version. Builds use the patched Go 1.26.12
+- **Minimum Go version:** Go 1.27, matching the `go` directive in `go.mod`.
+  There is no declared maximum Go version. Builds use the patched Go 1.27.5
   toolchain or a later compatible toolchain.
 - **Operating systems:** Linux, macOS, and Windows.
 - **Architectures:** `amd64` and `arm64` on each supported operating system.
@@ -77,9 +77,10 @@ prior versions are rebuilt. Each analysis run captures a sorted registry
 snapshot before invoking callbacks. Registrations during dispatch take
 effect on the next run.
 
-`sharedcache.SplitLinesCached` now retains its source backing array until
-`DeleteCachedLines` or cache eviction. Callers should delete entries when releasing
-source content; its pointer identity is now visible to the Go garbage collector.
+`sharedcache.SplitLinesCached` keys entries using weak pointers (`weak.Pointer`)
+with automatic GC cleanup (`runtime.AddCleanup`), so unreachable source backing
+arrays are reclaimed automatically. Callers may still call `DeleteCachedLines`
+for immediate deterministic removal.
 
 ## Configuration schema
 
@@ -112,6 +113,7 @@ The supported keys are:
 | `ignore` | list of strings | Directory names skipped while walking `path` and include directories. |
 | `rules` | list of strings | Style rule codes to run; `all` selects every registered style rule. |
 | `analysis_level` | integer or `null` | Enables cumulative analysis levels 0–10. An omitted or null value enables all registered levelled rules and unlevelled rules; a nonnegative explicit level runs levelled rules through that level. |
+| `path_mappings` | mapping of string to string | Maps runtime or container absolute path prefixes (such as `/rg_core`) to local filesystem paths (such as `/Volumes/RG-DOCK/rg_core`) when checking literal `include`/`require` paths. Also accepted as `pathMappings` in YAML. Longest matching path-segment prefix wins. |
 | `overrides` | mapping | Per-diagnostic class-name filters, described below. |
 
 For example:
@@ -124,6 +126,8 @@ extensions: [php]
 ignore: [cache, .git]
 rules: [all]
 analysis_level: 3
+path_mappings:
+  /rg_core: /Volumes/RG-DOCK/rg_core
 overrides:
   A.SYMBOL.UNKNOWN_CLASS:
     classes:

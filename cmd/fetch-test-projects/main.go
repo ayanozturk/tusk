@@ -64,7 +64,7 @@ func main() {
 	var wanted map[string]bool
 	if *only != "" {
 		wanted = make(map[string]bool)
-		for _, name := range strings.Split(*only, ",") {
+		for name := range strings.SplitSeq(*only, ",") {
 			wanted[strings.TrimSpace(name)] = true
 		}
 	}

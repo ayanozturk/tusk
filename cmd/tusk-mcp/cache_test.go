@@ -60,7 +60,7 @@ func TestSemanticBaseline(t *testing.T) {
 	projectFile(t, dir, "a.php", "<?php class Cart {function add(){}}")
 	projectFile(t, dir, "b.php", "<?php function buy(Cart $c){$c->add();}")
 	check := func(missing bool) {
-		result, err := w.diagnostics(t.Context(), checkInput{Input: Input{Path: "b.php"}, Project: true})
+		result, err := w.diagnostics(t.Context(), checkInput{Path: "b.php", Project: true})
 		if err != nil {
 			t.Fatal(err)
 		}

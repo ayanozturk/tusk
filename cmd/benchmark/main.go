@@ -604,7 +604,7 @@ func interleavedRunOrder(count int) []benchmarkRunTarget {
 		return nil
 	}
 	order := make([]benchmarkRunTarget, 0, count*2)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if i%2 == 0 {
 			order = append(order, benchmarkCandidate, benchmarkBaseline)
 		} else {
@@ -699,7 +699,7 @@ func execWorkerRepeat(root string, paths, excludes []string, level, workers, rep
 
 	var results []runMetrics
 	rss := peakRSSBytes(cmd.ProcessState)
-	for _, line := range strings.Split(strings.TrimSpace(stdout.String()), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(stdout.String()), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
@@ -906,7 +906,7 @@ func discoverPHPFiles(root string, paths, excludes []string) ([]string, error) {
 func parseBenchmarkPaths(value string, allowEmpty bool) ([]string, error) {
 	var paths []string
 	seen := make(map[string]struct{})
-	for _, raw := range strings.Split(value, ",") {
+	for raw := range strings.SplitSeq(value, ",") {
 		path := filepath.ToSlash(filepath.Clean(strings.TrimSpace(raw)))
 		if path == "." && strings.TrimSpace(raw) == "" {
 			continue
@@ -1116,10 +1116,8 @@ func runAnalysis(parsed map[string][]ast.Node, contents map[string][]byte, proje
 	var next atomic.Int64
 	var total atomic.Int64
 	var wg sync.WaitGroup
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range workers {
+		wg.Go(func() {
 			for {
 				idx := int(next.Add(1) - 1)
 				if idx >= len(jobs) {
@@ -1136,7 +1134,7 @@ func runAnalysis(parsed map[string][]ast.Node, contents map[string][]byte, proje
 				res.Release()
 				total.Add(int64(len(issues)))
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	return int(total.Load())

@@ -1,6 +1,7 @@
 package style
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -562,13 +563,7 @@ if ($condition) {
 
 func TestControlStructureSpacingRegistration(t *testing.T) {
 	codes := ListRegisteredRuleCodes()
-	found := false
-	for _, code := range codes {
-		if code == controlStructureSpacingCode {
-			found = true
-			break
-		}
-	}
+	found := slices.Contains(codes, controlStructureSpacingCode)
 
 	if !found {
 		t.Errorf("Rule %s not found in registered rules", controlStructureSpacingCode)
@@ -588,13 +583,7 @@ func TestNewControlStructureSpacingChecker(t *testing.T) {
 
 	expectedKeywords := []string{"if", "else", "elseif", "for", "foreach", "while", "do", "switch", "try", "catch", "finally"}
 	for _, expected := range expectedKeywords {
-		found := false
-		for _, actual := range checker.controlKeywords {
-			if actual == expected {
-				found = true
-				break
-			}
-		}
+		found := slices.Contains(checker.controlKeywords, expected)
 		if !found {
 			t.Errorf("Expected keyword %s not found in control keywords", expected)
 		}

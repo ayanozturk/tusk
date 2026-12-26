@@ -11,6 +11,7 @@ import (
 	"github.com/ayanozturk/tusk/syntax"
 	"github.com/ayanozturk/tusk/token"
 	"io"
+	"maps"
 	"os"
 	"sync"
 	"time"
@@ -42,9 +43,20 @@ type parseAnalysisResult struct {
 }
 
 var configuredAnalysisLevel *int
+var configuredPathMappings map[string]string
 
 func ConfigureAnalysis(level *int) {
 	configuredAnalysisLevel = level
+}
+
+func ConfigurePathMappings(mappings map[string]string) {
+	if len(mappings) == 0 {
+		configuredPathMappings = nil
+		return
+	}
+	copied := make(map[string]string, len(mappings))
+	maps.Copy(copied, mappings)
+	configuredPathMappings = copied
 }
 
 func handleParsingErrors(parseErrors []string, filePath string, w io.Writer, lineCount int) int {
@@ -133,10 +145,8 @@ func PreloadFilesParallel(files []string, parallelism int) error {
 	fileCh := make(chan string)
 	errCh := make(chan error, parallelism)
 
-	for i := 0; i < parallelism; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range parallelism {
+		wg.Go(func() {
 			for file := range fileCh {
 				if _, ok := fileContentCache.Load(file); ok {
 					continue
@@ -149,7 +159,7 @@ func PreloadFilesParallel(files []string, parallelism int) error {
 				fileContentCache.Store(file, content)
 				sharedcache.StoreCachedFileContent(file, content)
 			}
-		}()
+		})
 	}
 
 	go func() {
@@ -277,14 +287,12 @@ func processStyleBatch(batch []string, rules []string, matcher *overrides.Compil
 	resultCh := make(chan fileResult, parallelism)
 
 	var wg sync.WaitGroup
-	for j := 0; j < parallelism; j++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range parallelism {
+		wg.Go(func() {
 			for file := range fileCh {
 				processFileForStyle(file, rules, matcher, resultCh, callback)
 			}
-		}()
+		})
 	}
 
 	go func() {
@@ -297,7 +305,7 @@ func processStyleBatch(batch []string, rules []string, matcher *overrides.Compil
 	allIssues := make([]style.StyleIssue, 0, n*2)
 	totalLines := 0
 	totalParseErrors := 0
-	for j := 0; j < n; j++ {
+	for range n {
 		res := <-resultCh
 		allIssues = append(allIssues, res.issues...)
 		totalLines += res.lines
@@ -320,10 +328,7 @@ func ProcessStyleFilesParallelWithCallback(files []string, rules []string, match
 	project := buildProjectIndexForFiles(files)
 
 	// Use more goroutines for I/O than CPU — high-latency volumes benefit greatly.
-	ioWorkers := parallelism * 4
-	if ioWorkers < 16 {
-		ioWorkers = 16
-	}
+	ioWorkers := max(parallelism*4, 16)
 
 	type readResult struct {
 		path    string
@@ -344,10 +349,8 @@ func ProcessStyleFilesParallelWithCallback(files []string, rules []string, match
 
 	// I/O workers: read files concurrently
 	var ioWg sync.WaitGroup
-	for i := 0; i < ioWorkers; i++ {
-		ioWg.Add(1)
-		go func() {
-			defer ioWg.Done()
+	for range ioWorkers {
+		ioWg.Go(func() {
 			for path := range pathCh {
 				content, err := os.ReadFile(path)
 				if err != nil {
@@ -355,7 +358,7 @@ func ProcessStyleFilesParallelWithCallback(files []string, rules []string, match
 				}
 				contentCh <- readResult{path: path, content: content}
 			}
-		}()
+		})
 	}
 	go func() {
 		ioWg.Wait()
@@ -364,10 +367,8 @@ func ProcessStyleFilesParallelWithCallback(files []string, rules []string, match
 
 	// CPU workers: parse + analyse
 	var cpuWg sync.WaitGroup
-	for i := 0; i < parallelism; i++ {
-		cpuWg.Add(1)
-		go func() {
-			defer cpuWg.Done()
+	for range parallelism {
+		cpuWg.Go(func() {
 			for rr := range contentCh {
 				if rr.content == nil {
 					resultCh <- fileResult{}
@@ -388,7 +389,7 @@ func ProcessStyleFilesParallelWithCallback(files []string, rules []string, match
 					callback()
 				}
 			}
-		}()
+		})
 	}
 	go func() {
 		cpuWg.Wait()
@@ -416,12 +417,12 @@ func runAnalysis(path string, nodes []ast.Node, content []byte, parsed *syntax.P
 		// Resolver here would eagerly activate resolver-dependent rules
 		// (A.DEPRECATED.CALL, A.ARG.COUNT, A.PROP.TYPE, ...) that previously
 		// stayed suppressed because ctx.Resolver was nil.
-		return analyse.RunAnalysisRulesWithContext(path, nodes, &analyse.AnalysisContext{Content: content, Parsed: parsed})
+		return analyse.RunAnalysisRulesWithContext(path, nodes, &analyse.AnalysisContext{Content: content, Parsed: parsed, PathMappings: configuredPathMappings})
 	}
 	if project == nil {
 		project = analyse.BuildProjectIndex(map[string][]ast.Node{path: nodes})
 	}
-	ctx := &analyse.AnalysisContext{Resolver: project, AnalysisLevel: configuredAnalysisLevel, Content: content, Parsed: parsed}
+	ctx := &analyse.AnalysisContext{Resolver: project, AnalysisLevel: configuredAnalysisLevel, Content: content, Parsed: parsed, PathMappings: configuredPathMappings}
 	return analyse.RunAnalysisRulesWithContext(path, nodes, ctx)
 }
 
@@ -462,7 +463,7 @@ func ProcessMultipleFiles(files []string, commandName string, debug bool, parall
 	go CollectLines(linesCh, &totalLines, linesDone)
 	go CollectErrors(errDetailCh, &totalParseErrors, errorsDone, w)
 
-	for i := 0; i < parallelism; i++ {
+	for range parallelism {
 		wg.Add(1)
 		go Worker(fileCh, errDetailCh, linesCh, commandName, debug, rules, matcher, &wg, w)
 	}

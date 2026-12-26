@@ -48,19 +48,19 @@ func BenchmarkBuildProjectIndexIncremental(b *testing.B) {
 
 	b.Run("full", func(b *testing.B) {
 		b.ReportAllocs()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			_ = BuildProjectIndex(updated)
 		}
 	})
 	b.Run("one-file-incremental", func(b *testing.B) {
 		b.ReportAllocs()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			_, _ = BuildProjectIndexIncremental(previous, updated, []string{changedFile})
 		}
 	})
 	b.Run("one-file-body-only", func(b *testing.B) {
 		b.ReportAllocs()
-		for i := 0; i < b.N; i++ {
+		for b.Loop() {
 			_, _ = BuildProjectIndexIncremental(previous, bodyOnly, []string{changedFile})
 		}
 	})

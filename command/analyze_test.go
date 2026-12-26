@@ -176,7 +176,6 @@ function badReturn(): int {
 	}
 
 	for _, level := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10} {
-		level := level
 		result := AnalyzeFiles([]string{path}, &level, nil, 1)
 		for _, expectation := range expectations {
 			has := hasAnalysisCode(result, expectation.code)

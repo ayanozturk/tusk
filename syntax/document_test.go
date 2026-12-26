@@ -103,7 +103,7 @@ func TestDocumentConcurrentViews(t *testing.T) {
 	src := []byte("<?php function f(){" + strings.Repeat("$a = 42; ", 400) + "return $a;}")
 	d := ParseDocument(src)
 	var wg sync.WaitGroup
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		wg.Go(func() {
 			d.FunctionAt(25)
 			d.AST()
@@ -120,7 +120,7 @@ func TestDocumentConcurrentViews(t *testing.T) {
 func BenchmarkDocument(b *testing.B) {
 	var buf strings.Builder
 	buf.WriteString("<?php class C {")
-	for i := 0; i < 500; i++ {
+	for i := range 500 {
 		fmt.Fprintf(&buf, "function m%d($x){return $x + %d;}\n", i, i)
 	}
 	buf.WriteString("}")

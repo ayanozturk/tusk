@@ -40,10 +40,7 @@ func (e ParseError) AsDiagnostic(filename, source string) Diagnostic {
 	if code == "" {
 		code = ClassifyParseError(e.Message)
 	}
-	end := e.EndOffset
-	if end < e.Offset {
-		end = e.Offset
-	}
+	end := max(e.EndOffset, e.Offset)
 	return Diagnostic{
 		Filename: filename,
 		Source:   source,

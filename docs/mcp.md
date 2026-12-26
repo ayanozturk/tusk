@@ -4,7 +4,7 @@ Run `tusk-mcp` as a local subprocess of a client that supports the Model Context
 
 ## Connect
 
-Build from the repository root with Go 1.26.12 or a compatible later toolchain.
+Build from the repository root with Go 1.27.5 or a compatible later toolchain.
 
 ```sh
 go build -o ./tusk-mcp ./cmd/tusk-mcp

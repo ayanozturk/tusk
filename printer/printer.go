@@ -38,7 +38,7 @@ func PrintAST(nodes []ast.Node, indent int) {
 	Fprint(os.Stdout, nodes, indent)
 }
 
-func (p *Printer) printf(format string, args ...interface{}) {
+func (p *Printer) printf(format string, args ...any) {
 	fmt.Fprintf(p.w, format, args...)
 }
 

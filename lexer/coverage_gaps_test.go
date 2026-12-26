@@ -2,6 +2,7 @@ package lexer
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -21,12 +22,7 @@ func drainTypes(src string) []token.TokenType {
 }
 
 func hasType(types []token.TokenType, want token.TokenType) bool {
-	for _, t := range types {
-		if t == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(types, want)
 }
 
 func TestSnapshotRestoreRoundTrip(t *testing.T) {
@@ -822,5 +818,3 @@ func TestMatchHeredocEmptyLabelGuard(t *testing.T) {
 		t.Fatal("empty label must not match")
 	}
 }
-
-

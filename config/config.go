@@ -52,7 +52,42 @@ type Config struct {
 	Ignore        []string                `yaml:"ignore"`
 	Rules         []string                `yaml:"rules"`
 	AnalysisLevel *int                    `yaml:"analysis_level"`
+	PathMappings  map[string]string       `yaml:"path_mappings"`
 	Overrides     overrides.RuleOverrides `yaml:"overrides"`
+}
+
+func (c *Config) UnmarshalYAML(unmarshal func(any) error) error {
+	type rawConfig struct {
+		Path          string                  `yaml:"path"`
+		Includes      []string                `yaml:"includes"`
+		Extensions    []string                `yaml:"extensions"`
+		Ignore        []string                `yaml:"ignore"`
+		Rules         []string                `yaml:"rules"`
+		AnalysisLevel *int                    `yaml:"analysis_level"`
+		PathMappings  map[string]string       `yaml:"path_mappings"`
+		PathMappingsC map[string]string       `yaml:"pathMappings"`
+		Overrides     overrides.RuleOverrides `yaml:"overrides"`
+	}
+	var raw rawConfig
+	if err := unmarshal(&raw); err != nil {
+		return err
+	}
+	if len(raw.PathMappings) > 0 && len(raw.PathMappingsC) > 0 {
+		return fmt.Errorf("config cannot specify both path_mappings and pathMappings")
+	}
+	c.Path = raw.Path
+	c.Includes = raw.Includes
+	c.Extensions = raw.Extensions
+	c.Ignore = raw.Ignore
+	c.Rules = raw.Rules
+	c.AnalysisLevel = raw.AnalysisLevel
+	c.Overrides = raw.Overrides
+	if raw.PathMappings != nil {
+		c.PathMappings = raw.PathMappings
+	} else {
+		c.PathMappings = raw.PathMappingsC
+	}
+	return nil
 }
 
 func DiscoverConfig(dir string) (string, error) {
@@ -92,6 +127,11 @@ func LoadConfig(filename string) (*Config, error) {
 	if config.AnalysisLevel != nil && *config.AnalysisLevel < 0 {
 		return nil, fmt.Errorf("analysis_level must be zero or greater")
 	}
+	for remote, local := range config.PathMappings {
+		if remote == "" || local == "" {
+			return nil, fmt.Errorf("path_mappings keys and values must be non-empty")
+		}
+	}
 
 	return &config, nil
 }
@@ -108,7 +148,24 @@ func PrintEffectiveConfig(w io.Writer, cfg *Config, source string) {
 	} else {
 		fmt.Fprintf(w, "analysis_level: %d\n", *cfg.AnalysisLevel)
 	}
+	writePathMappings(w, cfg.PathMappings)
 	writeOverrides(w, cfg.Overrides)
+}
+
+func writePathMappings(w io.Writer, mappings map[string]string) {
+	if len(mappings) == 0 {
+		fmt.Fprintln(w, "path_mappings: {}")
+		return
+	}
+	keys := make([]string, 0, len(mappings))
+	for key := range mappings {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	fmt.Fprintln(w, "path_mappings:")
+	for _, key := range keys {
+		fmt.Fprintf(w, "  %s: %s\n", quoteYAMLString(key), quoteYAMLString(mappings[key]))
+	}
 }
 
 func writeStringList(w io.Writer, name string, values []string) {

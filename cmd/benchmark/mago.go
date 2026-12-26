@@ -44,7 +44,7 @@ func magoListFileCount(binary, workspace, config, command string) (int, error) {
 		return 0, fmt.Errorf("mago list-files: %w", err)
 	}
 	count := 0
-	for _, line := range strings.Split(string(out), "\n") {
+	for line := range strings.SplitSeq(string(out), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "INFO") || strings.HasPrefix(line, "WARN") {
 			continue
@@ -119,7 +119,7 @@ func magoEnv(threads int) []string {
 func parseMagoCountOutput(output string) (int, error) {
 	total := 0
 	found := false
-	for _, line := range strings.Split(output, "\n") {
+	for line := range strings.SplitSeq(output, "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue

@@ -99,6 +99,7 @@ func (cm *CacheManager) Load(fileChecksums map[string]string) (*ProjectIndex, bo
 	idx.Constants = entry.Index.Constants
 	idx.Duplicates = entry.Index.Duplicates
 	idx.globalConstantFiles = entry.Index.GlobalConstantFiles
+	internProjectIndex(idx)
 	idx.methodsDeclared = buildMethodsDeclaredViews(idx)
 	idx.classLineages = buildClassLineageViews(idx)
 

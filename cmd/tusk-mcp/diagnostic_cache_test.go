@@ -18,7 +18,7 @@ func TestDiagnosticDependencies(t *testing.T) {
 	projectFile(t, dir, "child.php", "<?php namespace Shop; class Cart extends BaseCart {}")
 	projectFile(t, dir, "base.php", "<?php namespace Shop; class BaseCart {}")
 	projectFile(t, dir, "buy.php", "<?php use Shop\\Cart as Basket; function buy(Basket $c){ $c->add(); }")
-	in := checkInput{Input: Input{Path: "buy.php"}, Project: true}
+	in := checkInput{Path: "buy.php", Project: true}
 	key := diagnosticKey{path: in.Path, level: 5}
 	check := func(missing bool) *cachedDiagnostics {
 		t.Helper()
@@ -69,7 +69,7 @@ func TestDiagnosticDependencies(t *testing.T) {
 	check(false)
 	for _, variant := range []checkInput{
 		{Input: in.Input, Project: true, Style: true},
-		{Input: in.Input, Project: true, Page: Page{Limit: 1}},
+		{Input: in.Input, Project: true, Limit: 1},
 		{Input: in.Input, Project: true, Level: new(2)},
 	} {
 		if _, err := w.diagnostics(t.Context(), variant); err != nil {
@@ -94,7 +94,7 @@ func TestDiagnosticCacheBoundsAndFallback(t *testing.T) {
 		}
 	}
 	r := &dependencyResolver{names: make(map[string]struct{})}
-	for i := 0; i < 2049; i++ {
+	for i := range 2049 {
 		r.track(fmt.Sprint(i))
 	}
 	if !r.overflow {

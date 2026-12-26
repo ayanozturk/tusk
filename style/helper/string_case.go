@@ -1,12 +1,14 @@
 package helper
 
+import "strings"
+
 // PascalCase returns the PascalCase version of the input name.
 // If the name is already PascalCase, it returns it unchanged.
 func PascalCase(name string) string {
 	if name == "" {
 		return name
 	}
-	result := ""
+	var result strings.Builder
 	capitalizeNext := true
 	for _, r := range name {
 		if r == '_' {
@@ -14,13 +16,13 @@ func PascalCase(name string) string {
 			continue
 		}
 		if capitalizeNext {
-			result += string(ToUpper(r))
+			result.WriteString(string(ToUpper(r)))
 			capitalizeNext = false
 		} else {
-			result += string(r)
+			result.WriteString(string(r))
 		}
 	}
-	return result
+	return result.String()
 }
 
 // CamelCase returns the camelCase version of the input name.
@@ -29,7 +31,7 @@ func CamelCase(name string) string {
 	if name == "" {
 		return name
 	}
-	result := ""
+	var result strings.Builder
 	capitalizeNext := false
 	for i, r := range name {
 		if r == '_' {
@@ -37,17 +39,17 @@ func CamelCase(name string) string {
 			continue
 		}
 		if i == 0 {
-			result += string(ToLower(r))
+			result.WriteString(string(ToLower(r)))
 			continue
 		}
 		if capitalizeNext {
-			result += string(ToUpper(r))
+			result.WriteString(string(ToUpper(r)))
 			capitalizeNext = false
 		} else {
-			result += string(r)
+			result.WriteString(string(r))
 		}
 	}
-	return result
+	return result.String()
 }
 
 func ToLower(r rune) rune {

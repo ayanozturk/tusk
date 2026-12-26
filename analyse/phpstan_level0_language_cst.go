@@ -96,7 +96,7 @@ func appendLanguageUnaryIssuesFromCST(filename string, n *syntax.RedNode, issues
 
 // appendLanguageIncludeIssuesFromCST handles KindIncludeExpr path existence
 // (include/require/include_once/require_once) without LowerExprNode.
-func appendLanguageIncludeIssuesFromCST(filename string, n *syntax.RedNode, issues *[]AnalysisIssue) {
+func appendLanguageIncludeIssuesFromCST(filename string, n *syntax.RedNode, pathMappings map[string]string, issues *[]AnalysisIssue) {
 	if n == nil || n.Kind() != syntax.KindIncludeExpr {
 		return
 	}
@@ -114,7 +114,7 @@ func appendLanguageIncludeIssuesFromCST(filename string, n *syntax.RedNode, issu
 	if !ok {
 		return
 	}
-	if _, err := os.Stat(resolveIncludePath(filename, path)); err != nil {
+	if _, err := os.Stat(resolveIncludePathWithMappings(filename, path, pathMappings)); err != nil {
 		*issues = append(*issues, issueSpanRed(filename, n, level0LanguageCode,
 			fmt.Sprintf("Path in %s() \"%s\" is not a file or it does not exist.", op, path)))
 	}
@@ -189,7 +189,7 @@ func literalKeyFromCST(n *syntax.RedNode) (string, bool) {
 
 // appendLanguageNonCallIssuesFromCST dispatches remaining flat-language kinds
 // that previously paid LowerExprNode / LowerStmtNode.
-func appendLanguageNonCallIssuesFromCST(filename string, n *syntax.RedNode, labels map[string]struct{}, gotos *[]languageCSTGoto, issues *[]AnalysisIssue) {
+func appendLanguageNonCallIssuesFromCST(filename string, n *syntax.RedNode, pathMappings map[string]string, labels map[string]struct{}, gotos *[]languageCSTGoto, issues *[]AnalysisIssue) {
 	if n == nil {
 		return
 	}
@@ -201,7 +201,7 @@ func appendLanguageNonCallIssuesFromCST(filename string, n *syntax.RedNode, labe
 	case syntax.KindUnaryExpr:
 		appendLanguageUnaryIssuesFromCST(filename, n, issues)
 	case syntax.KindIncludeExpr:
-		appendLanguageIncludeIssuesFromCST(filename, n, issues)
+		appendLanguageIncludeIssuesFromCST(filename, n, pathMappings, issues)
 	case syntax.KindCastExpr:
 		appendLanguageCastIssuesFromCST(filename, n, issues)
 	}

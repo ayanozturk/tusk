@@ -114,18 +114,18 @@ func (s *ClassConstantNameSniff) normalizeConstantName(name string) string {
 	// Use the helper function to convert to UPPER_CASE
 	upper := helper.CamelCase(name)
 	// But we want UPPER_CASE, so convert camelCase to UPPER_CASE
-	result := ""
+	var result strings.Builder
 	for i, r := range upper {
 		if i > 0 && r >= 'A' && r <= 'Z' {
-			result += "_"
+			result.WriteString("_")
 		}
 		if r >= 'a' && r <= 'z' {
-			result += string(r - 'a' + 'A')
+			result.WriteString(string(r - 'a' + 'A'))
 		} else {
-			result += string(r)
+			result.WriteString(string(r))
 		}
 	}
-	return result
+	return result.String()
 }
 
 func init() {

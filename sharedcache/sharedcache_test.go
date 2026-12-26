@@ -3,9 +3,10 @@ package sharedcache
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
-	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestGetStoreDeleteCachedFileContent(t *testing.T) {
@@ -137,13 +138,13 @@ func TestSplitLinesCachedEvictionRecount(t *testing.T) {
 
 	SplitLinesCached(a)
 	SplitLinesCached(b)
-	if atomic.LoadInt64(&linesCacheCount) != 2 {
-		t.Fatalf("after two inserts count=%d want 2", atomic.LoadInt64(&linesCacheCount))
+	if linesCacheCount.Load() != 2 {
+		t.Fatalf("after two inserts count=%d want 2", linesCacheCount.Load())
 	}
 
 	SplitLinesCached(c)
 	// Eviction cleared prior entries; the entry for c must be counted as 1.
-	if got := atomic.LoadInt64(&linesCacheCount); got != 1 {
+	if got := linesCacheCount.Load(); got != 1 {
 		t.Fatalf("after eviction+store count=%d want 1", got)
 	}
 
@@ -152,23 +153,53 @@ func TestSplitLinesCachedEvictionRecount(t *testing.T) {
 	if againA[0] != "one" {
 		t.Fatalf("unexpected lines after eviction: %#v", againA)
 	}
-	if atomic.LoadInt64(&linesCacheCount) != 2 {
-		t.Fatalf("after re-insert a count=%d want 2", atomic.LoadInt64(&linesCacheCount))
+	if linesCacheCount.Load() != 2 {
+		t.Fatalf("after re-insert a count=%d want 2", linesCacheCount.Load())
 	}
+	runtime.KeepAlive(a)
+	runtime.KeepAlive(b)
+	runtime.KeepAlive(c)
+}
+
+func TestSplitLinesCachedReclaimsOnGC(t *testing.T) {
+	ClearLinesCache()
+	defer ClearLinesCache()
+
+	func() {
+		buf := make([]byte, 64)
+		copy(buf, "line1\nline2\n")
+		lines := SplitLinesCached(buf)
+		if len(lines) != 3 || lines[0] != "line1" || lines[1] != "line2" {
+			t.Fatalf("unexpected lines: %#v", lines)
+		}
+		if linesCacheCount.Load() != 1 {
+			t.Fatalf("count=%d want 1", linesCacheCount.Load())
+		}
+	}()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		runtime.GC()
+		if linesCacheCount.Load() == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("expected GC cleanup to reclaim cached entry; count=%d", linesCacheCount.Load())
 }
 
 func TestDeleteCachedLinesSaturatingDecrement(t *testing.T) {
 	ClearLinesCache()
 	content := []byte("x\ny\n")
 	SplitLinesCached(content)
-	if atomic.LoadInt64(&linesCacheCount) != 1 {
-		t.Fatalf("count=%d want 1", atomic.LoadInt64(&linesCacheCount))
+	if linesCacheCount.Load() != 1 {
+		t.Fatalf("count=%d want 1", linesCacheCount.Load())
 	}
 
 	// Simulate ClearLinesCache racing ahead of an individual delete.
-	atomic.StoreInt64(&linesCacheCount, 0)
+	linesCacheCount.Store(0)
 	DeleteCachedLines(content)
-	if got := atomic.LoadInt64(&linesCacheCount); got != 0 {
+	if got := linesCacheCount.Load(); got != 0 {
 		t.Fatalf("saturating decrement failed: count=%d", got)
 	}
 	ClearLinesCache()
@@ -179,8 +210,8 @@ func TestClearLinesCacheEmptiesEntries(t *testing.T) {
 	content := []byte("line\n")
 	lines := SplitLinesCached(content)
 	ClearLinesCache()
-	if atomic.LoadInt64(&linesCacheCount) != 0 {
-		t.Fatalf("count after clear=%d", atomic.LoadInt64(&linesCacheCount))
+	if linesCacheCount.Load() != 0 {
+		t.Fatalf("count after clear=%d", linesCacheCount.Load())
 	}
 	again := SplitLinesCached(content)
 	if &again[0] == &lines[0] {
@@ -219,7 +250,7 @@ func TestBatchTokenizeFilesEmptyAndOverwrite(t *testing.T) {
 func TestClearTokenCacheConcurrent(t *testing.T) {
 	ClearTokenCache()
 	var wg sync.WaitGroup
-	for i := 0; i < 32; i++ {
+	for i := range 32 {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()

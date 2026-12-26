@@ -544,7 +544,7 @@ func BenchmarkFunctionScopeCloneReadOnly(b *testing.B) {
 	scope := seededFunctionScope()
 	var sink *functionScope
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		sink = scope.clone()
 	}
 	benchmarkFunctionScopeSink = sink
@@ -556,7 +556,7 @@ func BenchmarkFunctionScopeCloneAndWrite(b *testing.B) {
 	propertyType := ParseType("int")
 	var sink *functionScope
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		sink = scope.clone()
 		sink.setVariable("branch", variableType)
 		sink.setProperty("branch", propertyType)
@@ -569,7 +569,7 @@ func BenchmarkNewFunctionScopeWithContextCachedClassProperties(b *testing.B) {
 	ctx := &AnalysisContext{}
 	var sink *functionScope
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		sink = newFunctionScopeWithContext(ctx, class, method, typeCtx)
 	}
 	benchmarkFunctionScopeSink = sink

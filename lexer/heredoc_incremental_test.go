@@ -17,7 +17,7 @@ func TestInterpolatedHeredocDoesNotEagerQueueBody(t *testing.T) {
 	const lines = 2000
 	var b strings.Builder
 	b.WriteString("<?php $x = <<<EOT\n")
-	for i := 0; i < lines; i++ {
+	for range lines {
 		b.WriteString("line $i\n")
 	}
 	b.WriteString("EOT;\n")
@@ -70,7 +70,7 @@ func TestLexAllContextCancelsBetweenInterpolatedHeredocTokens(t *testing.T) {
 	const vars = 512
 	var b bytes.Buffer
 	b.WriteString("<?php $x = <<<EOT\n")
-	for i := 0; i < vars; i++ {
+	for range vars {
 		b.WriteString("$a")
 	}
 	b.WriteString("\nEOT;\n")
