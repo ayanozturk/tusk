@@ -1,0 +1,55 @@
+name: Latest stable PHPStan
+
+on:
+  schedule:
+    - cron: '21 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/phpstan.yml'
+      - 'analyse/**'
+      - 'cmd/diagnostic-diff/**'
+      - 'testdata/diagnostic-differential*/**'
+      - 'testdata/phpstan*'
+      - 'testdata/phpstan-psl/**'
+
+permissions:
+  contents: read
+
+jobs:
+  differential:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - name: Resolve and verify the latest stable release
+        shell: bash
+        run: |
+          release=$(curl -fsSL --retry 3 https://api.github.com/repos/phpstan/phpstan/releases/latest)
+          version=$(jq -er '.tag_name | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' <<< "$release")
+          digest=$(jq -er '.assets[] | select(.name == "phpstan.phar") | .digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$release")
+          curl -fsSL --retry 3 "https://github.com/phpstan/phpstan/releases/download/$version/phpstan.phar" -o "$RUNNER_TEMP/phpstan"
+          echo "${digest#sha256:}  $RUNNER_TEMP/phpstan" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/phpstan"
+          "$RUNNER_TEMP/phpstan" --version
+          echo "PHPSTAN_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Compare every level and report stale pins
+        shell: bash
+        run: |
+          go build -o "$RUNNER_TEMP/diff" ./cmd/diagnostic-diff
+          status=0
+          for manifest in testdata/diagnostic-differential*/manifest.json; do
+            if [[ $(jq -er '.reference.version' "$manifest") != "$PHPSTAN_VERSION" ]]; then
+              echo "::error file=$manifest::Refresh the baseline to PHPStan $PHPSTAN_VERSION"
+              status=1
+            fi
+            "$RUNNER_TEMP/diff" --fixtures "$(dirname "$manifest")" --phpstan-bin "$RUNNER_TEMP/phpstan" || status=1
+          done
+          if [[ $(jq -er '.packages[] | select(.name=="phpstan/phpstan") | .version' testdata/phpstan-psl/composer.lock) != "$PHPSTAN_VERSION" ]]; then
+            echo "::error::Refresh the corpus lockfile to PHPStan $PHPSTAN_VERSION"
+            status=1
+          fi
+          exit "$status"
