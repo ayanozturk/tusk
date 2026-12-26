@@ -91,8 +91,9 @@ same list type (including its normalized one-argument `array` form). Null-only
 arguments, unsupported nullable container shapes, and a nullable argument
 against a non-null parameter do not infer a nested binding. Other unions,
 including arms that may bind the same template, stay conservative.
-For a mismatch at the sole return of a direct named function call whose result
-is a declared template, the diagnostic points to the return statement.
+The diagnostic points to the return statement when the sole return is a
+direct named function call with a declared template result, or a quoted string
+that does not match a single documented string value such as `@return 'ready'`.
 Diagnostics that summarize several possible return types still use the function
 declaration.
 Clean/mismatch fixtures cover inherited, interface, named, and static method
