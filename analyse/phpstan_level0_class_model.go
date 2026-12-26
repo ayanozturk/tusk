@@ -105,11 +105,14 @@ func checkClassMethodLegality(filename, className string, class *ast.ClassNode, 
 			}
 			continue
 		}
+		if class.Extends == "" {
+			continue
+		}
 		if parentMethod, ok := finalMethodInAncestors(ctx.Resolver, className, method.Name); ok {
 			*issues = append(*issues, issueSpan(filename, method, level0ClassModelCode, fmt.Sprintf("Cannot override final method %s::%s().", parentMethod.DeclaringClass, parentMethod.Name)))
 		}
 	}
-	if !isAbstractClass {
+	if !isAbstractClass && (class.Extends != "" || len(class.Implements) != 0) {
 		checkRequiredMethodImplementations(filename, className, class.GetPos(), ctx, issues)
 	}
 }
@@ -132,6 +135,9 @@ func checkClassConstantLegality(filename, className string, class *ast.ClassNode
 func checkConsistentConstructorLegality(filename, className string, class *ast.ClassNode, ctx *AnalysisContext, issues *[]AnalysisIssue) {
 	if hasPHPStanConsistentConstructorTag(class.PHPDoc) && hasPrivateConstructor(ctx.Resolver, className) && !class.Modifiers.HasName("final") {
 		*issues = append(*issues, issueSpan(filename, class, level0ClassModelCode, fmt.Sprintf("Class %s has @phpstan-consistent-constructor but its constructor is private.", className)))
+	}
+	if class.Extends == "" {
+		return
 	}
 	required, ok := consistentConstructorInAncestors(ctx.Resolver, className)
 	if !ok {
@@ -468,17 +474,25 @@ func checkRequiredMethodSignature(filename string, pos ast.Position, className s
 		*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Method %s::%s() accepts fewer parameters than the inherited method.", className, implemented.Name)))
 	}
 	for idx, requiredParam := range required.Params {
-		if idx >= len(implemented.Params) {
+		// A single variadic parameter can replace several fixed positions.
+		// Each remaining input must fit its type, without inheriting its name.
+		slot := idx
+		if implementedVariadic && idx > implementedMax {
+			slot = implementedMax
+		}
+		if slot >= len(implemented.Params) {
 			break
 		}
-		implementedParam := implemented.Params[idx]
-		if requiredParam.IsByRef != implementedParam.IsByRef {
+		implementedParam := implemented.Params[slot]
+		// Reference mode is checked at the declared slot. Later positions
+		// absorbed by the variadic tail contribute only type constraints.
+		if slot == idx && requiredParam.IsByRef != implementedParam.IsByRef {
 			*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Parameter %d of method %s::%s() must preserve the inherited pass-by-reference mode.", idx+1, className, implemented.Name)))
 		}
 		if !nativeParameterCompatible(requiredParam.NativeType, implementedParam.NativeType, ctx) {
 			*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Parameter %d of method %s::%s() narrows inherited type %s to %s.", idx+1, className, implemented.Name, requiredParam.NativeType, implementedParam.NativeType)))
 		}
-		if requiredParam.Name != "" && implementedParam.Name != "" && requiredParam.Name != implementedParam.Name {
+		if !implementedParam.IsVariadic && requiredParam.Name != "" && implementedParam.Name != "" && requiredParam.Name != implementedParam.Name {
 			*issues = append(*issues, issue(filename, pos, level0ClassModelCode, fmt.Sprintf("Parameter %d of method %s::%s() is named $%s, expected $%s.", idx+1, className, implemented.Name, implementedParam.Name, requiredParam.Name)))
 		}
 	}
@@ -496,7 +510,14 @@ func returnTypeCompatible(required, implemented string, ctx *AnalysisContext) bo
 	if strings.EqualFold(required, implemented) {
 		return true
 	}
-	return ParseType(required).AcceptsWithContext(ParseType(implemented), nil, ctx)
+	// Assignment accepts unknown mixed values and widens int to float.
+	// A native override must preserve the inherited return guarantee.
+	expected, actual := ParseType(required), ParseType(implemented)
+	if !expected.hasBuiltin("mixed") && (actual.hasBuiltin("mixed") ||
+		actual.hasBuiltin("int") && expected.hasBuiltin("float") && !expected.hasBuiltin("int")) {
+		return false
+	}
+	return expected.AcceptsWithContext(actual, nil, ctx)
 }
 
 func collectAbstractMethods(resolver SymbolResolver, className string, out map[string]ResolvedMethod) {

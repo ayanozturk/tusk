@@ -1,13 +1,13 @@
 # PHPStan-compatible rules: level 8
 
-<!-- rule-inventory: level=8 introduced=1 cumulative=35 -->
+<!-- rule-inventory: level=8 introduced=1 cumulative=36 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
 - **Introduced at this level:** 1 registered levelled rule, `Level8.MethodNonObject`.
-- **Cumulative registered levelled rules:** 35.
+- **Cumulative registered levelled rules:** 36.
 - **Checked-in differential pack:** 52 cases in `testdata/diagnostic-differential-level8`.
 
 ## Registered rules, one by one

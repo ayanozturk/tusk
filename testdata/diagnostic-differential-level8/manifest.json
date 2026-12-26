@@ -3,7 +3,7 @@
   "reference": {
     "tool": "PHPStan",
     "level": 8,
-    "version": "2.2.5",
+    "version": "2.4.1",
     "configuration": "../phpstan-differential.neon"
   },
   "cases": [
@@ -304,8 +304,8 @@
       "id": "nullable-get-previous-constructor-chain",
       "capability": "getPrevious chain from constructor previous arg",
       "file": "nullable-get-previous-constructor-chain.php",
-      "engineCodes": [],
-      "phpstanIdentifiers": []
+      "engineCodes": ["Level4.UnusedMethodResult"],
+      "phpstanIdentifiers": ["method.resultUnused"]
     },
     {
       "id": "argument-var-doc-mismatch",

@@ -20,11 +20,17 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 	functionNames := make(map[*ast.IdentifierNode]struct{})
 	classReferences := make(map[*ast.IdentifierNode]struct{})
 	usedByFunction := make(map[*ast.FunctionNode]map[string]struct{})
-	functions := make(map[*ast.FunctionNode]struct{})
 	functionOrder := make([]*ast.FunctionNode, 0)
-	classByFunction := make(map[*ast.FunctionNode]*ast.ClassNode)
+	type owner struct {
+		class     *ast.ClassNode
+		namespace string
+	}
+	classByFunction := make(map[*ast.FunctionNode]owner)
 	markUsed := func(fn *ast.FunctionNode, name string) {
 		if fn == nil || name == "" {
+			return
+		}
+		if _, tracked := classByFunction[fn]; !tracked {
 			return
 		}
 		if usedByFunction[fn] == nil {
@@ -36,10 +42,10 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 	walkAllWithFileContext(nodes, ft, ctx, func(node ast.Node, class *ast.ClassNode, fn *ast.FunctionNode, nodeFT FileTypeContext) {
 		switch n := node.(type) {
 		case *ast.FunctionNode:
-			if _, seen := functions[n]; !seen {
-				functions[n] = struct{}{}
+			// Only these declarations consume per-function variable-use facts.
+			if _, seen := classByFunction[n]; !seen && (len(n.Uses) > 0 || class != nil && len(n.Params) > 0 && strings.EqualFold(n.Name, "__construct")) {
 				functionOrder = append(functionOrder, n)
-				classByFunction[n] = class
+				classByFunction[n] = owner{class, nodeFT.Namespace}
 			}
 			// A nested closure capture counts as a use in its containing body.
 			if fn != nil && n != fn {
@@ -91,17 +97,14 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 		}
 	})
 
+	var attributes map[*ast.ClassNode]bool
+	scannedAttributes := false
 	for _, fn := range functionOrder {
 		used := usedByFunction[fn]
-		class := classByFunction[fn]
+		decl := classByFunction[fn]
+		class := decl.class
 		if class != nil && strings.EqualFold(fn.Name, "__construct") {
-			if classIsAttributeClass(class, ctx.Content) {
-				continue
-			}
-			className := ft.resolveClassLike(class.Name)
-			if className == "" {
-				className = class.Name
-			}
+			var className string
 			for _, rawParam := range fn.Params {
 				param, ok := rawParam.(*ast.ParamNode)
 				if !ok || param.IsPromoted {
@@ -110,17 +113,53 @@ func checkLevel1Core(filename string, nodes []ast.Node, ctx *AnalysisContext) []
 				if _, isUsed := used[param.Name]; isUsed {
 					continue
 				}
+				// Only inspect declaration lists if a parameter would be reported.
+				if className == "" {
+					if !scannedAttributes {
+						attributes = collectAttributeClasses(nodes, ft, ctx.namespaceContextByNode, nil)
+						scannedAttributes = true
+					}
+					if attributes[class] {
+						break
+					}
+					className = resolveClassLikeInContext(decl.namespace, nil, class.Name)
+				}
 				issues = append(issues, AnalysisIssue{Filename: filename, Line: param.Pos.Line, Column: param.Pos.Column, Code: level1CoreCode, Message: fmt.Sprintf("Constructor of class %s has an unused parameter $%s.", className, param.Name)})
 			}
 		}
 		for _, capture := range fn.Uses {
-			if _, isUsed := used[capture.Name]; isUsed {
+			if _, isUsed := used[capture.Name]; isUsed && !captureReplacedAtEntry(fn, capture) {
 				continue
 			}
 			issues = append(issues, AnalysisIssue{Filename: filename, Line: capture.Pos.Line, Column: capture.Pos.Column, Code: level1CoreCode, Message: fmt.Sprintf("Anonymous function has an unused use $%s.", capture.Name)})
 		}
 	}
 	return issues
+}
+
+// A direct literal assignment at entry kills a by-value capture before
+// any read. Keep reference writes and expressions that may read the input.
+func captureReplacedAtEntry(fn *ast.FunctionNode, capture ast.ClosureUse) bool {
+	if capture.ByRef || len(fn.Body) == 0 {
+		return false
+	}
+	stmt := fn.Body[0]
+	if expr, ok := stmt.(*ast.ExpressionStmt); ok {
+		stmt = expr.Expr
+	}
+	assign, ok := stmt.(*ast.AssignmentNode)
+	if !ok || assign.Operator != "=" {
+		return false
+	}
+	target, ok := assign.Left.(*ast.VariableNode)
+	if !ok || target.Name != capture.Name {
+		return false
+	}
+	switch assign.Right.(type) {
+	case *ast.IntegerNode, *ast.FloatNode, *ast.BooleanNode, *ast.NullNode, *ast.StringNode, *ast.IntegerLiteral, *ast.StringLiteral, *ast.BooleanLiteral, *ast.FloatLiteral, *ast.NullLiteral:
+		return true
+	}
+	return false
 }
 
 func isMagicConstantName(name string) bool {
@@ -132,40 +171,28 @@ func isMagicConstantName(name string) bool {
 	}
 }
 
-func classIsAttributeClass(class *ast.ClassNode, source []byte) bool {
-	if class == nil || class.Pos.Line <= 0 || len(source) == 0 {
-		return false
-	}
-	lines := strings.Split(string(source), "\n")
-	line := class.Pos.Line - 1
-	if line >= len(lines) {
-		line = len(lines) - 1
-	}
-	// The attribute can share a line with the class keyword or occupy one or
-	// more directly preceding lines. Stop at the first non-attribute line so
-	// an earlier class attribute cannot affect this declaration.
-	var header strings.Builder
-	for i := line; i >= 0; i-- {
-		current := strings.TrimSpace(lines[i])
-		if i == line {
-			column := class.Pos.Column - 1
-			if column < 0 {
-				column = 0
-			}
-			if column > len(lines[i]) {
-				column = len(lines[i])
-			}
-			current = lines[i][:column]
-		}
-		current = strings.TrimSpace(current)
-		if current == "" || strings.HasPrefix(current, "#") {
-			header.WriteString(current)
+// Class attributes are lowered as consecutive siblings before their
+// declaration. Only descend into namespaces, never into method bodies.
+func collectAttributeClasses(nodes []ast.Node, ft FileTypeContext, namespaces map[*ast.NamespaceNode]FileTypeContext, classes map[*ast.ClassNode]bool) map[*ast.ClassNode]bool {
+	marker := false
+	for _, node := range nodes {
+		switch n := node.(type) {
+		case *ast.AttributeNode:
+			marker = marker || strings.EqualFold(ft.resolveClassLike(n.Name), "Attribute")
 			continue
+		case *ast.ClassNode:
+			if marker {
+				if classes == nil {
+					classes = make(map[*ast.ClassNode]bool)
+				}
+				classes[n] = true
+			}
+		case *ast.NamespaceNode:
+			classes = collectAttributeClasses(n.Body, namespaceTypeContext(n, namespaces), namespaces, classes)
 		}
-		break
+		marker = false
 	}
-	compact := strings.ToLower(strings.ReplaceAll(header.String(), "\\", ""))
-	return strings.Contains(compact, "#[attribute") || strings.Contains(compact, "#[\\attribute")
+	return classes
 }
 
 func globalConstantExists(name string, ft FileTypeContext, resolver SymbolResolver) bool {

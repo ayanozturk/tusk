@@ -2,6 +2,16 @@
 
 This repo is the Go PHP parser and static analyser. Sibling LSP delivery lives in `vscode-php-strom` (`server/go.mod` pins this parser).
 
+## Finishing an iteration
+
+Finish each implementation iteration with a version bump, commit and push.
+Check remote tags first. On development branches, increment the next patch
+prerelease tag (for example, `v1.0.1-dev.1` then `v1.0.1-dev.2`). After
+validation, commit the changes, create the annotated Go module tag on that
+commit and push the branch and tag together. Verify the remote branch and
+peeled tag both point to the intended commit. Report the version and commit.
+Keep stable releases and marketplace publishing separate.
+
 ## Planning files
 
 - `plan.MD` is the single source of truth for the implementation currently in progress. Read it before starting repository work and keep changes within its stated scope.

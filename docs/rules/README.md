@@ -14,7 +14,7 @@ Analysis rules run with `analyze`. Levelled rules run cumulatively up to the con
 | [Level 1](level-1.md) | 2 |
 | [Level 2](level-2.md) | 17 |
 | [Level 3](level-3.md) | 5 |
-| [Level 4](level-4.md) | 1 |
+| [Level 4](level-4.md) | 2 |
 | [Level 5](level-5.md) | 1 |
 | [Level 6](level-6.md) | 5 |
 | [Level 7](level-7.md) | 1 |

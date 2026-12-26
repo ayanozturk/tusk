@@ -284,8 +284,9 @@ type AnalysisContext struct {
 	functionScopeByNode map[*ast.FunctionNode]*functionScope
 	classScopeByNode    map[*ast.ClassNode]classScopeData
 
-	// Cached once per file so the level-2/7/8 method-receiver rules share one
+	// Cached once per file so the level-2/4/7/8 method-receiver rules share one
 	// flow-sensitive walk and one type inference per call site.
+	discardedCall           *ast.MethodCallNode
 	methodReceiverIssues    []AnalysisIssue
 	hasMethodReceiverIssues bool
 	namespaceContextByNode  map[*ast.NamespaceNode]FileTypeContext

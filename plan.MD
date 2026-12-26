@@ -32,11 +32,24 @@ The document API now streams tokens into a compact tree, caches function bodies 
 
 ## Analyzer architecture and coverage
 
+Track the latest stable PHPStan release across all differential packs and
+the reviewed corpus lockfile. Run the reference comparison daily and on
+relevant pull requests. Check known-name writes, conditional definitions
+and unknown names against the reference before refreshing expectations.
+
+
+Reuse the shared method receiver type for discarded throwable getters.
+Measure indexed analysis and level-1 input tracking separately, including
+the cost of checking constructor attributes. Resolve attribute markers from
+declaration siblings using namespace imports. Check the AST-only path and
+benchmark files with multiple constructor diagnostics.
+
 Reuse versioned builtin symbols across project builds, isolate mutable index
 data and dispatch rules from a stable registry snapshot. Validate native
 method contracts independently of PHPDoc using the level-0 differential pack.
-Measure single-file and pre-indexed analysis separately and verify both editor
-build modes.
+Check native return covariance and variadic replacements against fixed
+parameter positions. Benchmark classes without parents, single-file analysis
+and pre-indexed analysis separately and verify both editor build modes.
 
 ## Work sequence
 

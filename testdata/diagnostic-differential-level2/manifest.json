@@ -3,7 +3,7 @@
   "reference": {
     "tool": "PHPStan",
     "level": 2,
-    "version": "2.2.5",
+    "version": "2.4.1",
     "configuration": "../phpstan-differential.neon"
   },
   "cases": [
@@ -791,10 +791,17 @@
     },
     {
       "id": "phpdoc-generic-inherited-bound",
-      "capability": "generic bounds account for variance and inherited substitutions",
+      "capability": "inline inheritance tags following a template do not declare generic parents",
       "file": "phpdoc-generic-inherited-bound.php",
-      "engineCodes": ["Level2.PHPDocGenericNotSubtype", "Level2.PHPDocGenericNotSubtype"],
-      "phpstanIdentifiers": ["generics.notSubtype", "generics.notSubtype"]
+      "engineCodes": ["Level2.PHPDocGenericNotSubtype", "Level2.PHPDocGenericNotSubtype", "Level2.PHPDocGenericNotSubtype",  "Level2.PHPDocGenericNotSubtype"],
+      "phpstanIdentifiers": ["generics.notSubtype", "generics.notSubtype", "generics.notSubtype",  "generics.notSubtype"]
+    },
+    {
+      "id": "phpdoc-generic-multiline-inheritance",
+      "capability": "separate inheritance tags preserve generic substitutions",
+      "file": "phpdoc-generic-multiline-inheritance.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     },
     {
       "id": "phpdoc-imported-alias-clean",

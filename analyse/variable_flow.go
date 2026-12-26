@@ -1085,6 +1085,10 @@ func defineVariableFlowTarget(node ast.Node, state *variableFlowState) {
 	switch n := node.(type) {
 	case *ast.VariableNode:
 		state.set(n.Name, VariableDefinitelyDefined)
+	case *ast.VariableVariableNode:
+		if name, ok := state.knownString(n.Expr); ok {
+			state.set(name, VariableDefinitelyDefined)
+		}
 	case *ast.ArrayAccessNode:
 		defineVariableFlowTarget(n.Var, state)
 	case *ast.UnaryExpr:

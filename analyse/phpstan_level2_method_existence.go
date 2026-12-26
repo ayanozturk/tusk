@@ -53,6 +53,9 @@ func appendMethodReceiverIssuesForCall(filename string, call *ast.MethodCallNode
 	receiverType := inferTypeWithFacts(filename, call.Object, scope, ctx)
 	appendLevel2UnknownMethodFromType(filename, call, receiverType, ctx, issues)
 	appendLevel2NonObjectMethodFromType(filename, call, receiverType, ctx, issues)
+	if ctx != nil && ctx.discardedCall == call && analysisLevelAtLeast(ctx, 4) {
+		appendDiscardedGetter(filename, call, receiverType, ctx, issues)
+	}
 	if analysisLevelAtLeast(ctx, 7) {
 		appendLevel7PartialUnionMethodFromType(filename, call, receiverType, ctx, issues)
 	}

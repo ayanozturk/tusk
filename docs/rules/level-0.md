@@ -9,7 +9,7 @@
 - **Introduced at this level:** 2 registered levelled rules: `Level0.PropertyCallableType` and `Level0.Symbols`.
 - **Cumulative registered levelled rules:** 2.
 - **Diagnostic families emitted:** `Level0.Symbols`, `Level0.ClassModel`, `Level0.Invocation`, and `Level0.Language`. These are emitted by the level-0 rule entry; they are not additional registered levelled rules.
-- **Checked-in differential pack:** 114 cases in `testdata/diagnostic-differential`.
+- **Checked-in differential pack:** 127 cases in `testdata/diagnostic-differential`.
 
 ## Registered rules, one by one
 
@@ -91,6 +91,13 @@ class NarrowWriter implements Writer {
 
 A caller holding a `Writer` may pass a string. Change the implementation to
 `write(int|string $value): void` or accept a wider type such as `mixed`.
+A variadic replacement must accept each fixed argument it absorbs. For
+example, `write(int ...$items)` cannot implement `write(int $id, string $text)`.
+The implementation can use `int|string ...$items` to accept both positions.
+Return checks also distinguish declaration compatibility from ordinary value
+conversion. A method promising `float` cannot be implemented with an `int`
+return declaration, and a `string` promise cannot be widened to `mixed`.
+
 Matching covers selected native unions, nullable parameters, omitted types,
 scalar types and resolved class hierarchies. Unresolved classes, relative
 types such as `self`, intersection inputs, competing inherited contracts

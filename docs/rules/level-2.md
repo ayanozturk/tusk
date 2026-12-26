@@ -8,7 +8,7 @@
 
 - **Introduced at this level:** 17 registered levelled rules: `A.ASSIGN.OP.INVALID`, `A.BINARY.OP.INVALID`, `A.VOID.PURE`, `Level2.MethodExistence`, `Level2.MethodNonObject`, `Level2.MethodVisibility`, `Level2.PHPDocClass`, `Level2.PHPDocGenericLessTypes`, `Level2.PHPDocGenericMoreTypes`, `Level2.PHPDocMethodVariance`, `Level2.PHPDocNotGeneric`, `Level2.PHPDocGenericNotSubtype`, `Level2.PHPDocParamName`, `Level2.PHPDocParamType`, `Level2.PHPDocPropertyType`, `Level2.PHPDocReturnType`, and `Level2.PHPDocTemplateVariance`.
 - **Cumulative registered levelled rules:** 21.
-- **Checked-in differential pack:** 118 cases in `testdata/diagnostic-differential-level2`.
+- **Checked-in differential pack:** 119 cases in `testdata/diagnostic-differential-level2`.
 
 ## Registered rules, one by one
 
@@ -208,7 +208,7 @@ function useBox(Box $box): void {}
 
 ### `Level2.PHPDocGenericNotSubtype`
 
-**What it checks:** Checks supported generic type arguments against declared template bounds, variance, and recorded inheritance substitutions.
+**What it checks:** Checks supported generic type arguments against declared template bounds, variance, and recorded inheritance substitutions. Put `@extends` and `@implements` on separate lines from `@template`. Trailing tags on the same template line do not establish a generic parent.
 
 **Why it helps:** A generic container with an incompatible type argument can violate the element contract expected by its methods.
 

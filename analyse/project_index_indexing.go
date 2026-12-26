@@ -683,6 +683,11 @@ func resolvedGenericMetadata(doc *ast.PHPDocNode, ft FileTypeContext) ([]string,
 	for _, template := range doc.Templates {
 		templateBounds = append(templateBounds, normalizeTemplateAwareType(template.Bound, ft, templateSet))
 	}
+	// The public AST preserves compound tags. For indexed inheritance,
+	// a second tag on a template line is part of the template description.
+	if len(templates) != 0 && len(doc.Extends)+len(doc.Implements) != 0 {
+		doc = genericParentDoc(doc)
+	}
 	references := append(append([]ast.PHPDocTypeReference(nil), doc.Extends...), doc.Implements...)
 	parents := make([]ResolvedGenericParent, 0, len(references))
 	for _, ref := range references {
@@ -693,6 +698,43 @@ func resolvedGenericMetadata(doc *ast.PHPDocNode, ft FileTypeContext) ([]string,
 		parents = append(parents, parent)
 	}
 	return templates, templateBounds, parents
+}
+
+func genericParentDoc(doc *ast.PHPDocNode) *ast.PHPDocNode {
+	raw := doc.RawContent
+	var cleaned strings.Builder
+	start, offset := 0, 0
+	for line := range strings.SplitAfterSeq(raw, "\n") {
+		pos := offset
+		offset += len(line)
+		tag := strings.IndexByte(line, '@')
+		if tag < 0 {
+			continue
+		}
+		rest := line[tag+1:]
+		next := strings.IndexByte(rest, '@')
+		if next < 0 {
+			continue
+		}
+		tagName, _, _ := strings.Cut(strings.ReplaceAll(rest[:next], "\t", " "), " ")
+		switch strings.TrimPrefix(strings.TrimPrefix(tagName, "phpstan-"), "psalm-") {
+		case "template", "template-covariant", "template-contravariant":
+		default:
+			continue
+		}
+		cleaned.WriteString(raw[start : pos+tag+1+next])
+		start = offset
+		if strings.Contains(line, "*/") {
+			cleaned.WriteString(" */")
+		} else {
+			cleaned.WriteByte('\n')
+		}
+	}
+	if start == 0 {
+		return doc
+	}
+	cleaned.WriteString(raw[start:])
+	return ast.ParsePHPDoc(cleaned.String())
 }
 
 func resolvedTemplateVariances(doc *ast.PHPDocNode) []GenericVariance {

@@ -95,3 +95,41 @@ function readMissing(): int {
 	}
 }
 
+func TestUnusedConstructorInputsAndNestedCapture(t *testing.T) {
+	const source = `<?php
+#[\Attribute]
+class Marker {
+    public function __construct(string $attributeParam) {}
+}
+class Service {
+    public function __construct(string $captured, int $ignored) {
+        $closure = function () use ($captured) { echo $captured; };
+    }
+}
+`
+	issues := runAnalysisLevelOnFiles(t, map[string]string{"test.php": source}, 1)
+	core := filterIssuesByCode(issues, level1CoreCode)
+	if len(core) != 1 || !hasIssueContaining(core, level1CoreCode, "unused parameter $ignored") {
+		t.Fatalf("unexpected unused input diagnostics: %+v", core)
+	}
+}
+
+func TestConstructorAttributeIdentityWithoutSource(t *testing.T) {
+	const source = `<?php
+namespace First {
+    use Attribute as Marker;
+    #[Marker]
+    class Exempt { public function __construct(int $value) {} }
+}
+namespace Second {
+    #[\Attribute]
+    class Marker {}
+    #[Marker]
+    class Normal { public function __construct(int $value) {} }
+}`
+	nodes := parseControlFlowPHP(t, source)
+	issues := checkLevel1Core("attributes.php", nodes, &AnalysisContext{})
+	if len(issues) != 1 || issues[0].Line != 11 || !hasIssueContaining(issues, level1CoreCode, `Second\Normal has an unused parameter $value`) {
+		t.Fatalf("unexpected constructor diagnostics: %+v", issues)
+	}
+}
