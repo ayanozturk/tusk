@@ -842,3 +842,53 @@ class Status
 		t.Fatalf("missing return diagnostics: %v", want)
 	}
 }
+
+func TestMissingReturnPointsAtSingleConditionalExit(t *testing.T) {
+	const source = `<?php
+function partial(bool $ok): int
+{
+    if ($ok) {
+        return 1;
+    }
+}
+function ambiguous(bool $ok): int
+{
+    if ($ok) {
+        return 1;
+    } else {
+        echo "no value";
+    }
+}
+function complete(bool $ok): int
+{
+    if ($ok) {
+        return 1;
+    }
+    return 2;
+}
+class Example
+{
+    public function partial(bool $ok): int
+    {
+        if ($ok) {
+            return 4;
+        }
+    }
+}
+`
+	issues := runAnalysisLevelOnFiles(t, map[string]string{"exit.php": source}, 3)
+	want := map[int]int{4: 5, 8: 1, 27: 9}
+	for _, got := range issues {
+		if got.Code != "A.RETURN.TYPE" {
+			continue
+		}
+		if col, ok := want[got.Line]; !ok || col != got.Column || !strings.Contains(got.Message, "but not all paths return a value") {
+			t.Errorf("unexpected return diagnostic %#v", got)
+		} else {
+			delete(want, got.Line)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing diagnostics at line/column %v", want)
+	}
+}

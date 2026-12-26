@@ -156,6 +156,10 @@ Declared scalar template bounds are honored; an
 assertion naming a different variable does not override the return. Integer-range
 assertions remain conservative pending shared declaration/expression normalization.
 
+For a native return declaration, a final `if` on a later line with one value-returning
+statement and no `elseif` or `else` anchors the missing-return diagnostic at
+that conditional. More complex fallthrough shapes keep the declaration anchor.
+
 Return-completeness analysis treats a literal `while (true)`, `do { ... }
 while (true)`, or `for (;;)` without a possible `break` as non-fallthrough.
 For example, `function read(): int { while (true) { if (ready()) return 1; } }`
