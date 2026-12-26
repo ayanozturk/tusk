@@ -1531,27 +1531,25 @@ func (p *Parser) parseUnsetStmt() *GreenNode {
 	return p.intern.Node(KindUnsetStmt, parts...)
 }
 
-// parseControlBody parses a braced block, alternate colon body until stop, or a single statement.
-func (p *Parser) parseControlBody(stop ...token.TokenType) []*GreenNode {
+// appendControlBody parses a braced block, alternate colon body until stop, or a single statement.
+func (p *Parser) appendControlBody(parts []*GreenNode, stop ...token.TokenType) []*GreenNode {
 	if p.at(token.T_LBRACE) {
-		return []*GreenNode{p.parseStatementList()}
+		return append(parts, p.parseStatementList())
 	}
 	if p.at(token.T_COLON) {
-		var parts []*GreenNode
 		parts = append(parts, p.bump())
-		parts = append(parts, p.parseColonStatementList(stop...))
-		return parts
+		return append(parts, p.parseColonStatementList(stop...))
 	}
 	if stmt := p.tryParseStructured(); stmt != nil {
-		return []*GreenNode{stmt}
+		return append(parts, stmt)
 	}
 	// Fallback: consume one statement-ish span as tokens until ';' or block enders.
-	var parts []*GreenNode
-	parts = append(parts, p.parseUntilStmtEnd())
+	var fb [2]*GreenNode
+	fbParts := append(fb[:0], p.parseUntilStmtEnd())
 	if p.at(token.T_SEMICOLON) {
-		parts = append(parts, p.bump())
+		fbParts = append(fbParts, p.bump())
 	}
-	return []*GreenNode{p.intern.Node(KindExpressionStmt, parts...)}
+	return append(parts, p.intern.Node(KindExpressionStmt, fbParts...))
 }
 
 func (p *Parser) atAny(types ...token.TokenType) bool {
@@ -1576,11 +1574,11 @@ func (p *Parser) parseColonStatementList(stop ...token.TokenType) *GreenNode {
 }
 
 func (p *Parser) parseIfStmt() *GreenNode {
-	var parts []*GreenNode
-	parts = append(parts, p.expect(token.T_IF))
+	var buf [8]*GreenNode
+	parts := append(buf[:0], p.expect(token.T_IF))
 	parts = p.appendSimpleParenExpr(parts)
 	alt := p.at(token.T_COLON)
-	parts = append(parts, p.parseControlBody(token.T_ELSEIF, token.T_ELSE, token.T_ENDIF)...)
+	parts = p.appendControlBody(parts, token.T_ELSEIF, token.T_ELSE, token.T_ENDIF)
 	for p.at(token.T_ELSEIF) {
 		parts = append(parts, p.parseElseIfClause(alt))
 	}
@@ -1599,34 +1597,34 @@ func (p *Parser) parseIfStmt() *GreenNode {
 }
 
 func (p *Parser) parseElseIfClause(alt bool) *GreenNode {
-	var parts []*GreenNode
-	parts = append(parts, p.expect(token.T_ELSEIF))
+	var buf [8]*GreenNode
+	parts := append(buf[:0], p.expect(token.T_ELSEIF))
 	parts = p.appendSimpleParenExpr(parts)
 	if alt {
-		parts = append(parts, p.parseControlBody(token.T_ELSEIF, token.T_ELSE, token.T_ENDIF)...)
+		parts = p.appendControlBody(parts, token.T_ELSEIF, token.T_ELSE, token.T_ENDIF)
 	} else {
-		parts = append(parts, p.parseControlBody()...)
+		parts = p.appendControlBody(parts)
 	}
 	return p.intern.Node(KindElseIfClause, parts...)
 }
 
 func (p *Parser) parseElseClause(alt bool) *GreenNode {
-	var parts []*GreenNode
-	parts = append(parts, p.expect(token.T_ELSE))
+	var buf [4]*GreenNode
+	parts := append(buf[:0], p.expect(token.T_ELSE))
 	if alt {
-		parts = append(parts, p.parseControlBody(token.T_ENDIF)...)
+		parts = p.appendControlBody(parts, token.T_ENDIF)
 	} else {
-		parts = append(parts, p.parseControlBody()...)
+		parts = p.appendControlBody(parts)
 	}
 	return p.intern.Node(KindElseClause, parts...)
 }
 
 func (p *Parser) parseWhileStmt() *GreenNode {
-	var parts []*GreenNode
-	parts = append(parts, p.expect(token.T_WHILE))
+	var buf [8]*GreenNode
+	parts := append(buf[:0], p.expect(token.T_WHILE))
 	parts = p.appendSimpleParenExpr(parts)
 	alt := p.at(token.T_COLON)
-	parts = append(parts, p.parseControlBody(token.T_ENDWHILE)...)
+	parts = p.appendControlBody(parts, token.T_ENDWHILE)
 	if alt {
 		if p.at(token.T_ENDWHILE) {
 			parts = append(parts, p.bump())
@@ -1639,9 +1637,9 @@ func (p *Parser) parseWhileStmt() *GreenNode {
 }
 
 func (p *Parser) parseDoWhileStmt() *GreenNode {
-	var parts []*GreenNode
-	parts = append(parts, p.expect(token.T_DO))
-	parts = append(parts, p.parseControlBody()...)
+	var buf [8]*GreenNode
+	parts := append(buf[:0], p.expect(token.T_DO))
+	parts = p.appendControlBody(parts)
 	parts = append(parts, p.expect(token.T_WHILE))
 	parts = p.appendSimpleParenExpr(parts)
 	if p.at(token.T_SEMICOLON) {
@@ -1651,11 +1649,11 @@ func (p *Parser) parseDoWhileStmt() *GreenNode {
 }
 
 func (p *Parser) parseForStmt() *GreenNode {
-	var parts []*GreenNode
-	parts = append(parts, p.expect(token.T_FOR))
+	var buf [12]*GreenNode
+	parts := append(buf[:0], p.expect(token.T_FOR))
 	parts = p.appendForParenHeader(parts)
 	alt := p.at(token.T_COLON)
-	parts = append(parts, p.parseControlBody(token.T_ENDFOR)...)
+	parts = p.appendControlBody(parts, token.T_ENDFOR)
 	if alt {
 		if p.at(token.T_ENDFOR) {
 			parts = append(parts, p.bump())
@@ -1668,11 +1666,11 @@ func (p *Parser) parseForStmt() *GreenNode {
 }
 
 func (p *Parser) parseForeachStmt() *GreenNode {
-	var parts []*GreenNode
-	parts = append(parts, p.expect(token.T_FOREACH))
+	var buf [12]*GreenNode
+	parts := append(buf[:0], p.expect(token.T_FOREACH))
 	parts = p.appendForeachParenHeader(parts)
 	alt := p.at(token.T_COLON)
-	parts = append(parts, p.parseControlBody(token.T_ENDFOREACH)...)
+	parts = p.appendControlBody(parts, token.T_ENDFOREACH)
 	if alt {
 		if p.at(token.T_ENDFOREACH) {
 			parts = append(parts, p.bump())

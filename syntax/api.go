@@ -612,14 +612,27 @@ func (r *RedNode) ChildrenOfKind(k Kind) []*RedNode {
 	if r == nil || r.Green == nil || len(r.Green.children) == 0 {
 		return nil
 	}
-	var out []*RedNode
+	count := 0
+	for _, g := range r.Green.children {
+		if g != nil && g.kind == k {
+			count++
+		}
+	}
+	if count == 0 {
+		return nil
+	}
+	nodes := make([]RedNode, count)
+	out := make([]*RedNode, count)
 	off := r.Offset
+	j := 0
 	for _, g := range r.Green.children {
 		if g == nil {
 			continue
 		}
 		if g.kind == k {
-			out = append(out, &RedNode{File: r.File, Parent: r, Green: g, Offset: off})
+			nodes[j] = RedNode{File: r.File, Parent: r, Green: g, Offset: off}
+			out[j] = &nodes[j]
+			j++
 		}
 		off += g.width
 	}

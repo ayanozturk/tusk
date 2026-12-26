@@ -518,14 +518,17 @@ func (p *Parser) parseCallArg() *GreenNode {
 		}
 		return p.intern.Node(KindNamedArg, name, colon, expr)
 	}
-	var parts []*GreenNode
 	if p.at(token.T_ELLIPSIS) {
-		parts = append(parts, p.bump())
+		ellipsis := p.bump()
+		if expr := p.parseExpression(); expr != nil {
+			return p.intern.Node(KindArg, ellipsis, expr)
+		}
+		return p.intern.Node(KindArg, ellipsis)
 	}
 	if expr := p.parseExpression(); expr != nil {
-		parts = append(parts, expr)
+		return p.intern.Node(KindArg, expr)
 	}
-	return p.intern.Node(KindArg, parts...)
+	return p.intern.Node(KindArg)
 }
 
 func (p *Parser) parsePrimaryExpr() *GreenNode {
@@ -762,7 +765,8 @@ func (p *Parser) parseAnonymousClass() *GreenNode {
 }
 
 func (p *Parser) parseArrayExpr(useArrayKeyword bool) *GreenNode {
-	var parts []*GreenNode
+	var buf [8]*GreenNode
+	parts := buf[:0]
 	var closeType token.TokenType
 	if useArrayKeyword {
 		parts = append(parts, p.bump()) // array

@@ -374,14 +374,27 @@ func StatementBodyList(n *RedNode) []*RedNode {
 		if n.Green == nil || len(n.Green.children) == 0 {
 			return nil
 		}
-		var out []*RedNode
+		count := 0
+		for _, green := range n.Green.children {
+			if green != nil && green.kind != KindToken {
+				count++
+			}
+		}
+		if count == 0 {
+			return nil
+		}
+		nodes := make([]RedNode, count)
+		out := make([]*RedNode, count)
 		off := n.Offset
+		j := 0
 		for _, green := range n.Green.children {
 			if green == nil {
 				continue
 			}
-			if green.Kind() != KindToken {
-				out = append(out, &RedNode{File: n.File, Green: green, Offset: off})
+			if green.kind != KindToken {
+				nodes[j] = RedNode{File: n.File, Green: green, Offset: off}
+				out[j] = &nodes[j]
+				j++
 			}
 			off += green.width
 		}
@@ -410,13 +423,33 @@ func TopLevelStatements(n *RedNode) []*RedNode {
 }
 
 func directNonTokenChildren(n *RedNode) []*RedNode {
-	var out []*RedNode
-	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-		if green != nil && green.Kind() != KindToken && green.Kind() != KindTokenList {
-			out = append(out, &RedNode{File: n.File, Green: green, Offset: offset})
+	if n == nil || n.Green == nil || len(n.Green.children) == 0 {
+		return nil
+	}
+	count := 0
+	for _, green := range n.Green.children {
+		if green != nil && green.kind != KindToken && green.kind != KindTokenList {
+			count++
 		}
-		return true
-	})
+	}
+	if count == 0 {
+		return nil
+	}
+	nodes := make([]RedNode, count)
+	out := make([]*RedNode, count)
+	off := n.Offset
+	j := 0
+	for _, green := range n.Green.children {
+		if green == nil {
+			continue
+		}
+		if green.kind != KindToken && green.kind != KindTokenList {
+			nodes[j] = RedNode{File: n.File, Green: green, Offset: off}
+			out[j] = &nodes[j]
+			j++
+		}
+		off += green.width
+	}
 	return out
 }
 
@@ -754,39 +787,68 @@ func CallArgList(n *RedNode) *RedNode {
 // (first expr/name child that is not inside KindArgList), or nil for
 // builtin-token calls (isset/empty/…) that have no separate callee node.
 func CallCallee(n *RedNode) *RedNode {
-	if n == nil || n.Kind() != KindCallExpr {
+	if n == nil || n.Green == nil || n.Green.kind != KindCallExpr {
 		return nil
 	}
-	var callee *RedNode
-	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-		k := green.Kind()
-		if k == KindArgList || k == KindToken {
-			return true
+	off := n.Offset
+	for _, green := range n.Green.children {
+		if green == nil {
+			continue
 		}
-		if isExprKind(k) || isNameKind(k) {
-			callee = &RedNode{File: n.File, Green: green, Offset: offset}
-			return false
+		k := green.kind
+		if k != KindArgList && k != KindToken && (isExprKind(k) || isNameKind(k)) {
+			return &RedNode{File: n.File, Green: green, Offset: off}
 		}
-		return true
-	})
-	return callee
+		off += green.width
+	}
+	return nil
 }
 
 // CallArgs returns KindArg / KindNamedArg children of a call's ArgList, in
 // source order (excludes punctuation tokens).
 func CallArgs(n *RedNode) []*RedNode {
-	list := CallArgList(n)
-	if list == nil {
+	if n == nil || n.Green == nil {
 		return nil
 	}
-	var out []*RedNode
-	list.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-		switch green.Kind() {
-		case KindArg, KindNamedArg:
-			out = append(out, &RedNode{File: list.File, Green: green, Offset: offset})
+	var listGreen *GreenNode
+	listOff := n.Offset
+	for _, green := range n.Green.children {
+		if green == nil {
+			continue
 		}
-		return true
-	})
+		if green.kind == KindArgList {
+			listGreen = green
+			break
+		}
+		listOff += green.width
+	}
+	if listGreen == nil || len(listGreen.children) == 0 {
+		return nil
+	}
+	count := 0
+	for _, green := range listGreen.children {
+		if green != nil && (green.kind == KindArg || green.kind == KindNamedArg) {
+			count++
+		}
+	}
+	if count == 0 {
+		return nil
+	}
+	nodes := make([]RedNode, count)
+	out := make([]*RedNode, count)
+	off := listOff
+	j := 0
+	for _, green := range listGreen.children {
+		if green == nil {
+			continue
+		}
+		if green.kind == KindArg || green.kind == KindNamedArg {
+			nodes[j] = RedNode{File: n.File, Green: green, Offset: off}
+			out[j] = &nodes[j]
+			j++
+		}
+		off += green.width
+	}
 	return out
 }
 
@@ -794,29 +856,36 @@ func CallArgs(n *RedNode) []*RedNode {
 // expr/name child; for named args this is the value after `:`). Returns nil
 // when the arg is missing or only an unpack ellipsis without an expression.
 func ArgExpr(n *RedNode) *RedNode {
-	if n == nil {
+	if n == nil || n.Green == nil {
 		return nil
 	}
-	switch n.Kind() {
-	case KindArg, KindNamedArg:
-	default:
+	kind := n.Green.kind
+	if kind != KindArg && kind != KindNamedArg {
 		return nil
 	}
-	var expr *RedNode
-	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
-		k := green.Kind()
+	var exprGreen *GreenNode
+	exprOff := 0
+	off := n.Offset
+	for _, green := range n.Green.children {
+		if green == nil {
+			continue
+		}
+		k := green.kind
 		if isExprKind(k) || isNameKind(k) {
-			expr = &RedNode{File: n.File, Green: green, Offset: offset}
+			exprGreen = green
+			exprOff = off
 			// NamedArg may have a name identifier before the value; keep
 			// scanning so the last expr/name wins (value side).
-			if n.Kind() == KindNamedArg {
-				return true
+			if kind != KindNamedArg {
+				break
 			}
-			return false
 		}
-		return true
-	})
-	return expr
+		off += green.width
+	}
+	if exprGreen == nil {
+		return nil
+	}
+	return &RedNode{File: n.File, Green: exprGreen, Offset: exprOff}
 }
 
 // LiteralStringValue returns the decoded contents of a constant string
