@@ -103,14 +103,9 @@ For the style checker, omit `analyze` or pass `style`. The equivalent Make targe
 The [diagnostic fixture packs](docs/analyser-capability-matrix.md#evidence-contract)
 track the latest stable PHPStan release across levels 0–8. The scheduled
 comparison checks for new releases daily. Local Go tests stay offline with
-respect to PHPStan.
-
-[Level 1](docs/rules/level-1.md) resolves attribute classes when checking unused constructor parameters.
-[Level 4](docs/rules/level-4.md) reports discarded exception getter results.
-[Required method checks](docs/rules/level-0.md#required-method-signatures)
-cover selected native parameter, reference, static and return contracts,
-including variadic replacements and return covariance.
-See the [Go API and index cache notes](docs/compatibility-1.0.md) before upgrading.
+respect to PHPStan. See the [rule guide](docs/rules/README.md) for rule-by-rule
+coverage and [compatibility-1.0.md](docs/compatibility-1.0.md) for Go API and
+index cache notes.
 
 Run project-aware static analysis for the files selected by the resolved config:
 
@@ -231,7 +226,7 @@ go run ./cmd/phpstan-compat \
 
 Performance is tracked against our own best accepted results. For each change, use the same pinned workload and environment, confirm complete file and diagnostic parity, and keep timing and peak memory at or better than the current best. The [1.0 release checklist](docs/releasing-1.0.md) defines the measurement gate.
 
-To measure the analysis engine itself (not the style checker) against the checked-in `test_projects` corpus — index-only, process-cold full analysis, and warm-loop full analysis, with timing, RSS, and diagnostic counts per the [rolling performance process](roadmap.md#6-improve-and-maintain-full-analysis-performance):
+To measure the analysis engine itself (not the style checker) against the checked-in `test_projects` corpus — index-only, process-cold full analysis, and warm-loop full analysis, with timing, RSS, and diagnostic counts per the [rolling performance process](roadmap.md#5-improve-and-maintain-full-analysis-performance):
 
 ```bash
 go run ./cmd/benchmark --root test_projects/symfony --json --output benchmark-report.json
@@ -257,7 +252,7 @@ Cold-full-analysis runs each re-exec the binary as a fresh subprocess (10 by def
 
 ### Pinned Benchmark Corpora
 
-`test_projects/*` (other than `manifest.json`) are fetched on demand, not committed — each is large (tens to hundreds of MB) and Git has no reliable way to pin an external directory's exact revision without either committing its full content or a real submodule. `go run ./cmd/fetch-test-projects` reads `test_projects/manifest.json` and checks out each project's exact pinned commit (a shallow, single-commit fetch, not a full clone) into `test_projects/<name>`, skipping projects already at the pinned commit. The manifest records the parser's required workloads (`php-standard-library`, `wordpress-develop`, `magento2`) alongside representative framework corpora (Composer, Drupal, Laravel, PHPUnit, Symfony), each with its exact commit per the [rolling performance process](roadmap.md#6-improve-and-maintain-full-analysis-performance).
+`test_projects/*` (other than `manifest.json`) are fetched on demand, not committed — each is large (tens to hundreds of MB) and Git has no reliable way to pin an external directory's exact revision without either committing its full content or a real submodule. `go run ./cmd/fetch-test-projects` reads `test_projects/manifest.json` and checks out each project's exact pinned commit (a shallow, single-commit fetch, not a full clone) into `test_projects/<name>`, skipping projects already at the pinned commit. The manifest records the parser's required workloads (`php-standard-library`, `wordpress-develop`, `magento2`) alongside representative framework corpora (Composer, Drupal, Laravel, PHPUnit, Symfony), each with its exact commit per the [rolling performance process](roadmap.md#5-improve-and-maintain-full-analysis-performance).
 
 ```bash
 go run ./cmd/fetch-test-projects                       # fetch everything in the manifest
@@ -287,34 +282,33 @@ lowering, and combined allocations separately. Override the sample with
 the full corpus identity, accounting, and cold-CV protocol remains the gate for
 accepted performance claims.
 
-
-
-After scanning, the tool will print performance statistics:
-
-```
-Scan completed in 1.55 seconds
-Total lines scanned: 1653877
-Lines per second: 1063784.86
-Total parsing errors: 0
-HeapAlloc: 148.56 MB
-Sys: 298.92 MB
-```
-
 ### Configuration
 
 File scanning is controlled by the selected config file (by default, `tusk.yaml`):
 
 ```yaml
-path: ./demo_project
+path: .
+includes: []
 extensions:
   - php
 ignore:
-  # - vendor
+  - vendor
+  - node_modules
+  - cache
+  - .git
+rules:
+  - all
+analysis_level: 0
 ```
+
 - `path`: Directory to scan
 - `includes`: Additional index-only files/directories for symbol resolution. Composer `vendor` and the nearest `composer.json` autoload PSR-4, PSR-0, and classmap paths are indexed automatically; those files do not receive diagnostics.
 - `extensions`: File extensions to include
-- `ignore`: Directories to skip (uncomment to enable)
+- `ignore`: Directories to skip
+- `rules`: Style rule codes to run (`all` runs every registered style rule)
+- `analysis_level`: Cumulative PHPStan analysis level (`0`–`10`), or omit/`null` to run all registered analysis rules
+
+See the [configuration schema](docs/compatibility-1.0.md#configuration-schema) for additional keys such as `path_mappings` and `overrides`.
 
 ### Programmatic Usage
 
@@ -381,12 +375,23 @@ when an existing caller expects that field to be populated.
 
 ```
 tusk/
-├── ast/         # AST node definitions
-├── lexer/       # Tokenizer implementation
-├── parser/      # Parser implementation
+├── analyse/     # Static analysis rules, symbol index, type & flow inference
+├── ast/         # Lowered AST node definitions and PHPDoc parser
+├── cmd/         # Developer tools, benchmarks, differential runners, and tusk-mcp
+├── command/     # CLI command handlers
+├── config/      # Configuration loading and resolution
+├── diag/        # Diagnostic types and formatting
+├── docs/        # Rule guides, compatibility contract, and benchmark reports
+├── lexer/       # PHP tokenizer
+├── overrides/   # Per-diagnostic override filtering
+├── phpstubs/    # Curated PHP built-in symbol stubs
+├── printer/     # AST and source printers
+├── sharedcache/ # Shared line and parse caches
+├── style/       # Code-style rules
+├── syntax/      # Lossless CST parser, document API, and AST lowering
+├── testdata/    # Differential and regression fixtures
 ├── token/       # Token type definitions
-├── examples/    # Example PHP files
-└── main.go      # Main entry point
+└── main.go      # CLI entry point
 ```
 
 ## AST Node Types

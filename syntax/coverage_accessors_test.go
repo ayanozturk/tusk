@@ -2,6 +2,9 @@ package syntax
 
 import (
 	"testing"
+
+	"github.com/ayanozturk/tusk/ast"
+	"github.com/ayanozturk/tusk/diag"
 )
 
 func copyRed(n *RedNode) *RedNode {
@@ -430,5 +433,167 @@ list($x) = $a;
 	throw := firstNodeOfKind(file.Root, KindThrowExpr)
 	if throw != nil && LowerExprNode(throw, file) == nil {
 		t.Fatal("LowerExprNode throw")
+	}
+
+	// Header-only lowering wrappers skip bodies while preserving signatures.
+	fnHeader := LowerFunctionHeaderNode(fn, file)
+	if fnHeader == nil || fnHeader.Name != "f" || len(fnHeader.Body) != 0 {
+		t.Fatalf("LowerFunctionHeaderNode=%+v", fnHeader)
+	}
+	if LowerFunctionHeaderNode(nil, file) != nil || LowerFunctionHeaderNode(cls, file) != nil {
+		t.Fatal("LowerFunctionHeaderNode should reject nil/wrong kind")
+	}
+	clsHeader := LowerClassLikeHeaderNode(cls, file)
+	if clsHeader == nil || clsHeader.Name != "C" || len(clsHeader.Methods) != 1 {
+		t.Fatalf("LowerClassLikeHeaderNode(class)=%+v", clsHeader)
+	}
+	if m, ok := clsHeader.Methods[0].(*ast.FunctionNode); !ok || len(m.Body) != 0 {
+		t.Fatalf("LowerClassLikeHeaderNode method should have empty body, got %#v", clsHeader.Methods[0])
+	}
+	if trHeader := LowerClassLikeHeaderNode(tr, file); trHeader == nil || trHeader.Name != "T" {
+		t.Fatalf("LowerClassLikeHeaderNode(trait)=%+v", trHeader)
+	}
+	if enHeader := LowerClassLikeHeaderNode(en, file); enHeader == nil || enHeader.Name != "E" {
+		t.Fatalf("LowerClassLikeHeaderNode(enum)=%+v", enHeader)
+	}
+	if LowerClassLikeHeaderNode(nil, file) != nil || LowerClassLikeHeaderNode(iface, file) != nil {
+		t.Fatal("LowerClassLikeHeaderNode should reject nil/interface")
+	}
+	if file.Root.ChildCount() == 0 || (*RedNode)(nil).ChildCount() != 0 {
+		t.Fatalf("unexpected ChildCount: root=%d", file.Root.ChildCount())
+	}
+}
+
+func TestForCatchAndForeachAccessors(t *testing.T) {
+	src := []byte(`<?php
+for ($i = 0, $j = 1; $i < 10; $i++, $j--) {
+	echo $i;
+}
+try {
+	foo();
+} catch (\RuntimeException|\LogicException $err) {
+	echo $err;
+} catch (\Throwable) {
+	echo 1;
+}
+foreach ($items as $k => $v) {
+	echo $v;
+}
+foreach ($items as $v)
+	echo $v;
+`)
+	res := Parse(src)
+	forNode := firstNodeOfKind(res.File.Root, KindForStmt)
+	if got := ForInitExpressions(forNode); len(got) != 2 {
+		t.Fatalf("ForInitExpressions=%d, want 2", len(got))
+	}
+	if got := ForConditions(forNode); len(got) != 1 {
+		t.Fatalf("ForConditions=%d, want 1", len(got))
+	}
+	if got := ForUpdateExpressions(forNode); len(got) != 2 {
+		t.Fatalf("ForUpdateExpressions=%d, want 2", len(got))
+	}
+	if ForInitExpressions(nil) != nil || ForUpdateExpressions(nil) != nil {
+		t.Fatal("for accessors should reject nil")
+	}
+
+	// Malformed for-header missing semicolons must not bleed past ')' into body.
+	badFor := firstNodeOfKind(Parse([]byte(`<?php for ($i = 0) $x = 1;`)).File.Root, KindForStmt)
+	if got := ForInitExpressions(badFor); len(got) != 1 {
+		t.Fatalf("malformed ForInitExpressions=%d, want 1", len(got))
+	}
+	if got := ForConditions(badFor); len(got) != 0 {
+		t.Fatalf("malformed ForConditions=%d, want 0", len(got))
+	}
+	if got := ForUpdateExpressions(badFor); len(got) != 0 {
+		t.Fatalf("malformed ForUpdateExpressions=%d, want 0", len(got))
+	}
+
+	tryNode := firstNodeOfKind(res.File.Root, KindTryStmt)
+	catches := TryCatches(tryNode)
+	if len(catches) != 2 {
+		t.Fatalf("TryCatches=%d, want 2", len(catches))
+	}
+	if got := CatchVariable(catches[0]); got != "err" {
+		t.Fatalf("CatchVariable[0]=%q, want err", got)
+	}
+	if got := CatchVariable(catches[1]); got != "" {
+		t.Fatalf("CatchVariable[1]=%q, want empty", got)
+	}
+	if got := CatchTypes(catches[0]); len(got) != 1 || got[0] != `\RuntimeException|\LogicException` {
+		t.Fatalf("CatchTypes[0]=%v", got)
+	}
+	if got := CatchTypes(catches[1]); len(got) != 1 || got[0] != `\Throwable` {
+		t.Fatalf("CatchTypes[1]=%v", got)
+	}
+	if CatchVariable(nil) != "" || CatchTypes(nil) != nil {
+		t.Fatal("catch accessors should reject nil")
+	}
+
+	var foreachNodes []*RedNode
+	Walk(res.File.Root, func(n *RedNode) bool {
+		if n.Kind() == KindForeachStmt {
+			foreachNodes = append(foreachNodes, copyRed(n))
+		}
+		return true
+	})
+	if len(foreachNodes) != 2 {
+		t.Fatalf("expected 2 foreach statements, got %d", len(foreachNodes))
+	}
+	if body := ForeachBody(foreachNodes[0]); body == nil || body.Kind() != KindStatementList {
+		t.Fatalf("ForeachBody[0]=%v, want KindStatementList", body)
+	}
+	if body := ForeachBody(foreachNodes[1]); body == nil || body.Kind() != KindEchoStmt {
+		t.Fatalf("ForeachBody[1]=%v, want KindEchoStmt", body)
+	}
+	if ForeachBody(nil) != nil {
+		t.Fatal("ForeachBody should reject nil")
+	}
+}
+
+func TestCompactParseAndLoweringEntryPoints(t *testing.T) {
+	staticSrc := []byte("<?php\nreturn ['a' => -1, 'nested' => ['b', 2]];\n")
+	nodes, res := ParseCompactForAnalysis(staticSrc)
+	defer res.Release()
+	if len(nodes) != 1 {
+		t.Fatalf("ParseCompactForAnalysis nodes=%d, want 1", len(nodes))
+	}
+	ret, ok := nodes[0].(*ast.ReturnNode)
+	if !ok || ret.Expr != nil {
+		t.Fatalf("expected stubbed static ReturnNode, got %#v", nodes[0])
+	}
+
+	dynamicSrc := []byte("<?php\nreturn ['a' => $x];\n")
+	dynNodes, dynRes := ParseCompactForAnalysis(dynamicSrc)
+	defer dynRes.Release()
+	if len(dynNodes) != 1 {
+		t.Fatalf("ParseCompactForAnalysis dynamic nodes=%d, want 1", len(dynNodes))
+	}
+	if dynRet, ok := dynNodes[0].(*ast.ReturnNode); !ok || dynRet.Expr == nil {
+		t.Fatalf("expected dynamic ReturnNode to preserve Expr, got %#v", dynNodes[0])
+	}
+
+	compactNodes, compactRes := ParseCompactAndLower(staticSrc)
+	defer compactRes.Release()
+	if len(compactNodes) != 1 {
+		t.Fatalf("ParseCompactAndLower nodes=%d, want 1", len(compactNodes))
+	}
+	if ret, ok := compactNodes[0].(*ast.ReturnNode); !ok || ret.Expr == nil {
+		t.Fatalf("ParseCompactAndLower should lower full ReturnNode, got %#v", compactNodes[0])
+	}
+
+	if idxNodes := LowerForIndex(compactRes); len(idxNodes) != 0 {
+		t.Fatalf("LowerForIndex should skip top-level return, got %d nodes", len(idxNodes))
+	}
+	if LowerForIndex(nil) != nil {
+		t.Fatal("LowerForIndex(nil) should return nil")
+	}
+
+	d := Diagnostic{Message: "unexpected token", Span: Span{Start: 6, End: 10}}
+	got := d.AsDiagnostic("a.php", "parser")
+	if got.Filename != "a.php" || got.Source != "parser" || got.Code != "Parser.Syntax" ||
+		got.Severity != diag.SeverityError || got.Message != "unexpected token" ||
+		got.Span != (diag.ByteSpan{Start: 6, End: 10}) {
+		t.Fatalf("AsDiagnostic=%+v", got)
 	}
 }

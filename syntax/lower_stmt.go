@@ -423,12 +423,18 @@ func lowerForStmt(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
 	f := &ast.ForNode{Pos: pos, EndPos: end}
 	start := forStmtIndexAfterLParen(n)
-	init, start := forClauseChildrenAt(n, start)
+	init, start, closed := forClauseChildrenAt(n, start)
 	f.Init = lowerExprRedNodes(init, file)
-	conds, start := forClauseChildrenAt(n, start)
-	f.Conditions = lowerExprRedNodes(conds, file)
-	updates, start := forClauseChildrenAt(n, start)
-	f.Updates = lowerExprRedNodes(updates, file)
+	if !closed {
+		var conds []*RedNode
+		conds, start, closed = forClauseChildrenAt(n, start)
+		f.Conditions = lowerExprRedNodes(conds, file)
+	}
+	if !closed {
+		var updates []*RedNode
+		updates, start, _ = forClauseChildrenAt(n, start)
+		f.Updates = lowerExprRedNodes(updates, file)
+	}
 	walkRedNodeChildrenFrom(n, start, func(green *GreenNode, offset int, idx int) int {
 		k := green.Kind()
 		if k == KindToken {

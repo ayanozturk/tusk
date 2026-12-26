@@ -42,6 +42,16 @@ func TestFunctionCallArgumentSpacingChecker(t *testing.T) {
 		{[]string{"if ($a, $b) {}", "for ($i = 0, $j = 0; $i < 10; $i++) {}", "function ($a, $b) {}", "fn($a, $b) => $a + $b;"}, 0, "control structures and declarations ignored"},
 		// OK: inline comment should be ignored
 		{[]string{"$x = foo(1, 2); // bar(1,2)"}, 0, "inline comment ignored"},
+		// OK: hash comment should be ignored
+		{[]string{"$x = foo(1, 2); # bar(1,2)"}, 0, "hash comment ignored"},
+		// OK: block comment should be ignored
+		{[]string{"/* foo(1,2) */ bar(1, 2);"}, 0, "inline block comment ignored"},
+		// OK: unclosed block comment should be ignored
+		{[]string{"bar(1, 2); /* foo(1,2)"}, 0, "unclosed block comment ignored"},
+		// OK: backtick string should be ignored
+		{[]string{"$out = `cmd(1,2)`;"}, 0, "backtick string ignored"},
+		// Bad: violation after inline block comment
+		{[]string{"/* foo(1,2) */ bar(1,2);"}, 1, "violation after block comment"},
 		// Bad: violation in findFiltered
 		{[]string{"$result = $repo->findFiltered('user-1', 'type-1', ['ADD', 'SUBTRACT'], $from, $to, 1,25);"}, 1, "missing space after comma in 1,25"},
 	}
@@ -79,6 +89,15 @@ func TestFunctionCallArgumentSpacingFixer(t *testing.T) {
 		{`preg_match('/^[A-Z0-9\\-,_]+$/i', $_COOKIE[$this->session->getName()]);`, `preg_match('/^[A-Z0-9\\-,_]+$/i', $_COOKIE[$this->session->getName()]);`, "preg_match pattern unchanged"},
 		// Docblock example should not be touched
 		{" *  {{ \"one,two,three,four,five\"|split(',', 3) }}", " *  {{ \"one,two,three,four,five\"|split(',', 3) }}", "docblock example unchanged"},
+		// Block comments must be preserved verbatim while fixing following code
+		{"/* foo(1,2) */ bar(1,2);", "/* foo(1,2) */ bar(1, 2);", "inline block comment preserved"},
+		// Unclosed block comments must not be mutated
+		{"bar(1,2); /* foo(1,2)", "bar(1, 2); /* foo(1,2)", "unclosed block comment preserved"},
+		// Inline // and # comments must be preserved
+		{"bar(1,2); // foo(1,2)", "bar(1, 2); // foo(1,2)", "slash comment preserved"},
+		{"bar(1,2); # foo(1,2)", "bar(1, 2); # foo(1,2)", "hash comment preserved"},
+		// Backtick and escaped double-quoted strings must be preserved
+		{"$out = `cmd(1,2)`; foo(\"a\\\",b\",1,2);", "$out = `cmd(1,2)`; foo(\"a\\\",b\", 1, 2);", "backtick and escaped double quotes preserved"},
 	}
 	for _, tc := range cases {
 		output := fixer.Fix(tc.input)

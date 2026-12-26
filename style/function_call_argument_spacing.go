@@ -57,11 +57,20 @@ func isNonCallKeyword(name string) bool {
 
 func isCommentOnlyLine(line string) bool {
 	trimmed := strings.TrimSpace(line)
-	return strings.HasPrefix(trimmed, "//") ||
+	if strings.HasPrefix(trimmed, "//") ||
 		strings.HasPrefix(trimmed, "#") ||
-		strings.HasPrefix(trimmed, "/*") ||
 		strings.HasPrefix(trimmed, "*") ||
-		strings.HasPrefix(trimmed, "*/")
+		strings.HasPrefix(trimmed, "*/") {
+		return true
+	}
+	if strings.HasPrefix(trimmed, "/*") {
+		end := strings.Index(trimmed[2:], "*/")
+		if end == -1 {
+			return true
+		}
+		return strings.TrimSpace(trimmed[2+end+2:]) == ""
+	}
+	return false
 }
 
 // Detects bad comma spacing without regex:
@@ -523,6 +532,16 @@ func fixFunctionCallSpacingInLine(line string) string {
 			break
 		}
 		if line[i] == '#' {
+			out.WriteString(line[i:])
+			break
+		}
+		if line[i] == '/' && i+1 < len(line) && line[i+1] == '*' {
+			end := strings.Index(line[i+2:], "*/")
+			if end != -1 {
+				out.WriteString(line[i : i+2+end+2])
+				i = i + 2 + end + 2
+				continue
+			}
 			out.WriteString(line[i:])
 			break
 		}

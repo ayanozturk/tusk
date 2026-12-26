@@ -322,3 +322,29 @@ func TestUTF8RuneColumns(t *testing.T) {
 		t.Fatalf("EndColumn=%d want 5", e.EndColumn)
 	}
 }
+
+func TestParseErrorAsDiagnostic(t *testing.T) {
+	e := ParseError{
+		Offset:    10,
+		EndOffset: 15,
+		Code:      "Parser.Custom",
+		Message:   "custom syntax error",
+	}
+	got := e.AsDiagnostic("a.php", "tusk")
+	if got.Filename != "a.php" || got.Source != "tusk" || got.Code != "Parser.Custom" ||
+		got.Severity != SeverityError || got.Message != "custom syntax error" ||
+		got.Span != (ByteSpan{Start: 10, End: 15}) {
+		t.Fatalf("AsDiagnostic explicit = %+v", got)
+	}
+
+	// Empty Code falls back to ClassifyParseError, and EndOffset < Offset clamps to Offset.
+	e2 := ParseError{
+		Offset:    12,
+		EndOffset: 0,
+		Message:   "expected ';'",
+	}
+	got2 := e2.AsDiagnostic("b.php", "tusk")
+	if got2.Code != "Parser.ExpectedToken" || got2.Span != (ByteSpan{Start: 12, End: 12}) {
+		t.Fatalf("AsDiagnostic fallback = %+v", got2)
+	}
+}

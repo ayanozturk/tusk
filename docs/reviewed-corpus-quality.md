@@ -162,7 +162,6 @@ dispositions are recorded; the inventory alone is not a disposition.
 - `packages/iter/src/Psl/Iter/Iterator.php`: 230
 - `packages/mime/src/Psl/MIME/ContentDisposition.php`: 199
 - `packages/network/src/Psl/Network/Internal/socket_connect.php`: 44
-checked against Symfony and Composer issue snapshots below.
 
 For the seven current return findings, the integer-range local-assertion
 group is an intentional supported boundary; the sequence-generic and callable
@@ -187,13 +186,12 @@ normalization as a disposition without a reproducer for that finding.
 
 ### Differential fixtures
 
-The current structured-template slice passes **56/56 level-3** and
-**107/107 level-5** cases against PHPStan 2.2.16, with zero engine or
-reference mismatches. The checked-in packs and their pinned PHPStan versions are declared in
-`testdata/diagnostic-differential*/manifest.json`; `cmd/diagnostic-diff`
-compares both diagnostic lists, including duplicates. Earlier recorded runs
-covered 508 cases across levels 0–8. Re-run every pinned pack on the release
-candidate before accepting this gate.
+The checked-in packs and their pinned PHPStan versions are declared in
+`testdata/diagnostic-differential*/manifest.json` (**127 / 48 / 121 / 58 / 19 /
+111 / 30 / 19 / 52** cases across levels 0–8, 585 total, targeting PHPStan
+2.4.1); `cmd/diagnostic-diff` compares both diagnostic lists, including
+duplicates. Re-run every pinned pack on the release candidate before accepting
+this gate.
 
 ### PSL source corpus
 

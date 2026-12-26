@@ -37,7 +37,7 @@ make build
 ### Native contract and index checks
 
 - Verify keyed uses of `analyse.ResolvedParam` in both parser and editor builds.
-- Verify old index cache rejection after the format 17 change.
+- Verify old index cache rejection after the format 18 change.
 - Run the level-0 differential gate, including clean widening and narrowed
   input cases, and the builtin index isolation and rule registration tests.
 
@@ -60,41 +60,9 @@ The fuzz commands are scheduled smoke checks, not exhaustive proof. Also run the
 ## Version and publication sequence
 
 1. [x] Freeze the release scope and supported compatibility contract in [compatibility-1.0.md](compatibility-1.0.md) and the user guides.
-2. Complete every gate and attach evidence to the release candidate commit.
+2. Complete every open gate above and attach fresh evidence to the release candidate commit.
 3. Run `go test -race ./syntax -run TestDocument` for snapshot isolation, lazy views and edit equivalence. Review changelog, known limitations, module API changes, configuration migration, and release archives.
-4. Prepare the `v1.0.0` tag and verify the Go module proxy can resolve it.
+4. Prepare the release tag and verify the Go module proxy can resolve it (`v1.0.0` is tagged for Go module consumption; full-analyser binary/release gates remain open).
 5. Present the exact tag, artifacts, checksums, and notes for final approval before publishing.
 
-No release tag or publication is authorized by this preparation checklist.
-
-### Named-function template-return follow-up
-
-The 2026-10-09 slice adds `analyse.ResolvedParam.CallableReturnType` metadata
-and uses direct/callable argument bindings for named generic function returns.
-Go 1.23.12/macOS arm64 full tests and vet plus focused analysis/command/rule
-race tests pass. The fresh PSL reference comparison and unchanged Symfony/
-Composer issue sets are recorded in [reviewed corpus quality](reviewed-corpus-quality.md).
-The diagnostic-quality and performance gates remain open.
-
-### Larger callable-semantics follow-up
-
-The larger slice adds known callback signature variance/arity checks, supported
-unannotated closure/arrow return inference, inherited callback metadata, arbitrary
-method template names, and supported return assertions. The exact level-3 and
-level-5 packs now pass 52 and 103 cases against their pinned PHPStan versions.
-Go 1.23.12/macOS arm64 full tests and vet pass; Go 1.27.1 full tests with race
-instrumentation and vet pass. Symfony and WordPress lossless identity pass again.
-
-The reproduced newer-Go failures are fixed: the allocation test no longer runs
-in parallel, and split-lines cache keys keep backing-array identity visible to
-Go's garbage collector. Cache retention is documented in the supported API
-contract. Persisted index caches are invalidated for the new callback metadata.
-The current [corpus findings](reviewed-corpus-quality.md) and
-[resource measurements](benchmarks/2026-10-09-callable-semantics.md) leave the
-broader diagnostic-quality and performance release gates open.
-
-Parser `48208dd1` is delivered through Strom `a43607a`. Pinned-module and
-explicit sibling-development server tests/vet pass on Go 1.23.12/macOS arm64,
-including a new production callback diagnostics regression. This completes
-this slice's integration delivery; broader packaging/migration release work
-remains tracked in the integration review.
+No full-analyser release publication is authorized by this preparation checklist.

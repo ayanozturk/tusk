@@ -67,8 +67,11 @@ func ForConditions(n *RedNode) []*RedNode {
 		return nil
 	}
 	start := forStmtIndexAfterLParen(n)
-	_, start = forClauseChildrenAt(n, start) // skip init clause
-	conds, _ := forClauseChildrenAt(n, start)
+	_, start, closed := forClauseChildrenAt(n, start) // skip init clause
+	if closed {
+		return nil
+	}
+	conds, _, _ := forClauseChildrenAt(n, start)
 	return conds
 }
 
@@ -78,7 +81,7 @@ func ForInitExpressions(n *RedNode) []*RedNode {
 	if n == nil || n.Kind() != KindForStmt {
 		return nil
 	}
-	return forClauseExpressions(n, 0)
+	return forClauseExpressions(n, forStmtIndexAfterLParen(n))
 }
 
 // ForUpdateExpressions returns the update clause expressions of a
@@ -88,27 +91,40 @@ func ForUpdateExpressions(n *RedNode) []*RedNode {
 		return nil
 	}
 	start := forStmtIndexAfterLParen(n)
-	_, start = forClauseChildrenAt(n, start)
-	_, start = forClauseChildrenAt(n, start)
+	_, start, closed := forClauseChildrenAt(n, start)
+	if closed {
+		return nil
+	}
+	_, start, closed = forClauseChildrenAt(n, start)
+	if closed {
+		return nil
+	}
 	return forClauseExpressions(n, start)
 }
 
 func forClauseExpressions(n *RedNode, start int) []*RedNode {
-	exprs, _ := forClauseChildrenAt(n, start)
+	exprs, _, _ := forClauseChildrenAt(n, start)
 	return exprs
 }
 
-func forClauseChildrenAt(n *RedNode, start int) ([]*RedNode, int) {
+func forClauseChildrenAt(n *RedNode, start int) ([]*RedNode, int, bool) {
 	var exprs []*RedNode
 	i := 0
 	next := start
+	closed := true
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {
 		if i < start {
 			i++
 			return true
 		}
-		if isGreenTokenType(green, token.T_SEMICOLON) || isGreenTokenType(green, token.T_RPAREN) {
+		if isGreenTokenType(green, token.T_SEMICOLON) {
 			next = i + 1
+			closed = false
+			return false
+		}
+		if isGreenTokenType(green, token.T_RPAREN) {
+			next = i + 1
+			closed = true
 			return false
 		}
 		if isGreenTokenType(green, token.T_COMMA) {
@@ -125,7 +141,7 @@ func forClauseChildrenAt(n *RedNode, start int) ([]*RedNode, int) {
 	if next == start && i > start {
 		next = i
 	}
-	return exprs, next
+	return exprs, next, closed
 }
 
 func forStmtIndexAfterLParen(n *RedNode) int {
@@ -338,9 +354,14 @@ func ForBody(n *RedNode) *RedNode {
 		return nil
 	}
 	start := forStmtIndexAfterLParen(n)
-	_, start = forClauseChildrenAt(n, start) // init
-	_, start = forClauseChildrenAt(n, start) // condition
-	_, start = forClauseChildrenAt(n, start) // update
+	var closed bool
+	_, start, closed = forClauseChildrenAt(n, start) // init
+	if !closed {
+		_, start, closed = forClauseChildrenAt(n, start) // condition
+	}
+	if !closed {
+		_, start, _ = forClauseChildrenAt(n, start) // update
+	}
 	var body *RedNode
 	i := 0
 	n.ForEachChildDesc(func(green *GreenNode, offset int) bool {

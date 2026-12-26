@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/ayanozturk/tusk/analyse"
@@ -99,5 +100,70 @@ func TestDiagnosticCacheBoundsAndFallback(t *testing.T) {
 	}
 	if !r.overflow {
 		t.Fatal("large dependency set would be cached")
+	}
+
+	// Long symbol name triggers overflow guard too.
+	rLong := &dependencyResolver{names: make(map[string]struct{})}
+	rLong.track(strings.Repeat("A", 513))
+	if !rLong.overflow {
+		t.Fatal("overlong dependency name should trigger overflow")
+	}
+}
+
+func TestDependencyResolverTracksAllResolverLookups(t *testing.T) {
+	dir := t.TempDir()
+	w := rooted(t, dir)
+	projectFile(t, dir, "box.php", `<?php
+namespace App;
+/** @template T */
+class Box {
+	public const FLAG = 1;
+	public int $count = 0;
+	/** @return T */
+	public function get() {}
+}
+const GLOBAL_FLAG = 1;
+function helper(): int { return 1; }
+`)
+	s, err := w.scan(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx, err := s.index(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &dependencyResolver{index: idx, names: make(map[string]struct{})}
+
+	if !r.ClassExists(`\App\Box`) {
+		t.Fatal("expected ClassExists App\\Box")
+	}
+	if !r.FunctionExists(`\App\helper`) {
+		t.Fatal("expected FunctionExists App\\helper")
+	}
+	if !r.ConstantExists(`\App\Box::FLAG`) {
+		t.Fatal("expected ConstantExists App\\Box::FLAG")
+	}
+	if _, ok := r.ResolveFunction(`\App\helper`); !ok {
+		t.Fatal("expected ResolveFunction App\\helper")
+	}
+	if _, ok := r.ResolveProperty(`\App\Box`, "count"); !ok {
+		t.Fatal("expected ResolveProperty count")
+	}
+	if _, ok := r.ResolveConstant(`\App\Box`, "FLAG"); !ok {
+		t.Fatal("expected ResolveConstant FLAG")
+	}
+	if _, ok := r.ResolveOwnConstant(`\App\Box`, "FLAG"); !ok {
+		t.Fatal("expected ResolveOwnConstant FLAG")
+	}
+	if m, ok := r.ResolveMethodWithGenerics(`\App\Box`, "get", []string{`\App\Item`}); !ok || m.ReturnType != `\App\Item` {
+		t.Fatalf("ResolveMethodWithGenerics = (%+v, %v)", m, ok)
+	}
+	_ = r.DuplicateClasses("box.php")
+
+	for _, want := range []string{"app\\box", "box", "app\\helper", "helper", "app\\box::flag", "app\\item", "item"} {
+		if _, ok := r.names[want]; !ok {
+			t.Errorf("expected dependency %q to be tracked, got %v", want, r.names)
+		}
 	}
 }

@@ -28,6 +28,8 @@ func TestByteSpanFromRunePositionsMalformedAndZeroWidth(t *testing.T) {
 		{name: "invalid start", startLine: 8, startColumn: 1, endLine: 2, endColumn: 2, want: ByteSpan{}},
 		{name: "invalid end", startLine: 1, startColumn: 2, endLine: 8, endColumn: 1, want: ByteSpan{Start: 1, End: 1}},
 		{name: "reversed", startLine: 2, startColumn: 2, endLine: 2, endColumn: 1, want: ByteSpan{Start: 6, End: 6}},
+		{name: "zero line", startLine: 0, startColumn: 1, want: ByteSpan{}},
+		{name: "column past line end", startLine: 1, startColumn: 99, want: ByteSpan{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -48,6 +50,7 @@ func TestUTF16PositionFromByteOffset(t *testing.T) {
 		{name: "before emoji", offset: 1, want: UTF16Position{Line: 0, Character: 1}},
 		{name: "emoji end", offset: 5, want: UTF16Position{Line: 0, Character: 3}},
 		{name: "CRLF line start", offset: 9, want: UTF16Position{Line: 1, Character: 0}},
+		{name: "CRLF at CR before LF", offset: 8, want: UTF16Position{Line: 0, Character: 4}},
 		{name: "negative clamps", offset: -1, want: UTF16Position{}},
 		{name: "past end clamps", offset: 100, want: UTF16Position{Line: 1, Character: 1}},
 		{name: "middle of emoji rounds down", offset: 3, want: UTF16Position{Line: 0, Character: 1}},
@@ -65,22 +68,32 @@ func TestSortOrdersByFilenameSpanAndStableTieBreakers(t *testing.T) {
 	values := []Diagnostic{
 		{Filename: "b.php", Span: ByteSpan{Start: 0}, Code: "A"},
 		{Filename: "a.php", Span: ByteSpan{Start: 4}, Code: "A"},
-		{Filename: "a.php", Span: ByteSpan{Start: 1}, Code: "B"},
-		{Filename: "a.php", Span: ByteSpan{Start: 1}, Code: "A", Message: "z"},
-		{Filename: "a.php", Span: ByteSpan{Start: 1}, Code: "A", Message: "a"},
+		{Filename: "a.php", Span: ByteSpan{Start: 1, End: 3}, Code: "A"},
+		{Filename: "a.php", Span: ByteSpan{Start: 1, End: 2}, Code: "B"},
+		{Filename: "a.php", Span: ByteSpan{Start: 1, End: 2}, Code: "A", Severity: SeverityWarning, Source: "b", Message: "a"},
+		{Filename: "a.php", Span: ByteSpan{Start: 1, End: 2}, Code: "A", Severity: SeverityError, Source: "b", Message: "z"},
+		{Filename: "a.php", Span: ByteSpan{Start: 1, End: 2}, Code: "A", Severity: SeverityError, Source: "a", Message: "z"},
+		{Filename: "a.php", Span: ByteSpan{Start: 1, End: 2}, Code: "A", Severity: SeverityError, Source: "a", Message: "a"},
 	}
 	Sort(values)
 	want := []struct {
-		file, code, message string
+		file, code, source, message string
+		end                         int
+		severity                    Severity
 	}{
-		{file: "a.php", code: "A", message: "a"},
-		{file: "a.php", code: "A", message: "z"},
-		{file: "a.php", code: "B", message: ""},
-		{file: "a.php", code: "A", message: ""},
-		{file: "b.php", code: "A", message: ""},
+		{file: "a.php", end: 2, code: "A", severity: SeverityError, source: "a", message: "a"},
+		{file: "a.php", end: 2, code: "A", severity: SeverityError, source: "a", message: "z"},
+		{file: "a.php", end: 2, code: "A", severity: SeverityError, source: "b", message: "z"},
+		{file: "a.php", end: 2, code: "A", severity: SeverityWarning, source: "b", message: "a"},
+		{file: "a.php", end: 2, code: "B"},
+		{file: "a.php", end: 3, code: "A"},
+		{file: "a.php", end: 0, code: "A"},
+		{file: "b.php", end: 0, code: "A"},
 	}
 	for i, expected := range want {
-		if values[i].Filename != expected.file || values[i].Code != expected.code || values[i].Message != expected.message {
+		if values[i].Filename != expected.file || values[i].Span.End != expected.end ||
+			values[i].Code != expected.code || values[i].Severity != expected.severity ||
+			values[i].Source != expected.source || values[i].Message != expected.message {
 			t.Fatalf("diagnostic %d: expected %+v, got %#v", i, expected, values[i])
 		}
 	}

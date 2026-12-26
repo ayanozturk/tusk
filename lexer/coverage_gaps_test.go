@@ -818,3 +818,46 @@ func TestMatchHeredocEmptyLabelGuard(t *testing.T) {
 		t.Fatal("empty label must not match")
 	}
 }
+
+func TestSetExactStringsAndRelease(t *testing.T) {
+	src := []byte("<?php $alpha = 'hello'; $beta = 'world';")
+	l := NewBytes(src)
+	l.SetExactStrings(true)
+	var toks []token.Token
+	for {
+		tok := l.NextToken()
+		toks = append(toks, tok)
+		if tok.Type == token.T_EOF {
+			break
+		}
+	}
+	if got := PrintTokens(toks, src); got != string(src) {
+		t.Fatalf("SetExactStrings identity mismatch: %q vs %q", got, src)
+	}
+	l.Release()
+	// Nil receiver guards should be no-ops.
+	var nilLexer *Lexer
+	nilLexer.SetExactStrings(true)
+	nilLexer.Release()
+}
+
+func TestResumeEncapsedAfterBraceHeredocAndBacktick(t *testing.T) {
+	for _, src := range []string{
+		"<<<EOT\n{$a->b} tail\nEOT",
+		"`echo {$a->b} tail`",
+		`"prefix {$a->b} tail"`,
+	} {
+		l := New(src)
+		var toks []token.Token
+		for {
+			tok := l.NextToken()
+			toks = append(toks, tok)
+			if tok.Type == token.T_EOF {
+				break
+			}
+		}
+		if got := PrintTokens(toks, []byte(src)); got != src {
+			t.Fatalf("encapsed brace identity failed for %q: got %q", src, got)
+		}
+	}
+}

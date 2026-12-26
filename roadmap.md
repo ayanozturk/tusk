@@ -4,7 +4,7 @@ This is the single source of truth for future work in `tusk`. The item currently
 
 ## Short term
 
-### 2. Complete the semantic and type system
+### 1. Complete the semantic and type system (in progress in `plan.MD`)
 
 - Complete PHPDoc templates, bounds, variance, generic inheritance, aliases/imports, conditional types, indexed access, key/value projections, callable signatures, shapes, non-empty types, literal types, and integer ranges.
 - Complete normalization, subtyping, substitution, narrowing/widening, recursion limits, and `self`/`static`/`parent`/`$this` behavior.
@@ -18,7 +18,7 @@ Done when:
 - Symfony, Doctrine, Composer, PHPUnit, and Laravel compatibility packs pass;
 - WordPress, Symfony, PSL, and Magento complete without panic, timeout, race, or silent omission.
 
-### 3. Complete incremental project analysis
+### 2. Complete incremental project analysis
 
 - Separate content hashes from exported-semantic hashes.
 - Reanalyse only files affected by changed exports.
@@ -34,9 +34,9 @@ Done when:
 - cache and cancellation behavior is observable, bounded, and covered by integration tests;
 - concurrency cannot change diagnostic output.
 
-### 4. Finish CLI and PHP Strom adoption features
+### 3. Finish CLI and PHP Strom adoption features
 
-- Add `lint`, `format`, `config`, and `guard` without breaking `style`.
+- Add `lint`, `format`, and `guard` without breaking `style` (alongside existing `config`).
 - Keep `tusk.yaml` discovery, `-config`, and resolved-config output consistent across commands.
 - Add adoption baselines with stale-entry warnings.
 - Support text, JSON, GitHub, and Checkstyle output through the shared diagnostic schema.
@@ -52,7 +52,7 @@ Done when:
 
 ## Medium term
 
-### 5. Meet editor latency targets
+### 4. Meet editor latency targets
 
 - Add a trace-based benchmark for open-document diagnostics, local edits, exported-symbol edits, cancellation, and competing language features.
 - Reserve interactive capacity while background analysis runs.
@@ -65,7 +65,7 @@ Targets:
 - cancellation acknowledgement: p95 at most 25 ms;
 - no stale diagnostics after a newer document version is accepted.
 
-### 6. Improve and maintain full-analysis performance
+### 5. Improve and maintain full-analysis performance
 
 Performance work must preserve and gradually improve the project's own best accepted full-analysis results. Compare each change on the same pinned workload, toolchain, worker settings, and environment, with complete file and diagnostic accounting. A new best is recorded only after a repeatable improvement; performance claims against other analysers are not release gates.
 
@@ -83,7 +83,7 @@ Done when:
 
 ## Long term
 
-### 7. Full-analyser release
+### 6. Full-analyser release
 
 - Establish and meet quantified diagnostic-quality thresholds on reviewed corpora.
 - Classify every remaining unsupported language or PHPDoc construct.
