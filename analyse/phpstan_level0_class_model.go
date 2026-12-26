@@ -525,6 +525,11 @@ func returnTypeCompatible(required, implemented string, ctx *AnalysisContext) bo
 		actual.hasBuiltin("int") && expected.hasBuiltin("float") && !expected.hasBuiltin("int")) {
 		return false
 	}
+	if actual.hasBuiltin("iterable") && !expected.hasBuiltin("iterable") && !expected.hasBuiltin("mixed") {
+		// Both branches of the native iterable alias must fit the return type.
+		return expected.AcceptsWithContext(actual.replacingBuiltin("iterable", "array"), nil, ctx) &&
+			expected.AcceptsWithContext(actual.replacingBuiltin("iterable", "Traversable"), nil, ctx)
+	}
 	return expected.AcceptsWithContext(actual, nil, ctx)
 }
 
@@ -604,6 +609,11 @@ func nativeParameterCompatible(required, implemented string, ctx *AnalysisContex
 	}
 	old, newType := ParseType(required), ParseType(implemented)
 	for _, a := range old.atoms {
+		if a.key == "iterable" && newType.hasBuiltin("array") {
+			if _, acceptsTraversable := newType.atoms["class:traversable"]; acceptsTraversable {
+				continue
+			}
+		}
 		accepted := false
 		for _, b := range newType.atoms {
 			if nativeAtomAccepted(a, b, ctx) {
