@@ -2045,3 +2045,60 @@ final class ReadonlyAnonTest
 	}
 }
 
+func TestLevel0InvocationContextualKeywordNamespaceParameterType(t *testing.T) {
+	issues := runLevel0OnFiles(t, map[string]string{
+		"Enum/Type.php": `<?php
+namespace RG\Account\Balance\Enum;
+
+class Type {
+    public const AVAILABLE = 'available';
+}
+`,
+		"ReadService.php": `<?php
+namespace RG\Account\Balance;
+
+class ReadService {
+    public function getBalanceByAccountsAndType(
+        object $memberEntity,
+        object $locale,
+        array $accounts,
+        Enum\Type $balanceType
+    ): ?object {
+        return null;
+    }
+
+    public function call(object $member, object $locale, array $accounts, Enum\Type $type): ?object {
+        return $this->getBalanceByAccountsAndType($member, $locale, $accounts, $type);
+    }
+}
+`,
+	})
+	if len(issues) != 0 {
+		t.Fatalf("expected no Level 0 issues for Enum\\Type parameter, got %+v", issues)
+	}
+}
+
+func TestCheckNamedArgumentsPositionalOnlyZeroAllocs(t *testing.T) {
+	params := []ResolvedParam{
+		{Name: "a", HasDefault: false},
+		{Name: "b", HasDefault: false},
+		{Name: "c", HasDefault: true},
+	}
+	args := []ast.Node{
+		&ast.VariableNode{Name: "x"},
+		&ast.VariableNode{Name: "y"},
+	}
+	var issues []AnalysisIssue
+	allocs := testing.AllocsPerRun(100, func() {
+		issues = issues[:0]
+		checkNamedArguments("test.php", ast.Position{Line: 1, Column: 1}, "fn", args, params, &issues)
+		if len(issues) != 0 {
+			t.Fatalf("unexpected issues: %+v", issues)
+		}
+	})
+	if allocs != 0 {
+		t.Fatalf("expected 0 allocs for positional-only checkNamedArguments, got %.1f", allocs)
+	}
+}
+
+

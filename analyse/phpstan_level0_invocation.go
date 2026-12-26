@@ -22,20 +22,29 @@ func checkCallArguments(filename string, pos ast.Position, target, name string, 
 }
 
 func checkNamedArguments(filename string, pos ast.Position, name string, args []ast.Node, params []ResolvedParam, issues *[]AnalysisIssue) {
+	if len(args) == 0 {
+		return
+	}
 	seenNamed := false
 	seenUnpacked := false
-	used := map[string]struct{}{}
-	paramsByName := map[string]ResolvedParam{}
+	var used map[string]struct{}
+	var paramsByName map[string]struct{}
 	var variadic bool
-	for _, param := range params {
-		paramsByName[param.Name] = param
-		if param.IsVariadic {
-			variadic = true
-		}
-	}
+	paramsIndexed := false
 	for _, arg := range args {
 		switch a := arg.(type) {
 		case *ast.NamedArgumentNode:
+			if !paramsIndexed {
+				paramsIndexed = true
+				used = make(map[string]struct{}, len(args))
+				paramsByName = make(map[string]struct{}, len(params))
+				for _, param := range params {
+					paramsByName[param.Name] = struct{}{}
+					if param.IsVariadic {
+						variadic = true
+					}
+				}
+			}
 			seenNamed = true
 			if _, ok := paramsByName[a.Name]; !ok && !variadic {
 				*issues = append(*issues, issueSpan(filename, a, level0InvocationCode, fmt.Sprintf("Unknown parameter $%s in call to %s.", a.Name, name)))
@@ -81,7 +90,38 @@ func constructorFor(className string, ctx *AnalysisContext) ResolvedMethod {
 	if ctx == nil || ctx.Resolver == nil {
 		return ResolvedMethod{Name: "__construct"}
 	}
-	return constructorForSeen(className, ctx.Resolver, make(map[string]struct{}))
+	class, ok := resolveClassView(ctx.Resolver, className)
+	if !ok {
+		return ResolvedMethod{Name: "__construct"}
+	}
+	if method, found := resolveOwnMethodView(ctx.Resolver, class.Name, "__construct"); found {
+		return method
+	}
+	if len(class.Traits) == 0 && len(class.Extends) == 0 && len(class.Implements) == 0 {
+		return ResolvedMethod{Name: "__construct"}
+	}
+	seen := make(map[string]struct{}, 4)
+	seen[indexKey(class.Name)] = struct{}{}
+	return constructorForParents(class, ctx.Resolver, seen)
+}
+
+func constructorForParents(class ResolvedClass, resolver SymbolResolver, seen map[string]struct{}) ResolvedMethod {
+	for _, parent := range class.Traits {
+		if method := constructorForSeen(parent, resolver, seen); method.DeclaringClass != "" {
+			return method
+		}
+	}
+	for _, parent := range class.Extends {
+		if method := constructorForSeen(parent, resolver, seen); method.DeclaringClass != "" {
+			return method
+		}
+	}
+	for _, parent := range class.Implements {
+		if method := constructorForSeen(parent, resolver, seen); method.DeclaringClass != "" {
+			return method
+		}
+	}
+	return ResolvedMethod{Name: "__construct"}
 }
 
 func constructorForSeen(className string, resolver SymbolResolver, seen map[string]struct{}) ResolvedMethod {
@@ -97,13 +137,7 @@ func constructorForSeen(className string, resolver SymbolResolver, seen map[stri
 	if method, found := resolveOwnMethodView(resolver, class.Name, "__construct"); found {
 		return method
 	}
-	parents := append(append(append([]string(nil), class.Traits...), class.Extends...), class.Implements...)
-	for _, parent := range parents {
-		if method := constructorForSeen(parent, resolver, seen); method.DeclaringClass != "" {
-			return method
-		}
-	}
-	return ResolvedMethod{Name: "__construct"}
+	return constructorForParents(class, resolver, seen)
 }
 
 func checkMethodVisibility(filename string, pos ast.Position, method ResolvedMethod, className string, currentClass *ast.ClassNode, ft FileTypeContext, resolver SymbolResolver, static bool, issues *[]AnalysisIssue) {
@@ -149,8 +183,12 @@ func classUsesTraitSeen(resolver SymbolResolver, className, traitName string, se
 			return true
 		}
 	}
-	parents := append(append([]string(nil), class.Extends...), class.Implements...)
-	for _, parent := range parents {
+	for _, parent := range class.Extends {
+		if classUsesTraitSeen(resolver, parent, traitName, seen) {
+			return true
+		}
+	}
+	for _, parent := range class.Implements {
 		if classUsesTraitSeen(resolver, parent, traitName, seen) {
 			return true
 		}

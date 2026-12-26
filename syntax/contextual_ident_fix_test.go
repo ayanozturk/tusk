@@ -241,3 +241,135 @@ func TestIsContextualIdent(t *testing.T) {
 		}
 	}
 }
+
+func TestContextualKeywordTypeAnnotations(t *testing.T) {
+	src := `<?php
+namespace RG\Account\Balance;
+
+enum Status {
+    case Active;
+}
+
+class ReadService {
+    private Enum\Type $balanceType;
+    private \GlobalDep $globalDep;
+    public readonly \GlobalDep $readonlyGlobal;
+    private null|string $nullable;
+
+    public function getBalanceByAccountsAndType(
+        MemberEntityInterface $memberEntity,
+        RG_Generic_I18N $locale,
+        array $accounts,
+        Enum\Type $balanceType
+    ): ?RG_Generic_Currency {
+        Enum\Type::init();
+        Enum::init();
+        try {
+            return null;
+        } catch (Enum\MyException $e) {
+            return null;
+        }
+    }
+
+    public function otherTypes(
+        Enum $e,
+        namespace\Type $rel,
+        Array\Collection $arr,
+        String\Helper $str,
+        Readonly\Value $ro,
+        public Enum\Type $promoted
+    ): void {}
+}
+`
+	res := Parse([]byte(src))
+	if got := Print(res.File.Root); got != src {
+		t.Fatalf("identity mismatch\nwant:\n%s\ngot:\n%s", src, got)
+	}
+	if len(res.Diagnostics) != 0 {
+		t.Fatalf("unexpected parse diagnostics: %#v", res.Diagnostics)
+	}
+	counts := countKinds(res.File.Root, KindEnumDecl)
+	if counts[KindEnumDecl] != 1 {
+		t.Fatalf("expected 1 EnumDecl, got %d", counts[KindEnumDecl])
+	}
+
+	nodes := LowerFile(res.File.Root, res.File)
+	var class *ast.ClassNode
+	for _, stmt := range nodes {
+		if c, ok := stmt.(*ast.ClassNode); ok && c.Name == "ReadService" {
+			class = c
+			break
+		}
+		if ns, ok := stmt.(*ast.NamespaceNode); ok {
+			for _, inner := range ns.Body {
+				if c, ok := inner.(*ast.ClassNode); ok && c.Name == "ReadService" {
+					class = c
+					break
+				}
+			}
+		}
+	}
+	if class == nil {
+		t.Fatal("ReadService class not found")
+	}
+
+	if len(class.Properties) != 4 {
+		t.Fatalf("expected 4 properties, got %d", len(class.Properties))
+	}
+	wantProps := []struct {
+		name string
+		typ  string
+	}{
+		{"balanceType", `Enum\Type`},
+		{"globalDep", `\GlobalDep`},
+		{"readonlyGlobal", `\GlobalDep`},
+		{"nullable", "null|string"},
+	}
+	for i, want := range wantProps {
+		prop, ok := class.Properties[i].(*ast.PropertyNode)
+		if !ok {
+			t.Fatalf("property %d: got %T", i, class.Properties[i])
+		}
+		if prop.Name != want.name {
+			t.Fatalf("property %d name = %q, want %q", i, prop.Name, want.name)
+		}
+		if got := ast.TypeText(prop.TypeHint); got != want.typ {
+			t.Fatalf("property %s type = %q, want %q", want.name, got, want.typ)
+		}
+	}
+
+	if len(class.Methods) != 2 {
+		t.Fatalf("expected 2 methods, got %d", len(class.Methods))
+	}
+	m0 := class.Methods[0].(*ast.FunctionNode)
+	if len(m0.Params) != 4 {
+		t.Fatalf("getBalanceByAccountsAndType params = %d, want 4", len(m0.Params))
+	}
+	p3 := m0.Params[3].(*ast.ParamNode)
+	if p3.Name != "balanceType" || ast.TypeText(p3.TypeHint) != `Enum\Type` {
+		t.Fatalf("param 3 = ($%s, %q), want ($balanceType, Enum\\Type)", p3.Name, ast.TypeText(p3.TypeHint))
+	}
+
+	m1 := class.Methods[1].(*ast.FunctionNode)
+	if len(m1.Params) != 6 {
+		t.Fatalf("otherTypes params = %d, want 6", len(m1.Params))
+	}
+	wantParams := []struct {
+		name string
+		typ  string
+	}{
+		{"e", "Enum"},
+		{"rel", `namespace\Type`},
+		{"arr", `Array\Collection`},
+		{"str", `String\Helper`},
+		{"ro", `Readonly\Value`},
+		{"promoted", `Enum\Type`},
+	}
+	for i, want := range wantParams {
+		param := m1.Params[i].(*ast.ParamNode)
+		if param.Name != want.name || ast.TypeText(param.TypeHint) != want.typ {
+			t.Fatalf("otherTypes param %d = ($%s, %q), want ($%s, %q)", i, param.Name, ast.TypeText(param.TypeHint), want.name, want.typ)
+		}
+	}
+}
+

@@ -290,6 +290,20 @@ func (p *Parser) pullThrough(idx int) {
 	}
 }
 
+func (p *Parser) currentLiteral() string {
+	if p.ctx == nil && p.i-p.base < len(p.tokens) {
+		return p.tokens[p.i-p.base].Literal
+	}
+	return p.tok().Literal
+}
+
+func (p *Parser) literalAt(i int) string {
+	if i >= p.base && i-p.base < len(p.tokens) {
+		return p.tokens[i-p.base].Literal
+	}
+	return p.tokenAt(i).Literal
+}
+
 func (p *Parser) typeAt(i int) token.TokenType {
 	if i >= p.base && i-p.base < len(p.tokens) {
 		return p.tokens[i-p.base].Type
@@ -473,15 +487,25 @@ func (p *Parser) isModifierToken(tt token.TokenType) bool {
 	}
 }
 
+func (p *Parser) nextIsAdjacentNS(i int) bool {
+	if p.typeAt(i+1) != token.T_NS_SEPARATOR {
+		return false
+	}
+	return p.tokenAt(i+1).Pos.Offset == p.tokenAt(i).End.Offset
+}
+
 func (p *Parser) skipModifierTokens(i int) int {
 	for {
 		tt := p.typeAt(i)
 		if tt == token.T_EOF || !p.isModifierToken(tt) {
 			return i
 		}
+		if p.nextIsAdjacentNS(i) {
+			return i
+		}
 		if (tt == token.T_PUBLIC || tt == token.T_PROTECTED || tt == token.T_PRIVATE) &&
 			p.typeAt(i+1) == token.T_LPAREN &&
-			p.typeAt(i+2) == token.T_STRING && p.tokenAt(i+2).Literal == "set" &&
+			p.typeAt(i+2) == token.T_STRING && p.literalAt(i+2) == "set" &&
 			p.typeAt(i+3) == token.T_RPAREN {
 			i += 4
 			continue
@@ -493,8 +517,11 @@ func (p *Parser) skipModifierTokens(i int) int {
 func (p *Parser) isClassLikeStart() bool {
 	i := p.skipModifierTokens(p.i)
 	switch p.typeAt(i) {
-	case token.T_CLASS, token.T_INTERFACE, token.T_TRAIT, token.T_ENUM:
-		return true
+	case token.T_CLASS, token.T_INTERFACE, token.T_TRAIT:
+		return !p.nextIsAdjacentNS(i)
+	case token.T_ENUM:
+		next := p.typeAt(i + 1)
+		return !p.nextIsAdjacentNS(i) && next != token.T_DOUBLE_COLON && next != token.T_LPAREN
 	default:
 		return false
 	}
@@ -506,12 +533,16 @@ func (p *Parser) isFunctionStart() bool {
 }
 
 func (p *Parser) parseModifierList() *GreenNode {
-	var parts []*GreenNode
+	var buf [4]*GreenNode
+	parts := buf[:0]
 	for p.isModifierToken(p.currentType()) {
+		if p.nextIsAdjacentNS(p.i) {
+			break
+		}
 		tt := p.currentType()
 		if (tt == token.T_PUBLIC || tt == token.T_PROTECTED || tt == token.T_PRIVATE) &&
 			p.typeAt(p.i+1) == token.T_LPAREN &&
-			p.typeAt(p.i+2) == token.T_STRING && p.tokenAt(p.i+2).Literal == "set" &&
+			p.typeAt(p.i+2) == token.T_STRING && p.literalAt(p.i+2) == "set" &&
 			p.typeAt(p.i+3) == token.T_RPAREN {
 			parts = append(parts, p.bump())
 			parts = append(parts, p.bump())
@@ -540,7 +571,7 @@ func (p *Parser) isNameStart() bool {
 	if tt == token.T_NS_SEPARATOR || tt == token.T_NAMESPACE {
 		return true
 	}
-	lit := p.tok().Literal
+	lit := p.currentLiteral()
 	if lit == "" {
 		lit = "x"
 	}
@@ -590,16 +621,22 @@ func (p *Parser) parseName() *GreenNode {
 	return p.intern.Node(kind, parts...)
 }
 
-func (p *Parser) isPrimitiveType() bool {
-	if p.currentType() != token.T_STRING && p.currentType() != token.T_ARRAY &&
-		p.currentType() != token.T_CALLABLE && p.currentType() != token.T_MIXED &&
-		p.currentType() != token.T_NEVER && p.currentType() != token.T_TRUE &&
-		p.currentType() != token.T_FALSE && p.currentType() != token.T_NULL {
+func isPrimitiveTypeKeyword(s string) bool {
+	n := len(s)
+	if n < 3 || n > 8 {
 		return false
 	}
-	switch lowercase(p.tok().Literal) {
+	var buf [8]byte
+	for i := 0; i < n; i++ {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		buf[i] = c
+	}
+	switch string(buf[:n]) {
 	case "int", "float", "string", "bool", "array", "object", "iterable",
-		"void", "mixed", "never", "null", "false", "true", "callable", "parent", "self", "static":
+		"void", "mixed", "never", "null", "false", "true", "callable":
 		return true
 	default:
 		return false
@@ -607,15 +644,21 @@ func (p *Parser) isPrimitiveType() bool {
 }
 
 func lowercase(s string) string {
-	b := make([]byte, len(s))
 	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
+		if s[i] >= 'A' && s[i] <= 'Z' {
+			b := make([]byte, len(s))
+			copy(b, s[:i])
+			for ; i < len(s); i++ {
+				c := s[i]
+				if c >= 'A' && c <= 'Z' {
+					c += 'a' - 'A'
+				}
+				b[i] = c
+			}
+			return string(b)
 		}
-		b[i] = c
 	}
-	return string(b)
+	return s
 }
 
 // ParseType parses a PHP type including nullable, union, intersection, DNF.
@@ -631,7 +674,8 @@ func (p *Parser) parseType() *GreenNode {
 	}
 	first := p.parseTypeAtom()
 	if p.at(token.T_PIPE) {
-		parts := []*GreenNode{first}
+		var buf [8]*GreenNode
+		parts := append(buf[:0], first)
 		for p.at(token.T_PIPE) {
 			parts = append(parts, p.bump())
 			parts = append(parts, p.parseTypeAtom())
@@ -639,7 +683,8 @@ func (p *Parser) parseType() *GreenNode {
 		return p.intern.Node(KindUnionType, parts...)
 	}
 	if p.nextIsIntersectionType() {
-		parts := []*GreenNode{first}
+		var buf [8]*GreenNode
+		parts := append(buf[:0], first)
 		for p.nextIsIntersectionType() {
 			amp := p.bump()
 			next := p.parseTypeAtom()
@@ -660,13 +705,16 @@ func (p *Parser) parseTypeAtom() *GreenNode {
 	if p.at(token.T_CALLABLE) && p.typeAt(p.i+1) == token.T_LPAREN {
 		return p.parseCallableType()
 	}
-	if p.isPrimitiveType() && !p.at(token.T_NS_SEPARATOR) {
-		// self/parent/static/primitives as PrimitiveType; class names as NamedType.
-		lit := lowercase(p.tok().Literal)
-		switch lit {
-		case "int", "float", "string", "bool", "array", "object", "iterable",
-			"void", "mixed", "never", "null", "false", "true", "callable":
+	if p.typeAt(p.i+1) != token.T_NS_SEPARATOR {
+		// Primitives as PrimitiveType; self/parent/static and qualified names (e.g. Array\Foo) as NamedType.
+		switch p.currentType() {
+		case token.T_ARRAY, token.T_CALLABLE, token.T_MIXED, token.T_NEVER,
+			token.T_TRUE, token.T_FALSE, token.T_NULL:
 			return p.intern.Node(KindPrimitiveType, p.bump())
+		case token.T_STRING:
+			if isPrimitiveTypeKeyword(p.currentLiteral()) {
+				return p.intern.Node(KindPrimitiveType, p.bump())
+			}
 		}
 	}
 	if p.isNameStart() {
@@ -1131,11 +1179,11 @@ func (p *Parser) tryParseMember() *GreenNode {
 		return p.parseClassConstDecl()
 	case token.T_VARIABLE:
 		return p.parsePropertyDecl()
-	case token.T_STRING, token.T_QUESTION, token.T_LPAREN, token.T_NS_SEPARATOR,
-		token.T_ARRAY, token.T_CALLABLE, token.T_MIXED, token.T_STATIC, token.T_SELF, token.T_PARENT:
-		// Typed property: [modifiers] type $var
-		return p.parsePropertyDecl()
 	default:
+		if p.isTypeStartAt(i) {
+			// Typed property: [modifiers] type $var
+			return p.parsePropertyDecl()
+		}
 		return nil
 	}
 }
@@ -2056,7 +2104,8 @@ func (p *Parser) parseUntilStmtEnd() *GreenNode {
 }
 
 func (p *Parser) parseParamList() *GreenNode {
-	var parts []*GreenNode
+	var buf [16]*GreenNode
+	parts := buf[:0]
 	for !p.at(token.T_RPAREN) && !p.at(token.T_EOF) {
 		start := p.i
 		if p.at(token.T_COMMA) {
@@ -2073,7 +2122,8 @@ func (p *Parser) parseParamList() *GreenNode {
 }
 
 func (p *Parser) parseParam() *GreenNode {
-	var parts []*GreenNode
+	var buf [8]*GreenNode
+	parts := buf[:0]
 	if p.at(token.T_ATTRIBUTE) {
 		parts = append(parts, p.parseAttributeList())
 	}
@@ -2104,12 +2154,26 @@ func (p *Parser) parseParam() *GreenNode {
 }
 
 func (p *Parser) isTypeStart() bool {
-	if p.at(token.T_QUESTION) || p.at(token.T_LPAREN) || p.at(token.T_NS_SEPARATOR) ||
-		p.at(token.T_ARRAY) || p.at(token.T_CALLABLE) || p.at(token.T_MIXED) ||
-		p.at(token.T_STATIC) || p.at(token.T_SELF) || p.at(token.T_PARENT) {
+	return p.isTypeStartAt(p.i)
+}
+
+func (p *Parser) isTypeStartAt(i int) bool {
+	tt := p.typeAt(i)
+	switch tt {
+	case token.T_QUESTION, token.T_LPAREN, token.T_NS_SEPARATOR,
+		token.T_STRING, token.T_ARRAY, token.T_CALLABLE, token.T_MIXED,
+		token.T_NEVER, token.T_TRUE, token.T_FALSE, token.T_NULL,
+		token.T_STATIC, token.T_SELF, token.T_PARENT:
 		return true
+	case token.T_NAMESPACE:
+		return p.typeAt(i+1) == token.T_NS_SEPARATOR
+	default:
+		lit := p.literalAt(i)
+		if lit == "" {
+			return false
+		}
+		return isContextualIdent(tt, lit)
 	}
-	return p.isPrimitiveType() || p.at(token.T_STRING)
 }
 
 // nextIsIntersectionType reports whether & at the current position continues an
