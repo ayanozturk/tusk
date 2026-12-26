@@ -114,6 +114,11 @@ remaining source locations and release-wide diagnostic gate stay open in
   union boundaries. PHPStan 2.2.16 confirms two additional exact return
   diagnostics at both levels 3 and 5, with no extra diagnostics in the focused
   fixture. This is separate from fixture expectation conformance.
+- [x] Verify the location of single incompatible returns against PHPStan
+  2.2.16. Exact file, line, and identifier-family matches increase from 44/58
+  to 57/58 fixtures at level 3. Level 5 stays at 108/109. The Composer and
+  Symfony snapshots contain 24 and 262 relocated diagnostics respectively,
+  with identical counts, analysis findings, and parse-error accounting.
 - [ ] Keep strict diagnostic identifier/location matching separate from
   expectation conformance and review the unsupported return cases.
 - [ ] Review the remaining pinned PSL corpus differences and complete the wider

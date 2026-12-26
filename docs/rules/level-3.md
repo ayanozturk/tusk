@@ -91,11 +91,10 @@ same list type (including its normalized one-argument `array` form). Null-only
 arguments, unsupported nullable container shapes, and a nullable argument
 against a non-null parameter do not infer a nested binding. Other unions,
 including arms that may bind the same template, stay conservative.
-The diagnostic points to the return statement when the sole return is a
-direct named function call with a declared template result, or a quoted string
-that does not match a single documented string value such as `@return 'ready'`.
-Diagnostics that summarize several possible return types still use the function
-declaration.
+For a single observed return whose type conflicts with the declared return type,
+the diagnostic points to the return statement when it starts on a later line.
+This includes native declarations, PHPDoc refinements, and inferred generic
+call results. Aggregate diagnostics use the function declaration.
 Clean/mismatch fixtures cover inherited, interface, named, and static method
 returns from known iterable generic arguments; unit
 tests also cover nested generic arguments and variadic joins. A binding outside
