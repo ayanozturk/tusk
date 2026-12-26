@@ -433,10 +433,28 @@ func appendReturnTypeOnNode(filename string, node ast.Node, class *ast.ClassNode
 			name = "closure"
 		}
 		declared := declaredFunctionReturnTypeInClass(fn, class, fileCtx).String()
-		*issues = append(*issues, issueSpan(filename, fn, "A.RETURN.TYPE", fmt.Sprintf(
-			"Function %s: declared return type %s but not all paths return a value", name, declared,
-		)))
+		message := fmt.Sprintf("Function %s: declared return type %s but not all paths return a value", name, declared)
+		if pos, ok := singleConditionalExitPosition(fn); ok {
+			*issues = append(*issues, issue(filename, pos, "A.RETURN.TYPE", message))
+		} else {
+			*issues = append(*issues, issueSpan(filename, fn, "A.RETURN.TYPE", message))
+		}
 	}
+}
+
+// singleConditionalExitPosition locates the false path of a final if whose
+// sole true-path statement returns a value. This locates an already-detected
+// missing return without reinterpreting other control-flow shapes.
+func singleConditionalExitPosition(fn *ast.FunctionNode) (ast.Position, bool) {
+	if fn.ReturnType != nil && len(fn.Body) != 0 {
+		if tail, ok := fn.Body[len(fn.Body)-1].(*ast.IfNode); ok && tail != nil &&
+			len(tail.Body) == 1 && len(tail.ElseIfs) == 0 && tail.Else == nil && tail.Pos.Line > fn.Pos.Line {
+			if ret, ok := tail.Body[0].(*ast.ReturnNode); ok && ret != nil && ret.Expr != nil {
+				return tail.Pos, true
+			}
+		}
+	}
+	return ast.Position{}, false
 }
 
 func triviallyPureVoidFunction(fn *ast.FunctionNode) bool {
