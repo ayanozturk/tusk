@@ -175,16 +175,18 @@ func logicalPHPDocLines(content string) []string {
 			}
 			combined = strings.TrimSpace(combined + " " + continuation)
 		}
-		lines = append(lines, splitCompoundPHPDocTagLines(combined)...)
+		lines = appendCompoundPHPDocTagLines(lines, combined)
 	}
 	return lines
 }
 
-func splitCompoundPHPDocTagLines(line string) []string {
+// appendCompoundPHPDocTagLines appends directly to the logical line buffer
+// so the common single-tag case never allocates an intermediate slice.
+func appendCompoundPHPDocTagLines(lines []string, line string) []string {
 	if !strings.Contains(line, "@") {
-		return []string{line}
+		return append(lines, line)
 	}
-	var parts []string
+	before := len(lines)
 	depth := 0
 	start := -1
 	for i := 0; i < len(line); i++ {
@@ -203,20 +205,15 @@ func splitCompoundPHPDocTagLines(line string) []string {
 			continue
 		}
 		if start >= 0 {
-			parts = append(parts, strings.TrimSpace(line[start:i]))
+			lines = append(lines, strings.TrimSpace(line[start:i]))
 		}
 		start = i
 	}
-	if start < 0 {
-		return []string{line}
+	if len(lines) == before {
+		return append(lines, line)
 	}
-	if tail := strings.TrimSpace(line[start:]); tail != "" {
-		parts = append(parts, tail)
-	}
-	if len(parts) <= 1 {
-		return []string{line}
-	}
-	return parts
+	// A second top-level tag was found. Its tail always starts with '@'.
+	return append(lines, strings.TrimSpace(line[start:]))
 }
 
 func phpDocLineStartsTypeTag(line string) bool {
