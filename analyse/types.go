@@ -813,13 +813,25 @@ func (t Type) replacingBuiltin(name, replacement string) Type {
 }
 
 func (t Type) sortedAtoms() []typeAtom {
-	atoms := make([]typeAtom, 0, len(t.atoms))
+	n := len(t.atoms)
+	if n == 0 {
+		return nil
+	}
+	atoms := make([]typeAtom, 0, n)
 	for _, atom := range t.atoms {
 		atoms = append(atoms, atom)
 	}
-	sort.Slice(atoms, func(i, j int) bool {
-		return atoms[i].key < atoms[j].key
-	})
+	if n == 2 {
+		if atoms[1].key < atoms[0].key {
+			atoms[0], atoms[1] = atoms[1], atoms[0]
+		}
+		return atoms
+	}
+	if n > 2 {
+		sort.Slice(atoms, func(i, j int) bool {
+			return atoms[i].key < atoms[j].key
+		})
+	}
 	return atoms
 }
 
@@ -959,8 +971,27 @@ func integerTypeCoveredBy(actual, declared Type) bool {
 	if len(actual.atoms) == 0 || len(declared.atoms) == 0 {
 		return false
 	}
-	declaredIntervals := make([]integerInterval, 0, len(declared.atoms))
-	for _, atom := range declared.sortedAtoms() {
+	if len(actual.atoms) == 1 && len(declared.atoms) == 1 {
+		var actualInterval, declaredInterval integerInterval
+		for _, atom := range actual.atoms {
+			var ok bool
+			actualInterval, ok = integerAtomInterval(atom)
+			if !ok {
+				return false
+			}
+		}
+		for _, atom := range declared.atoms {
+			var ok bool
+			declaredInterval, ok = integerAtomInterval(atom)
+			if !ok {
+				return false
+			}
+		}
+		return integerIntervalSubset(actualInterval, declaredInterval)
+	}
+	var buf [8]integerInterval
+	declaredIntervals := buf[:0]
+	for _, atom := range declared.atoms {
 		interval, ok := integerAtomInterval(atom)
 		if !ok {
 			continue
@@ -970,6 +1001,16 @@ func integerTypeCoveredBy(actual, declared Type) bool {
 	if len(declaredIntervals) == 0 {
 		return false
 	}
+	if len(declaredIntervals) == 1 {
+		only := declaredIntervals[0]
+		for _, atom := range actual.atoms {
+			target, ok := integerAtomInterval(atom)
+			if !ok || !integerIntervalSubset(target, only) {
+				return false
+			}
+		}
+		return true
+	}
 	sort.Slice(declaredIntervals, func(i, j int) bool {
 		left, right := declaredIntervals[i], declaredIntervals[j]
 		if left.lowerUnbounded != right.lowerUnbounded {
@@ -977,7 +1018,7 @@ func integerTypeCoveredBy(actual, declared Type) bool {
 		}
 		return left.lower < right.lower
 	})
-	for _, atom := range actual.sortedAtoms() {
+	for _, atom := range actual.atoms {
 		target, ok := integerAtomInterval(atom)
 		if !ok {
 			return false

@@ -7,6 +7,9 @@ import (
 )
 
 func resolvePHPDocIndexedTypes(raw string, typeCtx FileTypeContext) (string, bool) {
+	if strings.IndexByte(raw, '[') < 0 && strings.IndexByte(raw, '<') < 0 {
+		return "", false
+	}
 	if projected, ok := resolvePHPDocKeyValueProjection(raw, typeCtx); ok {
 		return projected, true
 	}
@@ -17,9 +20,11 @@ func resolvePHPDocIndexedTypes(raw string, typeCtx FileTypeContext) (string, boo
 // template bindings have been applied. Unresolved template expressions are
 // left intact so a later call-site substitution can resolve them.
 func resolvePHPDocOffsetAccess(raw string, typeCtx FileTypeContext) (string, bool) {
+	if strings.IndexByte(raw, '[') < 0 && strings.IndexByte(raw, '<') < 0 {
+		return "", false
+	}
 	raw = stripBalancedOuterTypeParens(strings.TrimSpace(raw))
-	parts := splitTopLevelTypes(raw, '|')
-	if len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		resolved := make([]string, 0, len(parts))
 		for _, part := range parts {
 			value, ok := resolvePHPDocIndexedTypes(part, typeCtx)
@@ -112,8 +117,7 @@ func resolvePHPDocKeyValueProjection(raw string, typeCtx FileTypeContext) (strin
 	}
 	base := strings.TrimSpace(instance.TypeArguments[0])
 	base = stripBalancedOuterTypeParens(base)
-	parts := splitTopLevelTypes(base, '|')
-	if len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(base, '|'); parts != nil {
 		var projected []string
 		for _, part := range parts {
 			value, resolved := resolvePHPDocKeyValueProjection(projection+"<"+strings.TrimSpace(part)+">", typeCtx)

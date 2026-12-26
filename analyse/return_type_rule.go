@@ -1110,8 +1110,8 @@ func parseNullableCallSiteGeneric(raw string) (GenericInstance, bool) {
 // marker so a nested actual argument cannot silently drop it against a
 // non-null parameter.
 func callSiteGenericArm(raw string) (instance GenericInstance, nullable, ok bool) {
-	parts := splitTopLevelTypes(raw, '|')
-	if len(parts) == 1 {
+	parts := splitTopLevelTypesMulti(raw, '|')
+	if parts == nil {
 		param := strings.TrimSpace(raw)
 		nullable = strings.HasPrefix(param, "?")
 		instance, ok = parseExactGenericTypeFromString(strings.TrimSpace(strings.TrimPrefix(param, "?")))
@@ -2807,7 +2807,7 @@ func applyVarDocScope(scope *functionScope, doc *ast.PHPDocNode, assignment *ast
 }
 
 func isTemplateOnlyUnionType(raw string, templates map[string]struct{}) bool {
-	parts := splitTopLevelTypes(strings.TrimSpace(raw), '|')
+	parts := splitTopLevelTypesMulti(strings.TrimSpace(raw), '|')
 	if len(parts) < 2 {
 		return false
 	}
@@ -3150,8 +3150,17 @@ func bindCallSiteMethodTemplates(method ResolvedMethod, args []ast.Node, scope *
 		}
 		classStringParam := isKnownTemplateName(method.Params[paramIndex].Type, declaredNames) &&
 			strings.Contains(declared[name], "class-string")
-		for _, part := range splitTopLevelTypes(method.Params[paramIndex].Type, '|') {
-			classStringParam = classStringParam || isClassStringTemplateParam(part, method.ReturnType, ctx)
+		if !classStringParam {
+			if parts := splitTopLevelTypesMulti(method.Params[paramIndex].Type, '|'); parts != nil {
+				for _, part := range parts {
+					if isClassStringTemplateParam(part, method.ReturnType, ctx) {
+						classStringParam = true
+						break
+					}
+				}
+			} else {
+				classStringParam = isClassStringTemplateParam(method.Params[paramIndex].Type, method.ReturnType, ctx)
+			}
 		}
 		if name != "" && (classStringParam || len(declared) == 0) {
 			if className, ok := classNameFromClassStringArgument(argExpr, scope); ok {

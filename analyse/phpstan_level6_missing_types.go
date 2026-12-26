@@ -161,7 +161,7 @@ func typeSuppliesMissingDeclarationDetail(raw string) bool {
 	if raw == "" {
 		return false
 	}
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		for _, part := range parts {
 			if typeSuppliesMissingDeclarationDetail(part) {
 				return true
@@ -169,7 +169,7 @@ func typeSuppliesMissingDeclarationDetail(raw string) bool {
 		}
 		return false
 	}
-	if parts := splitTopLevelTypes(raw, '&'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '&'); parts != nil {
 		for _, part := range parts {
 			if typeSuppliesMissingDeclarationDetail(part) {
 				return true
@@ -264,13 +264,13 @@ func appendMissingTypeIssues(filename string, declaration ast.Node, raw string, 
 	if raw == "" {
 		return
 	}
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		for _, part := range parts {
 			appendMissingTypeIssues(filename, declaration, part, ft, ctx, issues)
 		}
 		return
 	}
-	if parts := splitTopLevelTypes(raw, '&'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '&'); parts != nil {
 		for _, part := range parts {
 			appendMissingTypeIssues(filename, declaration, part, ft, ctx, issues)
 		}

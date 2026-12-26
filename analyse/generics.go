@@ -584,13 +584,17 @@ func parseGenericTypeFromString(typeStr string) (GenericInstance, bool) {
 	}
 
 	argsStr := typeStr[openIdx+1 : closeIdx]
-	args := splitTopLevelTypes(argsStr, ',')
 	var typeArgs []string
-	for _, arg := range args {
-		arg = strings.TrimSpace(arg)
-		if arg != "" {
-			typeArgs = append(typeArgs, arg)
+	if args := splitTopLevelTypesMulti(argsStr, ','); args != nil {
+		typeArgs = args[:0]
+		for _, arg := range args {
+			arg = strings.TrimSpace(arg)
+			if arg != "" {
+				typeArgs = append(typeArgs, arg)
+			}
 		}
+	} else if arg := strings.TrimSpace(argsStr); arg != "" {
+		typeArgs = []string{arg}
 	}
 
 	if len(typeArgs) == 0 {
@@ -706,7 +710,7 @@ func parseArrayShapeFields(raw string, typeCtx FileTypeContext) map[string]array
 
 func arrayShapeValueType(raw string, typeCtx FileTypeContext) Type {
 	raw = stripBalancedOuterTypeParens(strings.TrimSpace(raw))
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		normalized := make([]string, 0, len(parts))
 		for _, part := range parts {
 			part = strings.TrimSpace(part)
@@ -763,7 +767,7 @@ func projectedArrayShapeFieldType(raw string, typeCtx FileTypeContext, templates
 	if _, nestedShape := arrayShapeBody(raw); nestedShape {
 		return EmptyType()
 	}
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		values := make([]Type, 0, len(parts))
 		for _, part := range parts {
 			values = append(values, projectedArrayShapeFieldType(part, typeCtx, templates))

@@ -928,12 +928,15 @@ func phpTypeIncludesNull(raw string) bool {
 	if strings.HasPrefix(raw, "?") {
 		return true
 	}
-	for _, part := range splitTopLevelTypes(raw, '|') {
-		if asciiLowerIdent(strings.TrimPrefix(strings.TrimSpace(part), `\`)) == "null" {
-			return true
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
+		for _, part := range parts {
+			if strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(part), `\`), "null") {
+				return true
+			}
 		}
+		return false
 	}
-	return false
+	return strings.EqualFold(strings.TrimPrefix(raw, `\`), "null")
 }
 
 func resolvedList(ft FileTypeContext, names []string) []string {

@@ -203,13 +203,13 @@ func appendPHPDocTypeIssues(filename string, declaration ast.Node, raw string, t
 	if strings.HasPrefix(raw, "...<") && strings.HasSuffix(raw, ">") {
 		return
 	}
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		for _, part := range parts {
 			appendPHPDocTypeIssues(filename, declaration, part, templates, ft, ctx, issues)
 		}
 		return
 	}
-	if parts := splitTopLevelTypes(raw, '&'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '&'); parts != nil {
 		for _, part := range parts {
 			appendPHPDocTypeIssues(filename, declaration, part, templates, ft, ctx, issues)
 		}
@@ -415,13 +415,13 @@ func erasePHPDocGenericArguments(raw string) string {
 	if strings.HasPrefix(raw, "?") {
 		return "?" + erasePHPDocGenericArguments(strings.TrimSpace(strings.TrimPrefix(raw, "?")))
 	}
-	if parts := splitTopLevelTypes(raw, '|'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		for index, part := range parts {
 			parts[index] = erasePHPDocGenericArguments(part)
 		}
 		return strings.Join(parts, "|")
 	}
-	if parts := splitTopLevelTypes(raw, '&'); len(parts) > 1 {
+	if parts := splitTopLevelTypesMulti(raw, '&'); parts != nil {
 		for index, part := range parts {
 			parts[index] = erasePHPDocGenericArguments(part)
 		}

@@ -23,7 +23,7 @@ func phpDocTemplateHasVarianceConflictAt(raw, templateName string, declared, pos
 		return phpDocTemplateHasVarianceConflictAt(strings.TrimSpace(strings.TrimSuffix(raw, "[]")), templateName, declared, position, ft, ctx, depth+1)
 	}
 	for _, separator := range []rune{'|', '&'} {
-		if parts := splitTopLevelTypes(raw, separator); len(parts) > 1 {
+		if parts := splitTopLevelTypesMulti(raw, separator); parts != nil {
 			for _, part := range parts {
 				if phpDocTemplateHasVarianceConflictAt(part, templateName, declared, position, ft, ctx, depth+1) {
 					return true
@@ -116,7 +116,7 @@ func phpDocTypeIsSubtypeAt(actual, expected string, ft FileTypeContext, ctx *Ana
 	if strings.EqualFold(actual, "mixed") {
 		return false
 	}
-	if actualParts := splitTopLevelTypes(actual, '|'); len(actualParts) > 1 {
+	if actualParts := splitTopLevelTypesMulti(actual, '|'); actualParts != nil {
 		for _, part := range actualParts {
 			if !phpDocTypeIsSubtypeAt(part, expected, ft, ctx, depth+1, seen) {
 				return false
@@ -124,7 +124,7 @@ func phpDocTypeIsSubtypeAt(actual, expected string, ft FileTypeContext, ctx *Ana
 		}
 		return true
 	}
-	if expectedParts := splitTopLevelTypes(expected, '|'); len(expectedParts) > 1 {
+	if expectedParts := splitTopLevelTypesMulti(expected, '|'); expectedParts != nil {
 		for _, part := range expectedParts {
 			if phpDocTypeIsSubtypeAt(actual, part, ft, ctx, depth+1, seen) {
 				return true
@@ -132,7 +132,7 @@ func phpDocTypeIsSubtypeAt(actual, expected string, ft FileTypeContext, ctx *Ana
 		}
 		return false
 	}
-	if expectedParts := splitTopLevelTypes(expected, '&'); len(expectedParts) > 1 {
+	if expectedParts := splitTopLevelTypesMulti(expected, '&'); expectedParts != nil {
 		for _, part := range expectedParts {
 			if !phpDocTypeIsSubtypeAt(actual, part, ft, ctx, depth+1, seen) {
 				return false
@@ -140,7 +140,7 @@ func phpDocTypeIsSubtypeAt(actual, expected string, ft FileTypeContext, ctx *Ana
 		}
 		return true
 	}
-	if actualParts := splitTopLevelTypes(actual, '&'); len(actualParts) > 1 {
+	if actualParts := splitTopLevelTypesMulti(actual, '&'); actualParts != nil {
 		for _, part := range actualParts {
 			if phpDocTypeIsSubtypeAt(part, expected, ft, ctx, depth+1, seen) {
 				return true
