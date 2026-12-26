@@ -54,6 +54,55 @@ type directoryWatch interface {
 	close()
 }
 
+func (w workspace) reuseWatched(ctx context.Context) (snapshot, bool) {
+	p := w.project
+	if p.watched == nil || !time.Now().Before(p.expires) {
+		return snapshot{}, false
+	}
+	paths, ok := w.watch.changes()
+	if !ok {
+		return snapshot{}, false
+	}
+	if len(paths) == 0 {
+		return *p.watched, true
+	}
+	// Events have been consumed. Never reuse the prior snapshot after an error.
+	prev := p.watched
+	p.watched = nil
+	next, ok := w.updateSnapshot(ctx, *prev, paths)
+	if !ok {
+		return snapshot{}, false
+	}
+	p.watched = &next
+	return next, true
+}
+
+func (w workspace) walkWatched(ctx context.Context) (snapshot, error) {
+	valid := true
+	start := time.Now()
+	s, err := w.walk(ctx, func(dir string) {
+		if valid && !w.watch.add(w.root, dir) {
+			valid = false
+		}
+	})
+	if paths, ok := w.watch.changes(); err == nil && valid && ok && len(paths) == 0 {
+		s.hashes = hashSnapshotFiles(s.files)
+		w.project.watched = &s
+		w.project.expires = start.Add(5 * time.Second)
+	} else {
+		w.watch.close()
+	}
+	return s, err
+}
+
+func hashSnapshotFiles(files map[string][]byte) map[string][32]byte {
+	hashes := make(map[string][32]byte, len(files))
+	for path, src := range files {
+		hashes[path] = sha256.Sum256(src)
+	}
+	return hashes
+}
+
 // Caller holds the project lock. Check the kernel queue synchronously so
 // completed writes cannot race a notification goroutine. Revalidate periodically
 // for changes that bypass directory events (e.g. through another hard link).
@@ -65,42 +114,14 @@ func (w workspace) current(ctx context.Context) (snapshot, error) {
 	if w.watch == nil {
 		return w.scan(ctx)
 	}
-	if p.watched != nil && time.Now().Before(p.expires) {
-		if paths, ok := w.watch.changes(); ok {
-			if len(paths) == 0 {
-				return *p.watched, nil
-			}
-			// Events have been consumed. Never reuse the prior snapshot after an error.
-			prev := p.watched
-			p.watched = nil
-			if next, ok := w.updateSnapshot(ctx, *prev, paths); ok {
-				p.watched = &next
-				return next, nil
-			}
-		}
+	if s, ok := w.reuseWatched(ctx); ok {
+		return s, nil
 	}
 	p.watched = nil
 	if !w.watch.reset() {
 		return w.scan(ctx)
 	}
-	valid := true
-	start := time.Now()
-	s, err := w.walk(ctx, func(dir string) {
-		if valid && !w.watch.add(w.root, dir) {
-			valid = false
-		}
-	})
-	if paths, ok := w.watch.changes(); err == nil && valid && ok && len(paths) == 0 {
-		s.hashes = make(map[string][32]byte, len(s.files))
-		for path, src := range s.files {
-			s.hashes[path] = sha256.Sum256(src)
-		}
-		p.watched = &s
-		p.expires = start.Add(5 * time.Second)
-	} else {
-		w.watch.close()
-	}
-	return s, err
+	return w.walkWatched(ctx)
 }
 
 // Resolve the final filesystem state rather than replaying individual writes.
@@ -151,6 +172,10 @@ func (w workspace) updateSnapshot(ctx context.Context, prev snapshot, paths map[
 func (w workspace) scan(ctx context.Context) (snapshot, error) {
 	return w.walk(ctx, nil)
 }
+func shouldSkipDir(path, name string) bool {
+	return path != "." && (strings.HasPrefix(name, ".") || name == "vendor" || name == "node_modules")
+}
+
 func (w workspace) walk(ctx context.Context, watch func(string)) (snapshot, error) {
 	s := snapshot{files: make(map[string][]byte)}
 	total := 0
@@ -158,44 +183,63 @@ func (w workspace) walk(ctx context.Context, watch func(string)) (snapshot, erro
 		if err != nil {
 			return fmt.Errorf("cannot scan %q", path)
 		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-
-		if d.IsDir() {
-			if path != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "vendor" || d.Name() == "node_modules") {
-				return fs.SkipDir
-			}
-			if watch != nil {
-				watch(path)
-			}
-			return nil
-		}
-		if !d.Type().IsRegular() || !strings.EqualFold(filepath.Ext(path), ".php") {
-			return nil
-		}
-		if len(s.paths) >= 5000 {
-			return errors.New("project exceeds 5000 PHP files; choose a narrower -root")
-		}
-		src, err := w.read(Input{Path: path})
-		if err != nil {
-			return fmt.Errorf("%q: %w", path, err)
-		}
-		total += len(src)
-		if total > 32<<20 {
-			return errors.New("project exceeds 32 MiB of PHP; choose a narrower -root")
-		}
-		s.paths = append(s.paths, path)
-		s.files[path] = src
-		return nil
+		return w.walkEntry(ctx, path, d, watch, &s, &total)
 	})
 	sort.Strings(s.paths)
 	return s, err
 }
 
+func (w workspace) walkEntry(ctx context.Context, path string, d fs.DirEntry, watch func(string), s *snapshot, total *int) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if d.IsDir() {
+		if shouldSkipDir(path, d.Name()) {
+			return fs.SkipDir
+		}
+		if watch != nil {
+			watch(path)
+		}
+		return nil
+	}
+	if !d.Type().IsRegular() || !strings.EqualFold(filepath.Ext(path), ".php") {
+		return nil
+	}
+	if len(s.paths) >= 5000 {
+		return errors.New("project exceeds 5000 PHP files; choose a narrower -root")
+	}
+	src, err := w.read(Input{Path: path})
+	if err != nil {
+		return fmt.Errorf("%q: %w", path, err)
+	}
+	*total += len(src)
+	if *total > 32<<20 {
+		return errors.New("project exceeds 32 MiB of PHP; choose a narrower -root")
+	}
+	s.paths = append(s.paths, path)
+	s.files[path] = src
+	return nil
+}
+
 // refresh is called under the project lock. Stage all changed bindings before
 // publishing them so a cancelled request cannot leave stale declarations.
 func (p *project) refresh(ctx context.Context, s snapshot) error {
+	changed, sites, hashes, err := p.stageChanges(ctx, s)
+	if err != nil {
+		return err
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if len(changed) == 0 && len(hashes) == len(p.hashes) {
+		return nil
+	}
+	p.applyFileChanges(changed, sites, hashes)
+	p.mergeDeclarations(changed, hashes)
+	return nil
+}
+
+func (p *project) stageChanges(ctx context.Context, s snapshot) (map[string][]analyse.NameUse, map[string][]callSite, map[string][32]byte, error) {
 	changed := make(map[string][]analyse.NameUse)
 	sites := make(map[string][]callSite)
 	hashes := make(map[string][32]byte, len(s.paths))
@@ -215,18 +259,16 @@ func (p *project) refresh(ctx context.Context, s snapshot) error {
 		}
 		res := syntax.ParseWithContext(ctx, src, syntax.ParseOptions{})
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return nil, nil, nil, ctx.Err()
 		}
 		changed[path] = analyse.BindSyntaxResult(path, res).Uses
 		sites[path] = collectCalls(res.File.Root, changed[path])
 		p.storeRecord(path, sum, bindingRecord{changed[path], sites[path]})
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if len(changed) == 0 && len(hashes) == len(p.hashes) {
-		return nil
-	}
+	return changed, sites, hashes, nil
+}
+
+func (p *project) applyFileChanges(changed map[string][]analyse.NameUse, sites map[string][]callSite, hashes map[string][32]byte) {
 	for path := range p.hashes {
 		if _, ok := hashes[path]; !ok {
 			p.graph.RemoveFile(path)
@@ -243,6 +285,22 @@ func (p *project) refresh(ctx context.Context, s snapshot) error {
 	p.hashes = hashes
 	p.dirty = true
 	p.calls = nil
+}
+
+func collectAddedDeclarations(changed map[string][]analyse.NameUse) []analyse.NameUse {
+	var added []analyse.NameUse
+	for _, uses := range changed {
+		for _, u := range uses {
+			if u.Declaration {
+				added = append(added, u)
+			}
+		}
+	}
+	sortUses(added)
+	return added
+}
+
+func (p *project) mergeDeclarations(changed map[string][]analyse.NameUse, hashes map[string][32]byte) {
 	// Keep unchanged declarations and their normalized search keys.
 	decls := p.declarations[:0]
 	names := p.names[:0]
@@ -253,18 +311,9 @@ func (p *project) refresh(ctx context.Context, s snapshot) error {
 			names = append(names, p.names[i])
 		}
 	}
-
 	clear(p.declarations[len(decls):])
 	clear(p.names[len(names):])
-	var added []analyse.NameUse
-	for _, uses := range changed {
-		for _, u := range uses {
-			if u.Declaration {
-				added = append(added, u)
-			}
-		}
-	}
-	sortUses(added)
+	added := collectAddedDeclarations(changed)
 	// Retained and new declarations have disjoint file sets. Merge from the
 	// end so moving retained entries cannot overwrite an unread search key.
 	n := len(decls) + len(added)
@@ -281,7 +330,6 @@ func (p *project) refresh(ctx context.Context, s snapshot) error {
 			j--
 		}
 	}
-	return nil
 }
 
 func sortUses(uses []analyse.NameUse) {

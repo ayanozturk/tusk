@@ -1355,6 +1355,37 @@ func CastTypeName(n *RedNode) string {
 	return castType
 }
 
+func isArrayKeyCandidate(green *GreenNode) bool {
+	if green.IsToken() {
+		return false
+	}
+	k := green.Kind()
+	return isExprKind(k) || isNameKind(k)
+}
+
+func arrayElementKeyGreen(elem *GreenNode, elemOff int) (*GreenNode, int, bool) {
+	var firstGreen *GreenNode
+	firstOff := 0
+	off := elemOff
+	for _, green := range elem.children {
+		if green == nil {
+			continue
+		}
+		if isGreenTokenType(green, token.T_ELLIPSIS) {
+			return nil, 0, false
+		}
+		if isGreenTokenType(green, token.T_DOUBLE_ARROW) {
+			return firstGreen, firstOff, firstGreen != nil
+		}
+		if firstGreen == nil && isArrayKeyCandidate(green) {
+			firstGreen = green
+			firstOff = off
+		}
+		off += green.width
+	}
+	return nil, 0, false
+}
+
 // ForEachArrayElementKey visits each keyed `key => value` KindArrayElement of a
 // KindArrayExpr without allocating a slice or per-element RedNodes. The elem
 // and key pointers are only valid for the duration of fn.
@@ -1369,43 +1400,22 @@ func ForEachArrayElementKey(n *RedNode, fn func(elem, key *RedNode) bool) {
 		if green == nil {
 			continue
 		}
-		if green.Kind() == KindArrayElement {
-			var firstGreen *GreenNode
-			firstOff := 0
-			hasArrow := false
-			eOff := off
-			for _, eg := range green.children {
-				if eg == nil {
-					continue
-				}
-				if isGreenTokenType(eg, token.T_ELLIPSIS) {
-					hasArrow = false
-					break
-				}
-				if isGreenTokenType(eg, token.T_DOUBLE_ARROW) {
-					hasArrow = true
-					break
-				}
-				if firstGreen == nil && !eg.IsToken() {
-					k := eg.Kind()
-					if isExprKind(k) || isNameKind(k) {
-						firstGreen = eg
-						firstOff = eOff
-					}
-				}
-				eOff += eg.width
-			}
-			if hasArrow && firstGreen != nil {
-				elemScratch.Green = green
-				elemScratch.Offset = off
-				keyScratch.Green = firstGreen
-				keyScratch.Offset = firstOff
-				if !fn(&elemScratch, &keyScratch) {
-					return
-				}
-			}
-		}
+		elemOff := off
 		off += green.width
+		if green.Kind() != KindArrayElement {
+			continue
+		}
+		keyGreen, keyOff, ok := arrayElementKeyGreen(green, elemOff)
+		if !ok {
+			continue
+		}
+		elemScratch.Green = green
+		elemScratch.Offset = elemOff
+		keyScratch.Green = keyGreen
+		keyScratch.Offset = keyOff
+		if !fn(&elemScratch, &keyScratch) {
+			return
+		}
 	}
 }
 
@@ -1434,34 +1444,11 @@ func ArrayElementKey(n *RedNode) *RedNode {
 	if n == nil || n.Kind() != KindArrayElement || n.Green == nil {
 		return nil
 	}
-	var firstGreen *GreenNode
-	firstOff := 0
-	hasArrow := false
-	off := n.Offset
-	for _, green := range n.Green.children {
-		if green == nil {
-			continue
-		}
-		if isGreenTokenType(green, token.T_ELLIPSIS) {
-			return nil
-		}
-		if isGreenTokenType(green, token.T_DOUBLE_ARROW) {
-			hasArrow = true
-			break
-		}
-		if firstGreen == nil && !green.IsToken() {
-			k := green.Kind()
-			if isExprKind(k) || isNameKind(k) {
-				firstGreen = green
-				firstOff = off
-			}
-		}
-		off += green.width
-	}
-	if !hasArrow || firstGreen == nil {
+	keyGreen, keyOff, ok := arrayElementKeyGreen(n.Green, n.Offset)
+	if !ok {
 		return nil
 	}
-	return &RedNode{File: n.File, Green: firstGreen, Offset: firstOff}
+	return &RedNode{File: n.File, Green: keyGreen, Offset: keyOff}
 }
 
 // LiteralIntValue returns the int64 value of a KindLiteralExpr integer token,

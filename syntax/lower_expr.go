@@ -1008,104 +1008,58 @@ func lowerArrayElement(n *RedNode, file *File) ast.Node {
 	return lowerArrayElementFromGreen(file, n.Green, n.Offset)
 }
 
-func lowerArrayElementFromGreen(file *File, green *GreenNode, offset int) ast.Node {
-	if file == nil || green == nil {
-		return nil
-	}
-	children := green.children
-	if len(children) == 0 {
-		return nil
-	}
-	pos, end := nodePosGreen(file, green, offset)
-
-	// Find first non-nil child and its offset.
-	firstIdx := -1
-	off := offset
-	var firstChild *GreenNode
+func firstNonNilChild(children []*GreenNode) (int, *GreenNode) {
 	for i, g := range children {
 		if g != nil {
-			firstIdx = i
-			firstChild = g
-			break
+			return i, g
 		}
 	}
-	if firstChild == nil {
-		return nil
-	}
+	return -1, nil
+}
 
-	if isGreenTokenType(firstChild, token.T_ELLIPSIS) {
-		off += firstChild.width
-		for i := firstIdx + 1; i < len(children); i++ {
-			g := children[i]
-			if g == nil {
-				continue
-			}
-			k := g.Kind()
-			if isExprKind(k) || isNameKind(k) {
-				return &ast.ArrayItemNode{
-					Value:  lowerExprAt(file, g, off),
-					Unpack: true,
-					Pos:    pos,
-					EndPos: end,
-				}
-			}
-			off += g.width
-		}
-		return nil
-	}
-
-	i := firstIdx
-	byRefBeforeFirst := isGreenTokenType(firstChild, token.T_AMPERSAND)
-	if byRefBeforeFirst {
-		off += firstChild.width
-		i++
-	}
-	var firstGreen *GreenNode
-	var firstExprOff int
-	for ; i < len(children); i++ {
+func nextExprOrNameChild(children []*GreenNode, startIdx, startOff int) (green *GreenNode, exprOff, nextIdx, nextOff int) {
+	off := startOff
+	for i := startIdx; i < len(children); i++ {
 		g := children[i]
 		if g == nil {
 			continue
 		}
 		k := g.Kind()
 		if isExprKind(k) || isNameKind(k) {
-			firstGreen, firstExprOff = g, off
-			off += g.width
-			i++
-			break
+			return g, off, i + 1, off + g.width
 		}
 		off += g.width
 	}
-	if firstGreen == nil {
-		return nil
-	}
+	return nil, 0, len(children), off
+}
 
-	hasArrow := false
-	for ; i < len(children); i++ {
+func findDoubleArrowChild(children []*GreenNode, startIdx, startOff int) (nextIdx, nextOff int, found bool) {
+	off := startOff
+	for i := startIdx; i < len(children); i++ {
 		g := children[i]
 		if g == nil {
 			continue
 		}
 		if isGreenTokenType(g, token.T_DOUBLE_ARROW) {
-			hasArrow = true
-			off += g.width
-			i++
-			break
+			return i + 1, off + g.width, true
 		}
 		off += g.width
 	}
-	if !hasArrow {
-		return &ast.ArrayItemNode{
-			Value:  lowerExprAt(file, firstGreen, firstExprOff),
-			ByRef:  byRefBeforeFirst,
-			Pos:    pos,
-			EndPos: end,
-		}
-	}
+	return len(children), off, false
+}
 
-	key := lowerExprAt(file, firstGreen, firstExprOff)
-	if byRefBeforeFirst && key != nil {
-		kp, ke := nodePosGreen(file, firstGreen, firstExprOff)
+func lowerKeyedArrayItem(
+	file *File,
+	children []*GreenNode,
+	i, off int,
+	keyGreen *GreenNode,
+	keyOff int,
+	byRefKey bool,
+	pos, end ast.Position,
+) ast.Node {
+	key := lowerExprAt(file, keyGreen, keyOff)
+	if byRefKey && key != nil {
+		kp, ke := nodePosGreen(file, keyGreen, keyOff)
 		key = &ast.UnaryExpr{Operator: "&", Operand: key, Pos: kp, EndPos: ke}
 	}
 	byRefValue := false
@@ -1117,24 +1071,8 @@ func lowerArrayElementFromGreen(file *File, green *GreenNode, offset int) ast.No
 		off += children[i].width
 		i++
 	}
-	var valGreen *GreenNode
-	var valOff int
-	var haveVal bool
-	for ; i < len(children); i++ {
-		g := children[i]
-		if g == nil {
-			continue
-		}
-		k := g.Kind()
-		if isExprKind(k) || isNameKind(k) {
-			valGreen, valOff = g, off
-			haveVal = true
-			break
-		}
-		off += g.width
-	}
 	var value ast.Node
-	if haveVal {
+	if valGreen, valOff, _, _ := nextExprOrNameChild(children, i, off); valGreen != nil {
 		value = lowerExprAt(file, valGreen, valOff)
 	}
 	return &ast.ArrayItemNode{
@@ -1144,6 +1082,54 @@ func lowerArrayElementFromGreen(file *File, green *GreenNode, offset int) ast.No
 		Pos:    pos,
 		EndPos: end,
 	}
+}
+
+func lowerArrayElementFromGreen(file *File, green *GreenNode, offset int) ast.Node {
+	if file == nil || green == nil || len(green.children) == 0 {
+		return nil
+	}
+	children := green.children
+	pos, end := nodePosGreen(file, green, offset)
+
+	firstIdx, firstChild := firstNonNilChild(children)
+	if firstChild == nil {
+		return nil
+	}
+	if isGreenTokenType(firstChild, token.T_ELLIPSIS) {
+		valGreen, valOff, _, _ := nextExprOrNameChild(children, firstIdx+1, offset+firstChild.width)
+		if valGreen == nil {
+			return nil
+		}
+		return &ast.ArrayItemNode{
+			Value:  lowerExprAt(file, valGreen, valOff),
+			Unpack: true,
+			Pos:    pos,
+			EndPos: end,
+		}
+	}
+
+	i, off := firstIdx, offset
+	byRefBeforeFirst := isGreenTokenType(firstChild, token.T_AMPERSAND)
+	if byRefBeforeFirst {
+		off += firstChild.width
+		i++
+	}
+	firstGreen, firstExprOff, i, off := nextExprOrNameChild(children, i, off)
+	if firstGreen == nil {
+		return nil
+	}
+
+	nextIdx, nextOff, hasArrow := findDoubleArrowChild(children, i, off)
+	if !hasArrow {
+		return &ast.ArrayItemNode{
+			Value:  lowerExprAt(file, firstGreen, firstExprOff),
+			ByRef:  byRefBeforeFirst,
+			Pos:    pos,
+			EndPos: end,
+		}
+	}
+
+	return lowerKeyedArrayItem(file, children, nextIdx, nextOff, firstGreen, firstExprOff, byRefBeforeFirst, pos, end)
 }
 
 func lowerTernaryExpr(n *RedNode, file *File) ast.Node {

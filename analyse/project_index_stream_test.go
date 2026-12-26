@@ -66,37 +66,24 @@ return ['a' => 1, 'b' => 2];
 
 	actual := BuildProjectIndexFromContributions(phpstubs.DefaultPHPVersion, retained, contribs)
 
-	if !reflect.DeepEqual(actual.Classes, expected.Classes) {
-		t.Fatalf("Classes mismatch:\nactual:   %+v\nexpected: %+v", actual.Classes, expected.Classes)
-	}
-	if !reflect.DeepEqual(actual.Methods, expected.Methods) {
-		t.Fatalf("Methods mismatch:\nactual:   %+v\nexpected: %+v", actual.Methods, expected.Methods)
-	}
-	if !reflect.DeepEqual(actual.Properties, expected.Properties) {
-		t.Fatalf("Properties mismatch:\nactual:   %+v\nexpected: %+v", actual.Properties, expected.Properties)
-	}
-	if !reflect.DeepEqual(actual.ClassConsts, expected.ClassConsts) {
-		t.Fatalf("ClassConsts mismatch:\nactual:   %+v\nexpected: %+v", actual.ClassConsts, expected.ClassConsts)
-	}
-	if !reflect.DeepEqual(actual.Functions, expected.Functions) {
-		t.Fatalf("Functions mismatch:\nactual:   %+v\nexpected: %+v", actual.Functions, expected.Functions)
-	}
-	if !reflect.DeepEqual(actual.Constants, expected.Constants) {
-		t.Fatalf("Constants mismatch")
-	}
-	if !reflect.DeepEqual(actual.Duplicates, expected.Duplicates) {
-		t.Fatalf("Duplicates mismatch:\nactual:   %+v\nexpected: %+v", actual.Duplicates, expected.Duplicates)
-	}
-	if !reflect.DeepEqual(actual.collidingDefinitions, expected.collidingDefinitions) {
-		t.Fatalf("collidingDefinitions mismatch:\nactual:   %+v\nexpected: %+v", actual.collidingDefinitions, expected.collidingDefinitions)
-	}
-	if !reflect.DeepEqual(actual.methodsDeclared, expected.methodsDeclared) {
-		t.Fatalf("methodsDeclared mismatch")
-	}
-	if !reflect.DeepEqual(actual.classLineages, expected.classLineages) {
-		t.Fatalf("classLineages mismatch")
-	}
+	assertProjectIndexFieldEqual(t, "Classes", actual.Classes, expected.Classes)
+	assertProjectIndexFieldEqual(t, "Methods", actual.Methods, expected.Methods)
+	assertProjectIndexFieldEqual(t, "Properties", actual.Properties, expected.Properties)
+	assertProjectIndexFieldEqual(t, "ClassConsts", actual.ClassConsts, expected.ClassConsts)
+	assertProjectIndexFieldEqual(t, "Functions", actual.Functions, expected.Functions)
+	assertProjectIndexFieldEqual(t, "Constants", actual.Constants, expected.Constants)
+	assertProjectIndexFieldEqual(t, "Duplicates", actual.Duplicates, expected.Duplicates)
+	assertProjectIndexFieldEqual(t, "collidingDefinitions", actual.collidingDefinitions, expected.collidingDefinitions)
+	assertProjectIndexFieldEqual(t, "methodsDeclared", actual.methodsDeclared, expected.methodsDeclared)
+	assertProjectIndexFieldEqual(t, "classLineages", actual.classLineages, expected.classLineages)
 	if len(actual.sourceFiles) != 1 {
 		t.Fatalf("expected only retained stub in sourceFiles, got %d", len(actual.sourceFiles))
+	}
+}
+
+func assertProjectIndexFieldEqual(t *testing.T, name string, actual, expected any) {
+	t.Helper()
+	if !reflect.DeepEqual(actual, expected) {
+		t.Fatalf("%s mismatch:\nactual:   %+v\nexpected: %+v", name, actual, expected)
 	}
 }

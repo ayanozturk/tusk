@@ -99,106 +99,31 @@ func maskControlStructureNonCode(line string, commentState *helper.CommentState,
 // when masking is needed; callers must not retain the returned string past the
 // next call.
 func maskControlStructureNonCodeInto(line string, commentState *helper.CommentState, state stringState, scratch *[]byte) (string, stringState) {
-	if state.heredocLabel != "" {
-		if isHeredocTerminatorLine(line, state.heredocLabel) {
-			state.heredocLabel = ""
-		}
-		return "", state
-	}
-	if commentState.InBlockComment {
-		if strings.Index(line, "*/") < 0 {
-			return "", state
-		}
-	} else if !state.inSingle && !state.inDouble {
-		if strings.IndexAny(line, "'\"/#<") < 0 {
-			return line, state
-		}
-		// Fast path for full-line single-line comments (leading spaces/tabs + // or #).
-		k := 0
-		for k < len(line) && (line[k] == ' ' || line[k] == '\t') {
-			k++
-		}
-		if k < len(line) && (line[k] == '#' || (k+1 < len(line) && line[k] == '/' && line[k+1] == '/')) {
-			return "", state
-		}
+	if fast, nextState, ok := fastMaskControlStructureLine(line, commentState, state); ok {
+		return fast, nextState
 	}
 
 	masked := append((*scratch)[:0], line...)
 
 	for i := 0; i < len(masked); {
 		if commentState.InBlockComment {
-			masked[i] = ' '
-			if i+1 < len(masked) {
-				masked[i+1] = ' '
-			}
-			j := helper.HandleBlockComment(line, i, commentState)
-			if j == i {
-				i++
-				continue
-			}
-			for k := i; k < j && k < len(masked); k++ {
-				masked[k] = ' '
-			}
-			i = j
+			i = maskControlBlockCommentStep(line, i, commentState, masked)
 			continue
 		}
-
 		if !state.inSingle && !state.inDouble {
-			if label, ok := heredocStartAt(line, i); ok {
-				for k := i; k < len(masked); k++ {
-					masked[k] = ' '
-				}
-				state.heredocLabel = label
+			next, stop, handled := maskControlUnquotedStep(line, i, commentState, &state, masked)
+			if stop {
 				break
 			}
-			if i+1 < len(masked) && line[i] == '/' && line[i+1] == '/' {
-				for k := i; k < len(masked); k++ {
-					masked[k] = ' '
-				}
-				break
-			}
-			if line[i] == '#' {
-				for k := i; k < len(masked); k++ {
-					masked[k] = ' '
-				}
-				break
-			}
-			if i+1 < len(masked) && line[i] == '/' && line[i+1] == '*' {
-				j := helper.HandleBlockComment(line, i, commentState)
-				for k := i; k < j && k < len(masked); k++ {
-					masked[k] = ' '
-				}
-				i = j
+			if handled {
+				i = next
 				continue
 			}
 		}
-
-		if !state.inDouble && line[i] == '\'' {
-			state.inSingle = !state.inSingle
-			masked[i] = ' '
-			i++
+		if next, handled := maskControlQuoteStep(line, i, &state, masked); handled {
+			i = next
 			continue
 		}
-		if !state.inSingle && line[i] == '"' {
-			state.inDouble = !state.inDouble
-			masked[i] = ' '
-			i++
-			continue
-		}
-		if (state.inSingle || state.inDouble) && line[i] == '\\' {
-			masked[i] = ' '
-			if i+1 < len(masked) {
-				masked[i+1] = ' '
-			}
-			i += 2
-			continue
-		}
-		if state.inSingle || state.inDouble {
-			masked[i] = ' '
-			i++
-			continue
-		}
-
 		i++
 	}
 
@@ -207,6 +132,98 @@ func maskControlStructureNonCodeInto(line string, commentState *helper.CommentSt
 		return "", state
 	}
 	return unsafe.String(unsafe.SliceData(masked), len(masked)), state
+}
+
+func fastMaskControlStructureLine(line string, commentState *helper.CommentState, state stringState) (string, stringState, bool) {
+	if state.heredocLabel != "" {
+		if isHeredocTerminatorLine(line, state.heredocLabel) {
+			state.heredocLabel = ""
+		}
+		return "", state, true
+	}
+	if commentState.InBlockComment {
+		if !strings.Contains(line, "*/") {
+			return "", state, true
+		}
+		return "", state, false
+	}
+	if state.inSingle || state.inDouble {
+		return "", state, false
+	}
+	if strings.IndexAny(line, "'\"/#<") < 0 {
+		return line, state, true
+	}
+	if isFullLineSingleLineComment(line) {
+		return "", state, true
+	}
+	return "", state, false
+}
+
+func isFullLineSingleLineComment(line string) bool {
+	k := 0
+	for k < len(line) && (line[k] == ' ' || line[k] == '\t') {
+		k++
+	}
+	if k >= len(line) {
+		return false
+	}
+	return line[k] == '#' || (k+1 < len(line) && line[k] == '/' && line[k+1] == '/')
+}
+
+func maskControlBlockCommentStep(line string, i int, commentState *helper.CommentState, masked []byte) int {
+	masked[i] = ' '
+	if i+1 < len(masked) {
+		masked[i+1] = ' '
+	}
+	j := helper.HandleBlockComment(line, i, commentState)
+	if j == i {
+		return i + 1
+	}
+	blankBytes(masked, i, j)
+	return j
+}
+
+func maskControlUnquotedStep(line string, i int, commentState *helper.CommentState, state *stringState, masked []byte) (int, bool, bool) {
+	if label, ok := heredocStartAt(line, i); ok {
+		blankBytes(masked, i, len(masked))
+		state.heredocLabel = label
+		return i, true, true
+	}
+	if line[i] == '#' || (i+1 < len(masked) && line[i] == '/' && line[i+1] == '/') {
+		blankBytes(masked, i, len(masked))
+		return i, true, true
+	}
+	if i+1 < len(masked) && line[i] == '/' && line[i+1] == '*' {
+		j := helper.HandleBlockComment(line, i, commentState)
+		blankBytes(masked, i, j)
+		return j, false, true
+	}
+	return i, false, false
+}
+
+func maskControlQuoteStep(line string, i int, state *stringState, masked []byte) (int, bool) {
+	if !state.inDouble && line[i] == '\'' {
+		state.inSingle = !state.inSingle
+		masked[i] = ' '
+		return i + 1, true
+	}
+	if !state.inSingle && line[i] == '"' {
+		state.inDouble = !state.inDouble
+		masked[i] = ' '
+		return i + 1, true
+	}
+	if !state.inSingle && !state.inDouble {
+		return i, false
+	}
+	if line[i] == '\\' {
+		masked[i] = ' '
+		if i+1 < len(masked) {
+			masked[i+1] = ' '
+		}
+		return i + 2, true
+	}
+	masked[i] = ' '
+	return i + 1, true
 }
 
 // checkControlKeywordSpacing ensures single space after control keywords.

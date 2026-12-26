@@ -58,29 +58,12 @@ func (l *Lexer) collectLeadingTrivia() []token.Token {
 	if l.bulk {
 		trivia = l.triviaBlock[:0]
 	}
-scan:
-	for {
-		if l.atEOF() {
+	for !l.atEOF() {
+		tr, ok := l.nextTriviaToken()
+		if !ok {
 			break
 		}
-		var tr token.Token
-		switch {
-		case l.char == ' ' || l.char == '\t' || l.char == '\n' || l.char == '\r':
-			tr = l.lexWhitespaceTrivia()
-		case l.char == '/' && (l.peekChar() == '/' || l.peekChar() == '*'):
-			tr = l.lexCommentTrivia()
-		case l.char == '#' && l.peekChar() != '[':
-			tr = l.lexHashCommentTrivia()
-		default:
-			break scan
-		}
-		if l.bulk && cap(trivia) == 0 {
-			if l.triviaArena != nil {
-				trivia = l.triviaArena.nextSlab()
-			} else {
-				trivia = make([]token.Token, 0, 32)
-			}
-		}
+		trivia = l.ensureTriviaCapacity(trivia)
 		trivia = append(trivia, tr)
 	}
 	if len(trivia) == 0 {
@@ -90,6 +73,29 @@ scan:
 		l.triviaBlock = trivia[len(trivia):cap(trivia)]
 	}
 	return trivia[:len(trivia):len(trivia)]
+}
+
+func (l *Lexer) nextTriviaToken() (token.Token, bool) {
+	switch {
+	case l.char == ' ' || l.char == '\t' || l.char == '\n' || l.char == '\r':
+		return l.lexWhitespaceTrivia(), true
+	case l.char == '/' && (l.peekChar() == '/' || l.peekChar() == '*'):
+		return l.lexCommentTrivia(), true
+	case l.char == '#' && l.peekChar() != '[':
+		return l.lexHashCommentTrivia(), true
+	default:
+		return token.Token{}, false
+	}
+}
+
+func (l *Lexer) ensureTriviaCapacity(trivia []token.Token) []token.Token {
+	if !l.bulk || cap(trivia) != 0 {
+		return trivia
+	}
+	if l.triviaArena != nil {
+		return l.triviaArena.nextSlab()
+	}
+	return make([]token.Token, 0, 32)
 }
 
 func (l *Lexer) lexWhitespaceTrivia() token.Token {

@@ -71,46 +71,9 @@ function primary_fn(int $x): int { return $x; }
 
 	resolver := NewFallbackSymbolResolver(project, fallback)
 
-	// Verify internal view hooks are preserved on the wrapped resolver.
-	if _, ok := resolver.(methodViewResolver); !ok {
-		t.Fatalf("expected wrapped resolver to implement methodViewResolver")
-	}
-	if _, ok := resolver.(functionViewResolver); !ok {
-		t.Fatalf("expected wrapped resolver to implement functionViewResolver")
-	}
-	if _, ok := resolver.(methodReferenceParamResolver); !ok {
-		t.Fatalf("expected wrapped resolver to implement methodReferenceParamResolver")
-	}
-	if _, ok := resolver.(methodsDeclaredRanger); !ok {
-		t.Fatalf("expected wrapped resolver to implement methodsDeclaredRanger")
-	}
-
-	// Primary lookups succeed via view hooks.
-	if m, ok := resolveMethodView(resolver, "PrimaryClass", "greet"); !ok || m.Name != "greet" {
-		t.Fatalf("resolveMethodView primary = (%+v, %v), want greet", m, ok)
-	}
-	if m, ok := resolveOwnMethodView(resolver, "PrimaryClass", "greet"); !ok || m.Name != "greet" {
-		t.Fatalf("resolveOwnMethodView primary = (%+v, %v), want greet", m, ok)
-	}
-	if fn, ok := resolveFunctionView(resolver, "primary_fn"); !ok || fn.Name != "primary_fn" {
-		t.Fatalf("resolveFunctionView primary = (%+v, %v), want primary_fn", fn, ok)
-	}
-	if params, ok := resolveMethodReferenceParams(resolver, "PrimaryClass", "greet"); !ok || len(params) != 1 || !params[0].IsByRef {
-		t.Fatalf("resolveMethodReferenceParams primary = (%+v, %v), want 1 by-ref param", params, ok)
-	}
-
-	// Fallback lookups succeed when primary misses.
-	if m, ok := resolveMethodView(resolver, "FallbackClass", "run"); !ok || m.Name != "run" {
-		t.Fatalf("resolveMethodView fallback = (%+v, %v), want run", m, ok)
-	}
-	if fn, ok := resolveFunctionView(resolver, "fallback_fn"); !ok || fn.Name != "fallback_fn" {
-		t.Fatalf("resolveFunctionView fallback = (%+v, %v), want fallback_fn", fn, ok)
-	}
-	if sr, ok := resolver.(interface{ ResolveServiceType(string) (string, bool) }); !ok {
-		t.Fatalf("expected ResolveServiceType delegation")
-	} else if svc, found := sr.ResolveServiceType("svc.mailer"); !found || svc != `App\Mailer` {
-		t.Fatalf("ResolveServiceType = (%q, %v), want App\\Mailer", svc, found)
-	}
+	assertFallbackResolverViewHooks(t, resolver)
+	assertFallbackPrimaryLookups(t, resolver)
+	assertFallbackSecondaryLookups(t, resolver)
 
 	// Zero-allocation check for resolveMethodView on primary hit.
 	allocs := testing.AllocsPerRun(100, func() {
@@ -125,10 +88,60 @@ function primary_fn(int $x): int { return $x; }
 
 	// Nil primary/fallback return the non-nil counterpart directly.
 	var nilProject *ProjectIndex
-	if got := NewFallbackSymbolResolver(nilProject, fallback); got != fallback {
+	if NewFallbackSymbolResolver(nilProject, fallback) != fallback {
 		t.Fatalf("expected nil primary to return fallback directly")
 	}
-	if got := NewFallbackSymbolResolver(project, nil); got != project {
+	if NewFallbackSymbolResolver(project, nil) != project {
 		t.Fatalf("expected nil fallback to return primary directly")
+	}
+}
+
+func assertFallbackResolverViewHooks(t *testing.T, resolver SymbolResolver) {
+	t.Helper()
+	// Verify internal view hooks are preserved on the wrapped resolver.
+	if _, ok := resolver.(methodViewResolver); !ok {
+		t.Fatalf("expected wrapped resolver to implement methodViewResolver")
+	}
+	if _, ok := resolver.(functionViewResolver); !ok {
+		t.Fatalf("expected wrapped resolver to implement functionViewResolver")
+	}
+	if _, ok := resolver.(methodReferenceParamResolver); !ok {
+		t.Fatalf("expected wrapped resolver to implement methodReferenceParamResolver")
+	}
+	if _, ok := resolver.(methodsDeclaredRanger); !ok {
+		t.Fatalf("expected wrapped resolver to implement methodsDeclaredRanger")
+	}
+}
+
+func assertFallbackPrimaryLookups(t *testing.T, resolver SymbolResolver) {
+	t.Helper()
+	// Primary lookups succeed via view hooks.
+	if m, ok := resolveMethodView(resolver, "PrimaryClass", "greet"); !ok || m.Name != "greet" {
+		t.Fatalf("resolveMethodView primary = (%+v, %v), want greet", m, ok)
+	}
+	if m, ok := resolveOwnMethodView(resolver, "PrimaryClass", "greet"); !ok || m.Name != "greet" {
+		t.Fatalf("resolveOwnMethodView primary = (%+v, %v), want greet", m, ok)
+	}
+	if fn, ok := resolveFunctionView(resolver, "primary_fn"); !ok || fn.Name != "primary_fn" {
+		t.Fatalf("resolveFunctionView primary = (%+v, %v), want primary_fn", fn, ok)
+	}
+	if params, ok := resolveMethodReferenceParams(resolver, "PrimaryClass", "greet"); !ok || len(params) != 1 || !params[0].IsByRef {
+		t.Fatalf("resolveMethodReferenceParams primary = (%+v, %v), want 1 by-ref param", params, ok)
+	}
+}
+
+func assertFallbackSecondaryLookups(t *testing.T, resolver SymbolResolver) {
+	t.Helper()
+	// Fallback lookups succeed when primary misses.
+	if m, ok := resolveMethodView(resolver, "FallbackClass", "run"); !ok || m.Name != "run" {
+		t.Fatalf("resolveMethodView fallback = (%+v, %v), want run", m, ok)
+	}
+	if fn, ok := resolveFunctionView(resolver, "fallback_fn"); !ok || fn.Name != "fallback_fn" {
+		t.Fatalf("resolveFunctionView fallback = (%+v, %v), want fallback_fn", fn, ok)
+	}
+	if sr, ok := resolver.(interface{ ResolveServiceType(string) (string, bool) }); !ok {
+		t.Fatalf("expected ResolveServiceType delegation")
+	} else if svc, found := sr.ResolveServiceType("svc.mailer"); !found || svc != `App\Mailer` {
+		t.Fatalf("ResolveServiceType = (%q, %v), want App\\Mailer", svc, found)
 	}
 }

@@ -115,26 +115,27 @@ func (idx *ProjectIndex) indexDefineCallsInStmt(filename string, node ast.Node) 
 	case *ast.FunctionCallNode, *ast.FunctionCall, *ast.BinaryExpr:
 		idx.indexDefineCallsInExpr(filename, n)
 	case *ast.BlockNode:
-		for _, stmt := range n.Statements {
-			idx.indexDefineCallsInStmt(filename, stmt)
-		}
+		idx.indexDefineCallsInStmts(filename, n.Statements)
 	case *ast.IfNode:
-		for _, stmt := range n.Body {
-			idx.indexDefineCallsInStmt(filename, stmt)
+		idx.indexDefineCallsInIf(filename, n)
+	}
+}
+
+func (idx *ProjectIndex) indexDefineCallsInStmts(filename string, stmts []ast.Node) {
+	for _, stmt := range stmts {
+		idx.indexDefineCallsInStmt(filename, stmt)
+	}
+}
+
+func (idx *ProjectIndex) indexDefineCallsInIf(filename string, n *ast.IfNode) {
+	idx.indexDefineCallsInStmts(filename, n.Body)
+	for _, elif := range n.ElseIfs {
+		if elif != nil {
+			idx.indexDefineCallsInStmts(filename, elif.Body)
 		}
-		for _, elif := range n.ElseIfs {
-			if elif == nil {
-				continue
-			}
-			for _, stmt := range elif.Body {
-				idx.indexDefineCallsInStmt(filename, stmt)
-			}
-		}
-		if n.Else != nil {
-			for _, stmt := range n.Else.Body {
-				idx.indexDefineCallsInStmt(filename, stmt)
-			}
-		}
+	}
+	if n.Else != nil {
+		idx.indexDefineCallsInStmts(filename, n.Else.Body)
 	}
 }
 
@@ -755,79 +756,107 @@ func paramsFromNodes(nodes []ast.Node, ft FileTypeContext) []ResolvedParam {
 }
 
 func paramsFromNodesWithPHPDoc(nodes []ast.Node, doc *ast.PHPDocNode, ft FileTypeContext, templates map[string]struct{}, aliases map[string]string, isMethod bool) []ResolvedParam {
-	var callableTemplates map[string]struct{}
-	if doc != nil {
-		for _, template := range doc.Templates {
-			if callableTemplates == nil {
-				callableTemplates = make(map[string]struct{}, len(doc.Templates))
-			}
-			name := asciiLowerIdent(template.Name)
-			callableTemplates[name] = struct{}{}
-		}
-	}
+	callableTemplates := collectCallableTemplateNames(doc)
 	params := make([]ResolvedParam, 0, len(nodes))
 	for _, node := range nodes {
 		param, ok := node.(*ast.ParamNode)
 		if !ok {
 			continue
 		}
-		typ := nativeTypeDNF(param.TypeHint, ft)
-		native := typ
-		if param.PHPDoc != nil && param.PHPDoc.VarType != "" {
-			typ = param.PHPDoc.VarType
-		}
-		if doc != nil {
-			if documented := doc.GetParamTypeFromPHPDoc(param.Name); documented != "" {
-				typ = documentedParamTypePreservingNativeNull(native, documented)
-			}
-		}
-		typ = expandPHPDocTypeAliases(typ, aliases)
-		callableReturn := normalizeTemplateAwareType(rawCallableReturnType(typ), ft, templates)
-		callableContract := normalizedCallableContract(typ, ft, templates)
-		allowNestedTemplateBinding := isMethod && hasNestedIterableValueTemplate(typ, native, callableTemplates)
-		typeTemplates := templates
-		if allowNestedTemplateBinding {
-			typeTemplates = copyTemplateNameSet(templates)
-			for template := range callableTemplates {
-				if typeTemplates == nil {
-					typeTemplates = make(map[string]struct{}, len(callableTemplates))
-				}
-				typeTemplates[template] = struct{}{}
-			}
-		}
-		// Preserve composite types when their templates are available to call-site
-		// inference; otherwise keep declaration-local templates conservative.
-		if phpDocUsesTemplate(typ, callableTemplates) && !isKnownTemplateName(typ, templates) && !isKnownTemplateName(typ, callableTemplates) && !isClassStringOfKnownTemplate(typ, templates, callableTemplates) && !phpDocUsesTemplate(typ, templates) && !allowNestedTemplateBinding {
-			typ = "mixed"
-		}
-		effective := documentedParamTypePreservingNativeNull(native, normalizeTemplateAwareType(typ, ft, typeTemplates))
-		var contract string
-		if isMethod {
-			contract = "mixed"
-			if native != "" {
-				contract = TypeFromAST(param.TypeHint, ft).dnfString()
-				// An absolute name can lose its leading separator in a DNF round trip.
-				if typ == native && strings.Contains(ast.TypeText(param.TypeHint), `\`) {
-					effective = contract
-				}
-				if isNullLiteral(param.DefaultValue) && contract != "mixed" && !ParseType(contract).hasBuiltin("null") {
-					contract += "|null"
-				}
-			}
-		}
-		params = append(params, ResolvedParam{
-			NativeType:         contract,
-			CallableReturnType: callableReturn,
-			CallableSignature:  callableContract,
-			Name:               param.Name,
-			Type:               effective,
-			HasDefault:         param.DefaultValue != nil,
-			IsVariadic:         param.IsVariadic,
-			IsByRef:            param.IsByRef,
-			IsOut:              param.IsByRef,
-		})
+		params = append(params, resolveParamFromNode(param, doc, ft, templates, callableTemplates, aliases, isMethod))
 	}
 	return params
+}
+
+func collectCallableTemplateNames(doc *ast.PHPDocNode) map[string]struct{} {
+	if doc == nil || len(doc.Templates) == 0 {
+		return nil
+	}
+	out := make(map[string]struct{}, len(doc.Templates))
+	for _, template := range doc.Templates {
+		out[asciiLowerIdent(template.Name)] = struct{}{}
+	}
+	return out
+}
+
+func mergeTemplateNameSets(base, extra map[string]struct{}) map[string]struct{} {
+	merged := copyTemplateNameSet(base)
+	if len(extra) == 0 {
+		return merged
+	}
+	if merged == nil {
+		merged = make(map[string]struct{}, len(extra))
+	}
+	for template := range extra {
+		merged[template] = struct{}{}
+	}
+	return merged
+}
+
+func shouldEraseCallableTemplateType(typ string, templates, callableTemplates map[string]struct{}, allowNested bool) bool {
+	return phpDocUsesTemplate(typ, callableTemplates) &&
+		!isKnownTemplateName(typ, templates) &&
+		!isKnownTemplateName(typ, callableTemplates) &&
+		!isClassStringOfKnownTemplate(typ, templates, callableTemplates) &&
+		!phpDocUsesTemplate(typ, templates) &&
+		!allowNested
+}
+
+func resolveMethodParamContract(param *ast.ParamNode, typ, native, effective string, ft FileTypeContext) (string, string) {
+	if native == "" {
+		return "mixed", effective
+	}
+	contract := TypeFromAST(param.TypeHint, ft).dnfString()
+	// An absolute name can lose its leading separator in a DNF round trip.
+	if typ == native && strings.Contains(ast.TypeText(param.TypeHint), `\`) {
+		effective = contract
+	}
+	if isNullLiteral(param.DefaultValue) && contract != "mixed" && !ParseType(contract).hasBuiltin("null") {
+		contract += "|null"
+	}
+	return contract, effective
+}
+
+func resolveParamFromNode(param *ast.ParamNode, doc *ast.PHPDocNode, ft FileTypeContext, templates, callableTemplates map[string]struct{}, aliases map[string]string, isMethod bool) ResolvedParam {
+	typ := nativeTypeDNF(param.TypeHint, ft)
+	native := typ
+	if param.PHPDoc != nil && param.PHPDoc.VarType != "" {
+		typ = param.PHPDoc.VarType
+	}
+	if doc != nil {
+		if documented := doc.GetParamTypeFromPHPDoc(param.Name); documented != "" {
+			typ = documentedParamTypePreservingNativeNull(native, documented)
+		}
+	}
+	typ = expandPHPDocTypeAliases(typ, aliases)
+	callableReturn := normalizeTemplateAwareType(rawCallableReturnType(typ), ft, templates)
+	callableContract := normalizedCallableContract(typ, ft, templates)
+	allowNestedTemplateBinding := isMethod && hasNestedIterableValueTemplate(typ, native, callableTemplates)
+	typeTemplates := templates
+	if allowNestedTemplateBinding {
+		typeTemplates = mergeTemplateNameSets(templates, callableTemplates)
+	}
+	// Preserve composite types when their templates are available to call-site
+	// inference; otherwise keep declaration-local templates conservative.
+	if shouldEraseCallableTemplateType(typ, templates, callableTemplates, allowNestedTemplateBinding) {
+		typ = "mixed"
+	}
+	effective := documentedParamTypePreservingNativeNull(native, normalizeTemplateAwareType(typ, ft, typeTemplates))
+	var contract string
+	if isMethod {
+		contract, effective = resolveMethodParamContract(param, typ, native, effective, ft)
+	}
+	return ResolvedParam{
+		NativeType:         contract,
+		CallableReturnType: callableReturn,
+		CallableSignature:  callableContract,
+		Name:               param.Name,
+		Type:               effective,
+		HasDefault:         param.DefaultValue != nil,
+		IsVariadic:         param.IsVariadic,
+		IsByRef:            param.IsByRef,
+		IsOut:              param.IsByRef,
+	}
 }
 
 func hasNestedIterableValueTemplate(documented, native string, templates map[string]struct{}) bool {

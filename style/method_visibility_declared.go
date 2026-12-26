@@ -68,72 +68,28 @@ func codeOnlyLine(line string, commentState *helper.CommentState) string {
 // codeOnlyLineInto returns a transient view backed by *scratch when masking is
 // needed; callers must not retain the returned string past the next call.
 func codeOnlyLineInto(line string, commentState *helper.CommentState, scratch *[]byte) string {
-	if helper.HandleHeredocEnd(line, commentState) {
-		return ""
-	}
-	if commentState.InHeredoc {
-		return ""
-	}
-	if commentState.InBlockComment {
-		if strings.Index(line, "*/") < 0 {
-			return ""
-		}
-	} else {
-		if strings.IndexAny(line, "'\"/#<") < 0 {
-			return line
-		}
-		k := 0
-		for k < len(line) && (line[k] == ' ' || line[k] == '\t') {
-			k++
-		}
-		if k < len(line) && (line[k] == '#' || (k+1 < len(line) && line[k] == '/' && line[k+1] == '/')) {
-			return ""
-		}
+	if fast, ok := fastCodeOnlyLine(line, commentState); ok {
+		return fast
 	}
 
 	var quoteState helper.QuoteState
 	out := append((*scratch)[:0], line...)
 	for j := 0; j < len(line); {
 		if commentState.InBlockComment {
-			out[j] = ' '
-			next := helper.HandleBlockComment(line, j, commentState)
-			for k := j + 1; k < next && k < len(out); k++ {
-				out[k] = ' '
-			}
-			j = next
+			j = maskCodeOnlyBlockComment(line, j, commentState, out)
 			continue
 		}
-
 		if !quoteState.InSingle && !quoteState.InDouble {
-			if j+1 < len(line) && line[j] == '/' && line[j+1] == '/' {
-				blankBytes(out, j, len(out))
+			next, stop, handled := maskCodeOnlyUnquoted(line, j, commentState, out)
+			if stop {
 				break
 			}
-			if line[j] == '#' {
-				blankBytes(out, j, len(out))
-				break
-			}
-			if next := helper.HandleBlockComment(line, j, commentState); next != j {
-				blankBytes(out, j, next)
+			if handled {
 				j = next
 				continue
 			}
-			if next := helper.HandleHeredocStart(line, j, commentState); next != j {
-				blankBytes(out, j, len(out))
-				break
-			}
 		}
-
-		if quoteState.InSingle || quoteState.InDouble {
-			out[j] = ' '
-		}
-		next := helper.HandleQuotes(line, j, &quoteState)
-		if next != j {
-			blankBytes(out, j, next)
-			j = next
-			continue
-		}
-		j++
+		j = maskCodeOnlyQuotedOrAdvance(line, j, &quoteState, out)
 	}
 
 	*scratch = out
@@ -141,6 +97,56 @@ func codeOnlyLineInto(line string, commentState *helper.CommentState, scratch *[
 		return ""
 	}
 	return unsafe.String(unsafe.SliceData(out), len(out))
+}
+
+func fastCodeOnlyLine(line string, commentState *helper.CommentState) (string, bool) {
+	if helper.HandleHeredocEnd(line, commentState) || commentState.InHeredoc {
+		return "", true
+	}
+	if commentState.InBlockComment {
+		return "", !strings.Contains(line, "*/")
+	}
+	if strings.IndexAny(line, "'\"/#<") < 0 {
+		return line, true
+	}
+	if isFullLineSingleLineComment(line) {
+		return "", true
+	}
+	return "", false
+}
+
+func maskCodeOnlyBlockComment(line string, j int, commentState *helper.CommentState, out []byte) int {
+	out[j] = ' '
+	next := helper.HandleBlockComment(line, j, commentState)
+	blankBytes(out, j+1, next)
+	return next
+}
+
+func maskCodeOnlyUnquoted(line string, j int, commentState *helper.CommentState, out []byte) (int, bool, bool) {
+	if line[j] == '#' || (j+1 < len(line) && line[j] == '/' && line[j+1] == '/') {
+		blankBytes(out, j, len(out))
+		return j, true, true
+	}
+	if next := helper.HandleBlockComment(line, j, commentState); next != j {
+		blankBytes(out, j, next)
+		return next, false, true
+	}
+	if next := helper.HandleHeredocStart(line, j, commentState); next != j {
+		blankBytes(out, j, len(out))
+		return j, true, true
+	}
+	return j, false, false
+}
+
+func maskCodeOnlyQuotedOrAdvance(line string, j int, quoteState *helper.QuoteState, out []byte) int {
+	if quoteState.InSingle || quoteState.InDouble {
+		out[j] = ' '
+	}
+	if next := helper.HandleQuotes(line, j, quoteState); next != j {
+		blankBytes(out, j, next)
+		return next
+	}
+	return j + 1
 }
 
 func blankBytes(out []byte, start int, end int) {

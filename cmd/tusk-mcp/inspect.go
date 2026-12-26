@@ -24,57 +24,82 @@ type symbol struct {
 	Line      int    `json:"line"`
 }
 
+type symbolCollector struct {
+	ctx       context.Context
+	query     string
+	items     []symbol
+	enclosing []symbol
+}
+
+func isSymbolKind(k syntax.Kind) bool {
+	switch k {
+	case syntax.KindNamespaceDecl, syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindEnumDecl, syntax.KindTraitDecl, syntax.KindFunctionDecl, syntax.KindMethodDecl:
+		return true
+	}
+	return false
+}
+
+func nodeSymbolName(n *syntax.RedNode) string {
+	var name string
+	n.ForEachChild(func(c *syntax.RedNode) bool {
+		if syntax.IsNameKind(c.Kind()) {
+			name = syntax.NameText(c)
+			return false
+		}
+		return true
+	})
+	return name
+}
+
+func symbolEntry(n *syntax.RedNode, name string, enclosing []symbol) symbol {
+	pos := n.Pos()
+	entry := symbol{Kind: n.Kind().String(), Name: clip(name, 256), Start: pos.Offset, End: n.Span().End, Line: pos.Line}
+	if len(enclosing) == 0 {
+		return entry
+	}
+	parent := enclosing[len(enclosing)-1]
+	entry.Container = parent.Name
+	if n.Kind() == syntax.KindFunctionDecl {
+		switch parent.Kind {
+		case "ClassDecl", "InterfaceDecl", "TraitDecl", "EnumDecl":
+			entry.Kind = "MethodDecl"
+		}
+	}
+	return entry
+}
+
+func (c *symbolCollector) visit(n *syntax.RedNode) bool {
+	if c.ctx.Err() != nil {
+		return false
+	}
+	if !isSymbolKind(n.Kind()) {
+		return true
+	}
+	name := nodeSymbolName(n)
+	// Walk reuses its red wrapper. Keep only value copies for open scopes.
+	for len(c.enclosing) > 0 && c.enclosing[len(c.enclosing)-1].End <= n.Offset {
+		c.enclosing = c.enclosing[:len(c.enclosing)-1]
+	}
+	entry := symbolEntry(n, name, c.enclosing)
+	c.enclosing = append(c.enclosing, entry)
+	if name != "" && strings.Contains(strings.ToLower(name), c.query) {
+		c.items = append(c.items, entry)
+	}
+	return true
+}
+
 func (w workspace) symbols(ctx context.Context, in symbolInput) (list[symbol], error) {
 	src, err := w.read(in.Input)
 	if err != nil {
 		return list[symbol]{}, err
 	}
 	doc := syntax.ParseDocument(src)
-	var items, enclosing []symbol
-	query := strings.ToLower(in.Query)
-	syntax.Walk(doc.Root(), func(n *syntax.RedNode) bool {
-		if ctx.Err() != nil {
-			return false
-		}
-		switch n.Kind() {
-		case syntax.KindNamespaceDecl, syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindEnumDecl, syntax.KindTraitDecl, syntax.KindFunctionDecl, syntax.KindMethodDecl:
-		default:
-			return true
-		}
-		var name string
-		n.ForEachChild(func(c *syntax.RedNode) bool {
-			if syntax.IsNameKind(c.Kind()) {
-				name = syntax.NameText(c)
-				return false
-			}
-			return true
-		})
-		// Walk reuses its red wrapper. Keep only value copies for open scopes.
-		for len(enclosing) > 0 && enclosing[len(enclosing)-1].End <= n.Offset {
-			enclosing = enclosing[:len(enclosing)-1]
-		}
-		pos := n.Pos()
-		entry := symbol{Kind: n.Kind().String(), Name: clip(name, 256), Start: pos.Offset, End: n.Span().End, Line: pos.Line}
-		if len(enclosing) > 0 {
-			parent := enclosing[len(enclosing)-1]
-			entry.Container = parent.Name
-			if n.Kind() == syntax.KindFunctionDecl {
-				switch parent.Kind {
-				case "ClassDecl", "InterfaceDecl", "TraitDecl", "EnumDecl":
-					entry.Kind = "MethodDecl"
-				}
-			}
-		}
-		enclosing = append(enclosing, entry)
-		if name != "" && strings.Contains(strings.ToLower(name), query) {
-			items = append(items, entry)
-		}
-		return true
-	})
+	c := symbolCollector{ctx: ctx, query: strings.ToLower(in.Query)}
+	syntax.Walk(doc.Root(), c.visit)
 	if ctx.Err() != nil {
 		return list[symbol]{}, ctx.Err()
 	}
-	return page(items, in.Page)
+	return page(c.items, in.Page)
 }
 
 type functionInput struct {

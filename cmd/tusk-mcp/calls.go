@@ -36,6 +36,66 @@ func callable(u analyse.NameUse) bool {
 	return u.Resolved != "" && (u.Kind == "function" || u.Kind == "method" && u.Owner != "" && !strings.HasPrefix(u.Written, "$"))
 }
 
+type callScope struct {
+	name string
+	end  int
+}
+
+type callCollector struct {
+	byEnd map[int]analyse.NameUse
+	stack []callScope
+	sites []callSite
+}
+
+func (c *callCollector) visit(n *syntax.RedNode) bool {
+	c.popEnded(n.Offset)
+	switch n.Kind() {
+	case syntax.KindClosureExpr, syntax.KindArrowFunctionExpr, syntax.KindAnonymousClass:
+		// Deferred code has no reliable named caller.
+		return false
+	case syntax.KindFunctionDecl, syntax.KindMethodDecl:
+		return c.enterDecl(n)
+	case syntax.KindCallExpr:
+		c.recordCall(n)
+	}
+	return true
+}
+
+func (c *callCollector) popEnded(offset int) {
+	for len(c.stack) > 0 && c.stack[len(c.stack)-1].end <= offset {
+		c.stack = c.stack[:len(c.stack)-1]
+	}
+}
+
+func (c *callCollector) enterDecl(n *syntax.RedNode) bool {
+	name := n.FirstChildOfKind(syntax.KindUnqualifiedName)
+	if name == nil {
+		return false
+	}
+	decl := c.byEnd[name.Span().End]
+	if !decl.Declaration {
+		return false
+	}
+	c.stack = append(c.stack, callScope{qualified(decl), n.Span().End})
+	return true
+}
+
+func (c *callCollector) recordCall(n *syntax.RedNode) {
+	callee := syntax.CallCallee(n)
+	if callee == nil {
+		return
+	}
+	u, ok := c.byEnd[callee.Span().End]
+	if !ok || u.Declaration || u.Span.Start < callee.Offset {
+		return
+	}
+	caller := ""
+	if len(c.stack) > 0 {
+		caller = c.stack[len(c.stack)-1].name
+	}
+	c.sites = append(c.sites, callSite{Caller: caller, Callee: qualified(u), Path: u.URI, Line: u.StartLine + 1, Start: u.Span.Start, End: u.Span.End})
+}
+
 // Join the binder's leaf spans to real call expressions. Taking a first-class
 // callable, importing a function or mentioning a symbol is not a call.
 func collectCalls(root *syntax.RedNode, uses []analyse.NameUse) []callSite {
@@ -48,49 +108,10 @@ func collectCalls(root *syntax.RedNode, uses []analyse.NameUse) []callSite {
 	if len(byEnd) == 0 {
 		return nil
 	}
-	type scope struct {
-		name string
-		end  int
-	}
-	var stack []scope
-	var sites []callSite
-	syntax.Walk(root, func(n *syntax.RedNode) bool {
-		for len(stack) > 0 && stack[len(stack)-1].end <= n.Offset {
-			stack = stack[:len(stack)-1]
-		}
-		switch n.Kind() {
-		case syntax.KindClosureExpr, syntax.KindArrowFunctionExpr, syntax.KindAnonymousClass:
-			// Deferred code has no reliable named caller.
-			return false
-		case syntax.KindFunctionDecl, syntax.KindMethodDecl:
-			name := n.FirstChildOfKind(syntax.KindUnqualifiedName)
-			if name == nil {
-				return false
-			}
-			decl := byEnd[name.Span().End]
-			if !decl.Declaration {
-				return false
-			}
-			stack = append(stack, scope{qualified(decl), n.Span().End})
-		case syntax.KindCallExpr:
-			callee := syntax.CallCallee(n)
-			if callee == nil {
-				return true
-			}
-			u, ok := byEnd[callee.Span().End]
-			if !ok || u.Declaration || u.Span.Start < callee.Offset {
-				return true
-			}
-			caller := ""
-			if len(stack) > 0 {
-				caller = stack[len(stack)-1].name
-			}
-			sites = append(sites, callSite{Caller: caller, Callee: qualified(u), Path: u.URI, Line: u.StartLine + 1, Start: u.Span.Start, End: u.Span.End})
-		}
-		return true
-	})
-	sort.Slice(sites, func(i, j int) bool { return sites[i].Start < sites[j].Start })
-	return sites
+	c := callCollector{byEnd: byEnd}
+	syntax.Walk(root, c.visit)
+	sort.Slice(c.sites, func(i, j int) bool { return c.sites[i].Start < c.sites[j].Start })
+	return c.sites
 }
 
 func (p *project) callIndex() *callGraph {
@@ -175,37 +196,49 @@ func (w workspace) impact(ctx context.Context, in impactInput) (list[affected], 
 	if err != nil {
 		return list[affected]{}, err
 	}
-	// Breadth-first order gives one shortest witness per caller and terminates
-	// on recursive cycles. File-scope calls are terminal, one per path.
-	seen := map[string]bool{key: true}
-	frontier := []string{key}
-	var hits []affected
-	for depth := 1; depth <= in.Depth && len(frontier) > 0; depth++ {
-		var next []string
-		for _, callee := range frontier {
-			if err := ctx.Err(); err != nil {
-				return list[affected]{}, err
-			}
-			for _, site := range g.incoming[callee] {
-				from := strings.ToLower(site.Caller)
-				if from == "" {
-					from = "\x00" + site.Path
-				}
-				if seen[from] {
-					continue
-				}
-				seen[from] = true
-				hits = append(hits, affected{depth, site})
-				if site.Caller != "" {
-					next = append(next, from)
-				}
-			}
-		}
-		frontier = next
+	hits, err := collectImpact(ctx, g, key, in.Depth)
+	if err != nil {
+		return list[affected]{}, err
 	}
 	result, err := page(hits, in.Page)
 	for i := range result.Items {
 		result.Items[i].callSite = result.Items[i].display()
 	}
 	return result, err
+}
+
+func collectImpact(ctx context.Context, g *callGraph, key string, maxDepth int) ([]affected, error) {
+	// Breadth-first order gives one shortest witness per caller and terminates
+	// on recursive cycles. File-scope calls are terminal, one per path.
+	seen := map[string]bool{key: true}
+	frontier := []string{key}
+	var hits []affected
+	for depth := 1; depth <= maxDepth && len(frontier) > 0; depth++ {
+		var next []string
+		for _, callee := range frontier {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			expandImpactCallee(g, callee, depth, seen, &hits, &next)
+		}
+		frontier = next
+	}
+	return hits, nil
+}
+
+func expandImpactCallee(g *callGraph, callee string, depth int, seen map[string]bool, hits *[]affected, next *[]string) {
+	for _, site := range g.incoming[callee] {
+		from := strings.ToLower(site.Caller)
+		if from == "" {
+			from = "\x00" + site.Path
+		}
+		if seen[from] {
+			continue
+		}
+		seen[from] = true
+		*hits = append(*hits, affected{depth, site})
+		if site.Caller != "" {
+			*next = append(*next, from)
+		}
+	}
 }

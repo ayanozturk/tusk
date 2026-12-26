@@ -111,6 +111,15 @@ func (idx *ProjectIndex) mergeContribution(c *ProjectFileContribution) {
 		idx.Duplicates = append(idx.Duplicates, c.duplicates...)
 	}
 
+	idx.mergeContributionClasses(c)
+	idx.mergeContributionMethods(c)
+	idx.mergeContributionProperties(c)
+	idx.mergeContributionClassConsts(c)
+	idx.mergeContributionFunctions(c)
+	idx.mergeContributionGlobalConsts(c)
+}
+
+func (idx *ProjectIndex) mergeContributionClasses(c *ProjectFileContribution) {
 	for key, class := range c.classes {
 		if _, exists := idx.Classes[key]; exists {
 			idx.collidingDefinitions[classDefinitionKey(class.Name)] = struct{}{}
@@ -127,7 +136,9 @@ func (idx *ProjectIndex) mergeContribution(c *ProjectFileContribution) {
 		}
 		idx.fileClasses[c.Filename][class.Name] = struct{}{}
 	}
+}
 
+func (idx *ProjectIndex) mergeContributionMethods(c *ProjectFileContribution) {
 	for classKey, methods := range c.methods {
 		dst := idx.Methods[classKey]
 		if dst == nil {
@@ -141,7 +152,9 @@ func (idx *ProjectIndex) mergeContribution(c *ProjectFileContribution) {
 			dst[methodKey] = method
 		}
 	}
+}
 
+func (idx *ProjectIndex) mergeContributionProperties(c *ProjectFileContribution) {
 	for classKey, properties := range c.properties {
 		dst := idx.Properties[classKey]
 		if dst == nil {
@@ -155,7 +168,9 @@ func (idx *ProjectIndex) mergeContribution(c *ProjectFileContribution) {
 			dst[propKey] = prop
 		}
 	}
+}
 
+func (idx *ProjectIndex) mergeContributionClassConsts(c *ProjectFileContribution) {
 	for classKey, constants := range c.classConsts {
 		dst := idx.ClassConsts[classKey]
 		if dst == nil {
@@ -170,26 +185,35 @@ func (idx *ProjectIndex) mergeContribution(c *ProjectFileContribution) {
 			idx.Constants[indexKey(constant.DeclaringClass+"::"+constant.Name)] = struct{}{}
 		}
 	}
+}
 
+func (idx *ProjectIndex) mergeContributionFunctions(c *ProjectFileContribution) {
 	for key, fn := range c.functions {
-		existing, exists := idx.Functions[key]
-		if exists {
+		if existing, exists := idx.Functions[key]; exists {
 			idx.collidingDefinitions[functionDefinitionKey(fn.Name)] = struct{}{}
-			if isSeededBuiltinFunction(existing) && fn.Declaration.File != "" {
-				if len(fn.Params) == 0 && len(existing.Params) > 0 {
-					fn.Params = existing.Params
-				}
-				if fn.ReturnType == "" && existing.ReturnType != "" {
-					fn.ReturnType = existing.ReturnType
-				}
-				if fn.CallableReturnType == "" && existing.CallableReturnType != "" {
-					fn.CallableReturnType = existing.CallableReturnType
-				}
-			}
+			fn = mergeSeededBuiltinFunction(existing, fn)
 		}
 		idx.Functions[key] = fn
 	}
+}
 
+func mergeSeededBuiltinFunction(existing, fn ResolvedFunction) ResolvedFunction {
+	if !isSeededBuiltinFunction(existing) || fn.Declaration.File == "" {
+		return fn
+	}
+	if len(fn.Params) == 0 && len(existing.Params) > 0 {
+		fn.Params = existing.Params
+	}
+	if fn.ReturnType == "" && existing.ReturnType != "" {
+		fn.ReturnType = existing.ReturnType
+	}
+	if fn.CallableReturnType == "" && existing.CallableReturnType != "" {
+		fn.CallableReturnType = existing.CallableReturnType
+	}
+	return fn
+}
+
+func (idx *ProjectIndex) mergeContributionGlobalConsts(c *ProjectFileContribution) {
 	for key, owner := range c.globalConstantFiles {
 		if _, exists := idx.globalConstantFiles[key]; exists {
 			idx.collidingDefinitions[globalConstantDefinitionKey(key)] = struct{}{}

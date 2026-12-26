@@ -46,10 +46,7 @@ func descendants(edges map[string][]string, roots []string) map[string]bool {
 	return seen
 }
 
-func hierarchy(idx *analyse.ProjectIndex, in searchInput) (map[string]bool, map[string]bool) {
-	if in.Extends == "" && in.Implements == "" {
-		return nil, nil
-	}
+func buildExtendsEdges(idx *analyse.ProjectIndex) map[string][]string {
 	edges := make(map[string][]string)
 	for _, c := range idx.Classes {
 		for _, base := range c.Extends {
@@ -57,6 +54,27 @@ func hierarchy(idx *analyse.ProjectIndex, in searchInput) (map[string]bool, map[
 			edges[key] = append(edges[key], searchName(c.Name))
 		}
 	}
+	return edges
+}
+
+func implementorRoots(idx *analyse.ProjectIndex, interfaces map[string]bool) []string {
+	var roots []string
+	for _, c := range idx.Classes {
+		for _, iface := range c.Implements {
+			if interfaces[searchName(iface)] {
+				roots = append(roots, searchName(c.Name))
+				break
+			}
+		}
+	}
+	return roots
+}
+
+func hierarchy(idx *analyse.ProjectIndex, in searchInput) (map[string]bool, map[string]bool) {
+	if in.Extends == "" && in.Implements == "" {
+		return nil, nil
+	}
+	edges := buildExtendsEdges(idx)
 	var children, implementors map[string]bool
 	if in.Extends != "" {
 		base := searchName(in.Extends)
@@ -65,16 +83,7 @@ func hierarchy(idx *analyse.ProjectIndex, in searchInput) (map[string]bool, map[
 	}
 	if in.Implements != "" {
 		interfaces := descendants(edges, []string{searchName(in.Implements)})
-		var roots []string
-		for _, c := range idx.Classes {
-			for _, iface := range c.Implements {
-				if interfaces[searchName(iface)] {
-					roots = append(roots, searchName(c.Name))
-					break
-				}
-			}
-		}
-		implementors = descendants(edges, roots)
+		implementors = descendants(edges, implementorRoots(idx, interfaces))
 	}
 	return children, implementors
 }
@@ -98,18 +107,17 @@ func (in searchInput) signature(params []analyse.ResolvedParam, result string) b
 	return found
 }
 
-func (w workspace) search(ctx context.Context, in searchInput) (list[searchHit], error) {
-	out := list[searchHit]{Items: []searchHit{}}
+func normalizeSearchInput(in searchInput) (searchInput, error) {
 	switch in.Kind {
 	case "", "class", "interface", "enum", "trait", "function", "method":
 	default:
-		return out, errors.New("unsupported declaration kind")
+		return in, errors.New("unsupported declaration kind")
 	}
 	if in.Limit == 0 {
 		in.Limit = 30
 	}
 	if in.Skip < 0 || in.Limit < 1 || in.Limit > 100 {
-		return out, errors.New("use nonnegative skip and limit between 1 and 100")
+		return in, errors.New("use nonnegative skip and limit between 1 and 100")
 	}
 	// Normalize inputs once before walking the declaration index. Preserve the
 	// distinction between an omitted parameter list and an empty signature.
@@ -121,6 +129,117 @@ func (w workspace) search(ctx context.Context, in searchInput) (list[searchHit],
 			types[i] = searchName(t)
 		}
 		in.ParameterTypes = types
+	}
+	return in, nil
+}
+
+type searchFilter struct {
+	in           searchInput
+	idx          *analyse.ProjectIndex
+	children     map[string]bool
+	implementors map[string]bool
+	query        string
+	hasSignature bool
+}
+
+func (f searchFilter) hasHierarchy() bool {
+	return f.children != nil || f.implementors != nil
+}
+
+func (f searchFilter) matchName(u analyse.NameUse, name string) bool {
+	if f.in.Kind != "" && f.in.Kind != u.Kind {
+		return false
+	}
+	return strings.Contains(name, f.query)
+}
+
+func (f searchFilter) matchOwner(u analyse.NameUse) bool {
+	owner := u.Resolved
+	switch u.Kind {
+	case "class", "interface", "enum", "trait":
+		if f.hasSignature {
+			return false
+		}
+	case "method":
+		if !callable(u) || (f.in.Kind == "" && !f.hasSignature && f.hasHierarchy()) {
+			return false
+		}
+		owner = u.Owner
+	case "function":
+		if f.hasHierarchy() {
+			return false
+		}
+	default:
+		return false
+	}
+	key := searchName(owner)
+	if f.children != nil && !f.children[key] {
+		return false
+	}
+	return f.implementors == nil || f.implementors[key]
+}
+
+func (f searchFilter) resolveCallable(u analyse.NameUse) ([]analyse.ResolvedParam, string, bool) {
+	var params []analyse.ResolvedParam
+	var result string
+	switch u.Kind {
+	case "method":
+		m, ok := f.idx.ResolveOwnMethod(u.Owner, u.Written)
+		if !ok || m.Declaration.File != u.URI {
+			return nil, "", false
+		}
+		params, result = m.Params, m.ReturnType
+	case "function":
+		fn, ok := f.idx.ResolveFunction(u.Resolved)
+		if !ok || fn.Declaration.File != u.URI {
+			return nil, "", false
+		}
+		params, result = fn.Params, fn.ReturnType
+	}
+	if f.hasSignature && !f.in.signature(params, result) {
+		return nil, "", false
+	}
+	return params, result, true
+}
+
+func buildSearchHit(u analyse.NameUse, params []analyse.ResolvedParam, result string) searchHit {
+	loc, _ := locations([]analyse.NameUse{u}, Page{Limit: 1})
+	hit := searchHit{location: loc.Items[0], ReturnType: clip(result, 512)}
+	if callable(u) {
+		hit.ParameterCount = new(len(params))
+		for _, param := range params[:min(16, len(params))] {
+			hit.ParameterTypes = append(hit.ParameterTypes, clip(param.Type, 256))
+		}
+	}
+	return hit
+}
+
+func (f searchFilter) collect(ctx context.Context, decls []analyse.NameUse, names []string) (list[searchHit], error) {
+	out := list[searchHit]{Items: []searchHit{}}
+	for i, u := range decls {
+		if err := ctx.Err(); err != nil {
+			return list[searchHit]{}, err
+		}
+		if !f.matchName(u, names[i]) || !f.matchOwner(u) {
+			continue
+		}
+		params, result, ok := f.resolveCallable(u)
+		if !ok {
+			continue
+		}
+		out.Total++
+		if out.Total > f.in.Skip && len(out.Items) < f.in.Limit {
+			out.Items = append(out.Items, buildSearchHit(u, params, result))
+		}
+	}
+	return out, nil
+}
+
+func (w workspace) search(ctx context.Context, in searchInput) (list[searchHit], error) {
+	out := list[searchHit]{Items: []searchHit{}}
+	in, err := normalizeSearchInput(in)
+	if err != nil {
+		return out, err
 	}
 	p := w.project
 	p.mu.Lock()
@@ -137,68 +256,13 @@ func (w workspace) search(ctx context.Context, in searchInput) (list[searchHit],
 		return out, err
 	}
 	children, implementors := hierarchy(idx, in)
-	query := searchName(in.Query)
-	signature := in.ParameterTypes != nil || in.ParameterType != "" || in.ReturnType != ""
-	for i, u := range p.declarations {
-		if err := ctx.Err(); err != nil {
-			return list[searchHit]{}, err
-		}
-		if in.Kind != "" && in.Kind != u.Kind || !strings.Contains(p.names[i], query) {
-			continue
-		}
-		owner := u.Resolved
-		switch u.Kind {
-		case "class", "interface", "enum", "trait":
-			if signature {
-				continue
-			}
-		case "method":
-			if !callable(u) || in.Kind == "" && !signature && (children != nil || implementors != nil) {
-				continue
-			}
-			owner = u.Owner
-		case "function":
-			if children != nil || implementors != nil {
-				continue
-			}
-		default:
-			continue
-		}
-		if children != nil && !children[searchName(owner)] || implementors != nil && !implementors[searchName(owner)] {
-			continue
-		}
-		var params []analyse.ResolvedParam
-		var result string
-		switch u.Kind {
-		case "method":
-			m, ok := idx.ResolveOwnMethod(u.Owner, u.Written)
-			if !ok || m.Declaration.File != u.URI {
-				continue
-			}
-			params, result = m.Params, m.ReturnType
-		case "function":
-			f, ok := idx.ResolveFunction(u.Resolved)
-			if !ok || f.Declaration.File != u.URI {
-				continue
-			}
-			params, result = f.Params, f.ReturnType
-		}
-		if signature && !in.signature(params, result) {
-			continue
-		}
-		out.Total++
-		if out.Total <= in.Skip || len(out.Items) >= in.Limit {
-			continue
-		}
-		loc, _ := locations([]analyse.NameUse{u}, Page{Limit: 1})
-		hit := searchHit{location: loc.Items[0], ReturnType: clip(result, 512)}
-		if callable(u) {
-			hit.ParameterCount = new(len(params))
-			for _, param := range params[:min(16, len(params))] {
-				hit.ParameterTypes = append(hit.ParameterTypes, clip(param.Type, 256))
-			}
-		}
-		out.Items = append(out.Items, hit)
+	f := searchFilter{
+		in:           in,
+		idx:          idx,
+		children:     children,
+		implementors: implementors,
+		query:        searchName(in.Query),
+		hasSignature: in.ParameterTypes != nil || in.ParameterType != "" || in.ReturnType != "",
 	}
-	return out, nil
+	return f.collect(ctx, p.declarations, p.names)
 }

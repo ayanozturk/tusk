@@ -14,37 +14,31 @@ type topLevelChild struct {
 	offset int
 }
 
-// LowerFileForIndex lowers KindFile children for declaration-tier project
-// indexing, skipping top-level return statements (e.g. large static data
-// arrays like Symfony Intl locale tables) that ProjectIndex does not inspect.
-func LowerFileForIndex(root *RedNode, file *File) []ast.Node {
-	if root == nil {
-		return nil
-	}
-	if root.Kind() != KindFile {
-		if root.Kind() == KindReturnStmt {
-			return nil
-		}
-		nodes, _ := lowerTopLevel(root, file)
-		return nodes
-	}
+func collectTopLevelChildren(root *RedNode, skipReturn bool) []topLevelChild {
 	var children []topLevelChild
 	off := root.Offset
 	for _, green := range root.Green.children {
 		if green == nil {
 			continue
 		}
-		if green.Kind() != KindToken && green.Kind() != KindReturnStmt {
+		k := green.Kind()
+		if k != KindToken && (!skipReturn || k != KindReturnStmt) {
 			children = append(children, topLevelChild{green: green, offset: off})
 		}
 		off += green.width
 	}
-	if len(children) == 0 {
-		return nil
-	}
+	return children
+}
+
+func lowerTopLevelChildren(root *RedNode, file *File, children []topLevelChild, stubStaticReturn bool) []ast.Node {
 	var out []ast.Node
 	for i := 0; i < len(children); i++ {
 		ch := children[i]
+		if stubStaticReturn && ch.green.Kind() == KindReturnStmt && isPureStaticReturnStmtGreen(ch.green) {
+			pos, end := nodePosGreen(file, ch.green, ch.offset)
+			out = append(out, &ast.ReturnNode{Pos: pos, EndPos: end})
+			continue
+		}
 		if ch.green.Kind() == KindNamespaceDecl {
 			ns, consumed := lowerNamespaceAt(file, ch, children, i)
 			if ns != nil {
@@ -59,6 +53,60 @@ func LowerFileForIndex(root *RedNode, file *File) []ast.Node {
 		})
 	}
 	return out
+}
+
+// LowerFileForIndex lowers KindFile children for declaration-tier project
+// indexing, skipping top-level return statements (e.g. large static data
+// arrays like Symfony Intl locale tables) that ProjectIndex does not inspect.
+func LowerFileForIndex(root *RedNode, file *File) []ast.Node {
+	if root == nil {
+		return nil
+	}
+	if root.Kind() != KindFile {
+		if root.Kind() == KindReturnStmt {
+			return nil
+		}
+		nodes, _ := lowerTopLevel(root, file)
+		return nodes
+	}
+	children := collectTopLevelChildren(root, true)
+	if len(children) == 0 {
+		return nil
+	}
+	return lowerTopLevelChildren(root, file, children, false)
+}
+
+func isPureStaticUnaryGreen(u *GreenNode) bool {
+	for _, uch := range u.children {
+		if uch == nil || uch.Kind() == KindToken || uch.Kind() == KindLiteralExpr {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func isPureStaticArrayElementGreen(elem *GreenNode) bool {
+	for _, ech := range elem.children {
+		if ech == nil {
+			continue
+		}
+		switch ech.Kind() {
+		case KindToken, KindLiteralExpr:
+			continue
+		case KindUnaryExpr:
+			if !isPureStaticUnaryGreen(ech) {
+				return false
+			}
+		case KindArrayExpr:
+			if !isPureStaticArrayGreen(ech) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // isPureStaticArrayGreen reports whether g is a KindArrayExpr containing only
@@ -76,27 +124,8 @@ func isPureStaticArrayGreen(g *GreenNode) bool {
 		case KindToken:
 			continue
 		case KindArrayElement:
-			for _, ech := range ch.children {
-				if ech == nil {
-					continue
-				}
-				switch ech.Kind() {
-				case KindToken, KindLiteralExpr:
-					continue
-				case KindUnaryExpr:
-					for _, uch := range ech.children {
-						if uch == nil || uch.Kind() == KindToken || uch.Kind() == KindLiteralExpr {
-							continue
-						}
-						return false
-					}
-				case KindArrayExpr:
-					if !isPureStaticArrayGreen(ech) {
-						return false
-					}
-				default:
-					return false
-				}
+			if !isPureStaticArrayElementGreen(ch) {
+				return false
 			}
 		default:
 			return false
@@ -137,42 +166,11 @@ func LowerFileForAnalysis(root *RedNode, file *File) []ast.Node {
 		nodes, _ := lowerTopLevel(root, file)
 		return nodes
 	}
-	var children []topLevelChild
-	off := root.Offset
-	for _, green := range root.Green.children {
-		if green == nil {
-			continue
-		}
-		if green.Kind() != KindToken {
-			children = append(children, topLevelChild{green: green, offset: off})
-		}
-		off += green.width
-	}
+	children := collectTopLevelChildren(root, false)
 	if len(children) == 0 {
 		return nil
 	}
-	var out []ast.Node
-	for i := 0; i < len(children); i++ {
-		ch := children[i]
-		if ch.green.Kind() == KindReturnStmt && isPureStaticReturnStmtGreen(ch.green) {
-			pos, end := nodePosGreen(file, ch.green, ch.offset)
-			out = append(out, &ast.ReturnNode{Pos: pos, EndPos: end})
-			continue
-		}
-		if ch.green.Kind() == KindNamespaceDecl {
-			ns, consumed := lowerNamespaceAt(file, ch, children, i)
-			if ns != nil {
-				out = append(out, ns)
-			}
-			i += consumed
-			continue
-		}
-		withPooledRed(file, root, ch.green, ch.offset, func(c *RedNode) {
-			nodes, _ := lowerTopLevel(c, file)
-			out = append(out, nodes...)
-		})
-	}
-	return out
+	return lowerTopLevelChildren(root, file, children, true)
 }
 
 // File lowers KindFile children to top-level classic AST nodes.

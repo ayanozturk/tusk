@@ -107,10 +107,8 @@ func (d *Document) Edit(span Span, replacement []byte) (*Document, error) {
 	return newDocument(parseCompact(src)), nil
 }
 
-// Re-enter the same grammar production used by parseFunctionDecl. Limit
-// descent to declaration containers so the opening brace starts in PHP mode.
-func (d *Document) reparseBody(span Span, src []byte) *GreenNode {
-	n := d.Root()
+func findReparseableBody(root *RedNode, span Span) *RedNode {
+	n := root
 	for n != nil && n.Kind() != KindFunctionDecl {
 		switch n.Kind() {
 		case KindFile, KindNamespaceDecl, KindStatementList, KindClassDecl, KindTraitDecl, KindEnumDecl, KindMemberList:
@@ -134,31 +132,28 @@ func (d *Document) reparseBody(span Span, src []byte) *GreenNode {
 	if span.Start < start+parts[0].width || span.End > end-1 {
 		return nil
 	}
-	chunk := src[start : end+(len(src)-len(d.result.File.Source))]
-	p := NewParser(chunk)
-	if !closedBody(p.tokens) {
-		return nil
-	}
-	g := p.parseStatementList()
-	if len(p.diags) != 0 || p.i != len(p.tokens)-1 || g.width != len(chunk) {
-		return nil
-	}
+	return body
+}
 
-	// Rebuild only the ancestor path. Identical interned children can occur at
-	// different positions, so choose by offset, never by green identity alone.
+func replaceChildAt(parent *RedNode, target *RedNode, replacement *GreenNode) ([]*GreenNode, bool) {
+	children := append([]*GreenNode(nil), parent.Green.children...)
+	off := parent.Offset
+	for i, c := range children {
+		if off == target.Offset && c == target.Green {
+			children[i] = replacement
+			return children, true
+		}
+		off += c.Width()
+	}
+	return nil, false
+}
+
+// Rebuild only the ancestor path. Identical interned children can occur at
+// different positions, so choose by offset, never by green identity alone.
+func rebuildAncestorPath(body *RedNode, g *GreenNode) *GreenNode {
 	for cur := body; cur.Parent != nil; cur = cur.Parent {
 		parent := cur.Parent
-		children := append([]*GreenNode(nil), parent.Green.children...)
-		off := parent.Offset
-		replaced := false
-		for i, c := range children {
-			if off == cur.Offset && c == cur.Green {
-				children[i] = g
-				replaced = true
-				break
-			}
-			off += c.Width()
-		}
+		children, replaced := replaceChildAt(parent, cur, g)
 		if !replaced {
 			return nil
 		}
@@ -171,7 +166,28 @@ func (d *Document) reparseBody(span Span, src []byte) *GreenNode {
 		ancestor.contentEndRel = ancestor.width
 		g = &ancestor
 	}
-	if g.width != len(src) {
+	return g
+}
+
+// Re-enter the same grammar production used by parseFunctionDecl. Limit
+// descent to declaration containers so the opening brace starts in PHP mode.
+func (d *Document) reparseBody(span Span, src []byte) *GreenNode {
+	body := findReparseableBody(d.Root(), span)
+	if body == nil {
+		return nil
+	}
+	start, end := body.Offset, body.Span().End
+	chunk := src[start : end+(len(src)-len(d.result.File.Source))]
+	p := NewParser(chunk)
+	if !closedBody(p.tokens) {
+		return nil
+	}
+	g := p.parseStatementList()
+	if len(p.diags) != 0 || p.i != len(p.tokens)-1 || g.width != len(chunk) {
+		return nil
+	}
+	g = rebuildAncestorPath(body, g)
+	if g == nil || g.width != len(src) {
 		return nil
 	}
 	return g
