@@ -253,21 +253,38 @@ func normalizeTypeExpressionWithContext(raw string, ctx FileTypeContext) string 
 		}
 		return "callable"
 	}
-	if instance, ok := parseGenericTypeFromString(raw); ok && strings.EqualFold(strings.TrimPrefix(instance.ClassName, `\`), "value-of") && len(instance.TypeArguments) == 1 {
-		if projected, supported := projectArrayShapeValueTypes(instance.TypeArguments[0], ctx, nil); supported {
-			return projected
+	if strings.IndexByte(raw, '<') >= 0 {
+		if instance, ok := parseGenericTypeFromString(raw); ok {
+			base := asciiLowerIdent(strings.TrimPrefix(strings.TrimSpace(instance.ClassName), `\`))
+			if len(instance.TypeArguments) == 1 {
+				switch base {
+				case "value-of":
+					if projected, supported := projectArrayShapeValueTypes(instance.TypeArguments[0], ctx, nil); supported {
+						return projected
+					}
+					// Keep unsupported value projections conservative. Treating the
+					// projection syntax as a class name would create false mismatches.
+					return "mixed"
+				case "key-of":
+					if projected, ok := resolvePHPDocKeyValueProjection(raw, ctx); ok {
+						return projected
+					}
+					return "mixed"
+				}
+			}
+			if (base == "int-mask" || base == "int-mask-of") && len(instance.TypeArguments) >= 1 {
+				return "int"
+			}
+			name := normalizeTypeExpressionWithContext(instance.ClassName, ctx)
+			args := make([]string, len(instance.TypeArguments))
+			for idx, argument := range instance.TypeArguments {
+				args[idx] = normalizeTypeExpressionWithContext(argument, ctx)
+			}
+			return name + "<" + strings.Join(args, ", ") + ">"
 		}
-		// Keep unsupported value projections conservative. Treating the
-		// projection syntax as a class name would create false mismatches.
-		return "mixed"
 	}
-	if instance, ok := parseGenericTypeFromString(raw); ok {
-		name := normalizeTypeExpressionWithContext(instance.ClassName, ctx)
-		args := make([]string, len(instance.TypeArguments))
-		for idx, argument := range instance.TypeArguments {
-			args[idx] = normalizeTypeExpressionWithContext(argument, ctx)
-		}
-		return name + "<" + strings.Join(args, ", ") + ">"
+	if classPart, constPart, ok := splitPHPDocClassConstantType(raw); ok {
+		return ctx.resolveClassLike(classPart) + "::" + constPart
 	}
 
 	canonical := canonicalizeDocType(strings.TrimPrefix(raw, `\`))

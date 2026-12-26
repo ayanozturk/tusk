@@ -466,14 +466,30 @@ func normalizeTemplateAwareTypeExpression(raw string, ctx FileTypeContext, templ
 		return raw
 	}
 
-	if instance, ok := parseGenericTypeFromString(raw); ok && strings.EqualFold(strings.TrimPrefix(instance.ClassName, `\`), "value-of") && len(instance.TypeArguments) == 1 {
-		if projected, supported := projectArrayShapeValueTypes(instance.TypeArguments[0], ctx, templates); supported {
-			return projected
+	if strings.IndexByte(raw, '<') >= 0 {
+		if instance, ok := parseGenericTypeFromString(raw); ok {
+			base := asciiLowerIdent(strings.TrimPrefix(strings.TrimSpace(instance.ClassName), `\`))
+			if len(instance.TypeArguments) == 1 {
+				switch base {
+				case "value-of":
+					if projected, supported := projectArrayShapeValueTypes(instance.TypeArguments[0], ctx, templates); supported {
+						return projected
+					}
+					return "mixed"
+				case "key-of":
+					if projected, ok := resolvePHPDocKeyValueProjection(raw, ctx); ok {
+						return projected
+					}
+					return "mixed"
+				}
+			}
+			if (base == "int-mask" || base == "int-mask-of") && len(instance.TypeArguments) >= 1 {
+				return "int"
+			}
 		}
-		return "mixed"
 	}
-	if projected, ok := resolvePHPDocKeyValueProjection(raw, ctx); ok {
-		return projected
+	if classPart, constPart, ok := splitPHPDocClassConstantType(raw); ok {
+		return ctx.resolveClassLike(classPart) + "::" + constPart
 	}
 	if parts := splitTopLevelTypesMulti(raw, '|'); parts != nil {
 		for idx, part := range parts {

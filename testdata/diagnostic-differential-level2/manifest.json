@@ -857,6 +857,28 @@
         "generics.notSubtype",
         "generics.notSubtype"
       ]
+    },
+    {
+      "id": "phpdoc-class-constant-types-clean",
+      "capability": "PHPDoc class-constant types and int-mask/key-of utility types validate cleanly against compatible native types",
+      "file": "phpdoc-class-constant-types-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "phpdoc-class-constant-types-mismatch",
+      "capability": "PHPDoc class-constant types report unknown classes and incompatible native types",
+      "file": "phpdoc-class-constant-types-mismatch.php",
+      "engineCodes": [
+        "Level2.PHPDocClass",
+        "Level2.PHPDocParamType",
+        "Level2.PHPDocReturnType"
+      ],
+      "phpstanIdentifiers": [
+        "parameter.unresolvableType",
+        "parameter.phpDocType",
+        "return.phpDocType"
+      ]
     }
   ]
 }

@@ -90,6 +90,15 @@ and pre-indexed analysis separately and verify both editor build modes.
   at existing locations, and no new diagnostic locations. These are intentional
   semantic changes, not a claim of exact Symfony issue-set parity.
 
+- [x] Support PHPDoc class-constant types (`self::CONST_*`, `static::CONST_*`,
+  `parent::CONST_*`, `ClassName::CONST_*`, `ClassName::CONST`) and utility
+  types (`int-mask<...>`, `int-mask-of<...>`, `key-of<...>`, `value-of<...>`)
+  across Level-2 PHPDoc validation, name resolution, and Level-5+ argument/return
+  checking, with lazy constant-value expansion, `<` fast-path guards on generic
+  parsing, and differential fixtures at levels 2 and 5 (121/121 and 111/111).
+  Verified on `composer-src` (`cmd/phpstan-compat` levels 2/3/5/8: -85/-90/-113/-113
+  engine-only false positives, F1 +0.62pp to +0.82pp) and `symfony` snapshots.
+
 These slices do not complete the first milestone or the broader roadmap item.
 Next, continue PHPDoc/type semantics with explicit regression/reference evidence
 for unsupported union structures, dependent bounds, and generic callback

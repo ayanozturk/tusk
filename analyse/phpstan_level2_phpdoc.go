@@ -63,6 +63,10 @@ func appendCallablePHPDocIssues(filename string, declaration ast.Node, params []
 	if class != nil {
 		classDoc = class.PHPDoc
 	}
+	className := ""
+	if class != nil && class.Name != "" {
+		className = ft.resolveClassLike(class.Name)
+	}
 	aliases := phpDocTypeAliasBindings(classDoc, doc)
 
 	for _, documented := range doc.Params {
@@ -83,7 +87,7 @@ func appendCallablePHPDocIssues(filename string, declaration ast.Node, params []
 		if native == "" || phpDocUsesTemplate(effectiveType, templates) {
 			continue
 		}
-		if !phpDocTypeFitsNative(effectiveType, native, ft, ctx) {
+		if !phpDocTypeFitsNativeWithClass(effectiveType, native, className, ft, ctx) {
 			*issues = append(*issues, issueSpan(filename, param, level2PHPDocParamTypeCode, fmt.Sprintf(
 				"PHPDoc type %s for parameter $%s is not compatible with native type %s.", documented.Type, documented.Name, native,
 			)))
@@ -101,7 +105,7 @@ func appendCallablePHPDocIssues(filename string, declaration ast.Node, params []
 	if conditional, ok := parsePHPDocConditionalType(expandedReturn); ok {
 		branchUnion := conditional.thenType + "|" + conditional.elseType
 		appendPHPDocTypeIssues(filename, declaration, branchUnion, templates, ft, ctx, issues)
-		if nativeReturn != "" && !phpDocUsesTemplate(branchUnion, templates) && !phpDocTypeFitsNative(branchUnion, nativeReturn, ft, ctx) {
+		if nativeReturn != "" && !phpDocUsesTemplate(branchUnion, templates) && !phpDocTypeFitsNativeWithClass(branchUnion, nativeReturn, className, ft, ctx) {
 			*issues = append(*issues, issueSpan(filename, declaration, level2PHPDocReturnTypeCode, fmt.Sprintf(
 				"PHPDoc return type %s is not compatible with native return type %s.", doc.ReturnType, nativeReturn,
 			)))
@@ -110,7 +114,7 @@ func appendCallablePHPDocIssues(filename string, declaration ast.Node, params []
 	}
 	effectiveReturn := collapsePHPDocConditionalType(expandedReturn, nativeReturn)
 	appendPHPDocTypeIssues(filename, declaration, effectiveReturn, templates, ft, ctx, issues)
-	if nativeReturn != "" && !phpDocUsesTemplate(effectiveReturn, templates) && !phpDocTypeFitsNative(effectiveReturn, nativeReturn, ft, ctx) {
+	if nativeReturn != "" && !phpDocUsesTemplate(effectiveReturn, templates) && !phpDocTypeFitsNativeWithClass(effectiveReturn, nativeReturn, className, ft, ctx) {
 		*issues = append(*issues, issueSpan(filename, declaration, level2PHPDocReturnTypeCode, fmt.Sprintf(
 			"PHPDoc return type %s is not compatible with native return type %s.", doc.ReturnType, nativeReturn,
 		)))
@@ -168,13 +172,17 @@ func appendPropertyPHPDocIssues(filename string, property *ast.PropertyNode, cla
 	templates := phpDocTemplateNames(class, property.PHPDoc)
 	documented := property.PHPDoc.VarType
 	var classDoc *ast.PHPDocNode
+	className := ""
 	if class != nil {
 		classDoc = class.PHPDoc
+		if class.Name != "" {
+			className = ft.resolveClassLike(class.Name)
+		}
 	}
 	effectiveType := expandPHPDocTypeAliases(documented, phpDocTypeAliasBindings(classDoc, property.PHPDoc))
 	appendPHPDocTypeIssues(filename, property, effectiveType, templates, ft, ctx, issues)
 	nativeHint := ast.TypeText(property.TypeHint)
-	if nativeHint == "" || phpDocUsesTemplate(effectiveType, templates) || phpDocTypeFitsNative(effectiveType, nativeHint, ft, ctx) {
+	if nativeHint == "" || phpDocUsesTemplate(effectiveType, templates) || phpDocTypeFitsNativeWithClass(effectiveType, nativeHint, className, ft, ctx) {
 		return
 	}
 	*issues = append(*issues, issueSpan(filename, property, level2PHPDocPropertyTypeCode, fmt.Sprintf(
@@ -218,22 +226,28 @@ func appendPHPDocTypeIssues(filename string, declaration ast.Node, raw string, t
 		appendPHPDocTypeIssues(filename, declaration, returnType, templates, ft, ctx, issues)
 		return
 	}
-	if instance, ok := parseExactGenericTypeFromString(raw); ok && len(instance.TypeArguments) == 1 {
-		base := asciiLowerIdent(strings.TrimSpace(instance.ClassName))
-		if base == "key-of" || base == "value-of" {
-			appendPHPDocTypeIssues(filename, declaration, instance.TypeArguments[0], templates, ft, ctx, issues)
+	if strings.IndexByte(raw, '<') >= 0 {
+		if instance, ok := parseExactGenericTypeFromString(raw); ok {
+			base := asciiLowerIdent(strings.TrimPrefix(strings.TrimSpace(instance.ClassName), `\`))
+			if (base == "key-of" || base == "value-of") && len(instance.TypeArguments) == 1 {
+				appendPHPDocTypeIssues(filename, declaration, instance.TypeArguments[0], templates, ft, ctx, issues)
+				return
+			}
+			if (base == "int-mask" || base == "int-mask-of") && len(instance.TypeArguments) >= 1 {
+				for _, argument := range instance.TypeArguments {
+					appendPHPDocTypeIssues(filename, declaration, argument, templates, ft, ctx, issues)
+				}
+				return
+			}
+			appendPHPDocGenericBaseIssues(filename, declaration, instance, templates, ft, ctx, issues)
+			for _, argument := range instance.TypeArguments {
+				appendPHPDocTypeIssues(filename, declaration, argument, templates, ft, ctx, issues)
+			}
 			return
 		}
 	}
-	if instance, ok := parseExactGenericTypeFromString(raw); ok {
-		if strings.EqualFold(strings.TrimPrefix(instance.ClassName, `\`), "value-of") && len(instance.TypeArguments) == 1 {
-			appendPHPDocTypeIssues(filename, declaration, instance.TypeArguments[0], templates, ft, ctx, issues)
-			return
-		}
-		appendPHPDocGenericBaseIssues(filename, declaration, instance, templates, ft, ctx, issues)
-		for _, argument := range instance.TypeArguments {
-			appendPHPDocTypeIssues(filename, declaration, argument, templates, ft, ctx, issues)
-		}
+	if classPart, _, ok := splitPHPDocClassConstantType(raw); ok {
+		appendUnknownPHPDocClass(filename, declaration, ft.resolveClassLike(classPart), templates, ctx, issues)
 		return
 	}
 	if body, ok := arrayShapeBody(raw); ok {
@@ -374,12 +388,20 @@ func appendUnknownPHPDocClass(filename string, declaration ast.Node, name string
 }
 
 func phpDocTypeFitsNative(documented, native string, ft FileTypeContext, ctx *AnalysisContext) bool {
+	return phpDocTypeFitsNativeWithClass(documented, native, "", ft, ctx)
+}
+
+func phpDocTypeFitsNativeWithClass(documented, native, className string, ft FileTypeContext, ctx *AnalysisContext) bool {
 	documentedType := ParseType(normalizeTypeWithContext(erasePHPDocGenericArguments(documented), ft))
 	nativeType := ParseType(normalizeTypeWithContext(native, ft))
 	if documentedType.IsEmpty() || nativeType.IsEmpty() {
 		return true
 	}
-	return nativeType.AcceptsWithContext(documentedType, nil, ctx)
+	var scope *functionScope
+	if className != "" {
+		scope = &functionScope{functionScopeContext: &functionScopeContext{className: className}}
+	}
+	return nativeType.AcceptsWithContext(documentedType, scope, ctx)
 }
 
 func erasePHPDocGenericArguments(raw string) string {
@@ -410,8 +432,17 @@ func erasePHPDocGenericArguments(raw string) string {
 		// parameter and return types are validated separately above.
 		return strings.TrimSpace(raw[:strings.Index(raw, "(")])
 	}
-	if instance, ok := parseExactGenericTypeFromString(raw); ok {
-		return instance.ClassName
+	if strings.IndexByte(raw, '<') >= 0 {
+		if instance, ok := parseExactGenericTypeFromString(raw); ok {
+			base := asciiLowerIdent(strings.TrimPrefix(strings.TrimSpace(instance.ClassName), `\`))
+			switch base {
+			case "int-mask", "int-mask-of":
+				return "int"
+			case "key-of", "value-of":
+				return "mixed"
+			}
+			return instance.ClassName
+		}
 	}
 	return raw
 }

@@ -1004,6 +1004,26 @@
         "argument.type",
         "argument.type"
       ]
+    },
+    {
+      "id": "argument-class-constant-types-clean",
+      "capability": "PHPDoc class-constant wildcard and int-mask-of parameters accept matching literals and constants",
+      "file": "argument-class-constant-types-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "argument-class-constant-types-mismatch",
+      "capability": "PHPDoc class-constant wildcard and int-mask-of parameters reject incompatible argument types",
+      "file": "argument-class-constant-types-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE",
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type",
+        "argument.type"
+      ]
     }
   ]
 }

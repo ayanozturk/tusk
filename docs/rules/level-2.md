@@ -8,7 +8,7 @@
 
 - **Introduced at this level:** 17 registered levelled rules: `A.ASSIGN.OP.INVALID`, `A.BINARY.OP.INVALID`, `A.VOID.PURE`, `Level2.MethodExistence`, `Level2.MethodNonObject`, `Level2.MethodVisibility`, `Level2.PHPDocClass`, `Level2.PHPDocGenericLessTypes`, `Level2.PHPDocGenericMoreTypes`, `Level2.PHPDocMethodVariance`, `Level2.PHPDocNotGeneric`, `Level2.PHPDocGenericNotSubtype`, `Level2.PHPDocParamName`, `Level2.PHPDocParamType`, `Level2.PHPDocPropertyType`, `Level2.PHPDocReturnType`, and `Level2.PHPDocTemplateVariance`.
 - **Cumulative registered levelled rules:** 21.
-- **Checked-in differential pack:** 119 cases in `testdata/diagnostic-differential-level2`.
+- **Checked-in differential pack:** 121 cases in `testdata/diagnostic-differential-level2`.
 
 ## Registered rules, one by one
 
@@ -393,3 +393,5 @@ Level 2 adds invalid assignment and binary-operator checks, PHPDoc validation, p
 Receiver inference remains deliberately conservative for dynamic calls, arbitrary unresolved expressions, and complex type combinations. Local non-parameterized PHPDoc aliases expand recursively through nested generic and callable types; imported class aliases in their bodies resolve through the file type context. Parameterized aliases, `@phpstan-import-type`, and cross-file type-alias imports remain unsupported. Alias expansion is bounded to 32 passes. Unresolvable signature bases and renamed Closure aliases remain outside this slice. Direct and nested class-template variance in callable parameter and return positions is covered for declared generic variance and callable signatures; property variance positions, call-site variance, and full tag legality remain partial. Generic bounds compare nested arguments using declaration-site variance and follow recorded generic inheritance substitutions. Template-bearing native-compatibility checks stay conservative. Numeric strings, bitwise operations, object conversions, and broader operator combinations remain outside the exact binary-operation gate. Levels 0 and 1 are cumulative.
 
 Open-ended array-shape tails such as `...<string, Route>` are treated as array key/value contracts, not class names. A shape is compatible with a native `array` declaration, and modulo accepts an integer literal paired with an integer variable.
+
+PHPDoc class-constant types (`self::CONST_*`, `static::CONST_*`, `parent::CONST_*`, `ClassName::CONST_*`, and `ClassName::CONST`) and PHPDoc utility types (`int-mask<...>`, `int-mask-of<...>`, `key-of<...>`, and `value-of<...>`) validate referenced classes and compare resolved constant or projected value types against native parameter, return, and property declarations. Unknown classes inside class-constant references still report `Level2.PHPDocClass`, and incompatible native types still report `Level2.PHPDocParamType` / `Level2.PHPDocReturnType` / `Level2.PHPDocPropertyType`.

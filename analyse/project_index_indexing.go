@@ -766,6 +766,7 @@ func constantFromNode(filename, className string, c *ast.ConstantNode, ft FileTy
 		DeclaringClass: className,
 		Declaration:    sourceLocation(filename, c),
 		Type:           normalizeTypeWithContext(typ, ft),
+		ValueType:      constantValueLiteralType(c.Value),
 		Visibility:     c.Modifiers.DefaultVisibility(),
 		Final:          hasModifier(c.Modifiers, "final"),
 	}

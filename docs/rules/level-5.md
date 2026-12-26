@@ -8,7 +8,7 @@
 
 - **Introduced at this level:** 1 registered levelled rule, `A.ARG.TYPE`.
 - **Cumulative registered levelled rules:** 29.
-- **Checked-in differential pack:** 109 cases in `testdata/diagnostic-differential-level5`.
+- **Checked-in differential pack:** 111 cases in `testdata/diagnostic-differential-level5`.
 
 ## Registered rules, one by one
 
@@ -98,6 +98,13 @@ and variadic arity at level 5. Relative callback types bind to the callee, and
 inherited generic signatures retain substituted callback metadata. Supported
 unannotated arrows and simple closure bodies use parameter scopes, implicit
 arrow captures, explicit closure captures, and isolated local assignments.
+
+PHPDoc class-constant types (`self::CONST_*`, `ClassName::CONST_*`, `ClassName::CONST`)
+and `int-mask<...>` / `int-mask-of<...>` parameter contracts resolve relative
+class targets against the callee and lazily expand matching constant literal
+values from the project index during argument type checks, accepting matching
+literals and constants while rejecting incompatible arguments (while preserving
+exact PHP enum case types).
 Declared return types remain authoritative. Loops, try/switch bodies,
 generators, reference parameters, unresolved templates, and nesting beyond 16
 remain conservative; nullable or union callback contracts and the complete

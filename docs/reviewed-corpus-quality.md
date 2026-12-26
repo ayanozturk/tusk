@@ -251,24 +251,36 @@ first-party and combined index manifest hashes were
 
 ### Symfony and Composer
 
-The current working candidate was compared with detached baseline `c1ae5a3d`
-(the freshly pulled `main`) at level 8 using the same absolute corpus roots.
-Symfony analyzed 10,026 files with the same one parse-error fixture in both
-snapshots. The candidate removes 151 diagnostics and adds 76 across 123 files;
-removals include 77 `A.ARG.TYPE` and 31 `A.RETURN.TYPE`, while additions include
-38 `A.ARG.TYPE` and 13 `A.RETURN.TYPE`. Composer analyzed 532 files with no
-parse errors; the candidate removes 36 diagnostics and adds 5 across 20 files.
-Composer changes include 21 argument and 3 return removals, plus 3 argument,
-1 property, and 1 return addition. The additions and all changes not yet tied
-to an accepted source-level disposition remain open; these snapshots do not
-establish corpus parity. Generated snapshots are in `/tmp/tusk-symfony-main-base.json`,
-`/tmp/tusk-symfony-batch.json`, `/tmp/tusk-composer-main-base.json`, and
-`/tmp/tusk-composer-batch.json` for this run. Repeat comparisons after each
-shared-analyser change and retain the JSON as review evidence.
-The earlier callable-semantics comparison remains historical evidence: it had
-208 removals and 31 additions on Symfony and 25 removals and 3 additions on
-Composer. Those figures must not be substituted for the current candidate
-delta. Symfony's parse-error file and the corpus accounting issue remain open.
+After adding PHPDoc class-constant types (`self::CONST_*`, `ClassName::CONST_*`,
+`ClassName::CONST`) and utility types (`int-mask<...>`, `int-mask-of<...>`,
+`key-of<...>`, `value-of<...>`) against `HEAD` (`e39e162f`), `cmd/phpstan-compat`
+on `test_projects/composer-src` (`--paths src --index-paths vendor`, 278/278/278
+files, PHP 8.4.28, PHPStan 2.2.16) improved across all measured levels:
+
+| Level | Baseline F1 (Rev F1) | Candidate F1 (Rev F1) | Baseline Engine-only | Candidate Engine-only | Exact |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 7.24% (7.52%) | 8.06% (8.42%) | 678 | 593 (-85) | 30 → 30 |
+| 3 | 6.76% (7.00%) | 7.52% (7.82%) | 725 | 635 (-90) | 30 → 30 |
+| 5 | 6.46% (7.08%) | 7.08% (7.85%) | 756 | 643 (-113) | 32 → 31 |
+| 8 | 13.82% (14.80%) | 14.55% (15.66%) | 1051 | 938 (-113) | 121 → 119 |
+
+Production-registry corpus snapshots (`cmd/analysis-corpus-snapshot` against
+`e39e162f`) show:
+- **Composer** (532 files, 0 parse errors): 40 files changed, removing PHPDoc
+  class-constant and `int-mask`/`key-of`/`value-of` false positives with zero
+  unintended regressions.
+- **Symfony** (10,026 files, 1 unchanged parse-error fixture): 92 files changed,
+  removing false positives on class-constant and utility PHPDoc types and
+  refining diagnostic messages where resolved types replaced unresolved class
+  names.
+
+The earlier working-candidate comparison against detached baseline `c1ae5a3d`
+(the freshly pulled `main`) at level 8 remains recorded below as historical
+evidence: Symfony analyzed 10,026 files with the same one parse-error fixture
+in both snapshots (151 removals, 76 additions across 123 files); Composer
+analyzed 532 files with no parse errors (36 removals, 5 additions across 20
+files). Symfony's parse-error file and full source-level corpus disposition
+remain open.
 
 ## Reproduction
 

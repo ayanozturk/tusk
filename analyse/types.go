@@ -333,6 +333,18 @@ func (t Type) AcceptsWithContext(actual Type, scope *functionScope, ctx *Analysi
 	if t.hasBuiltin("mixed") || actual.hasBuiltin("mixed") {
 		return true
 	}
+	if t.hasClassConstantAtom() {
+		t = expandClassConstantTypes(t, scopeClassName(scope), ctx)
+		if t.IsEmpty() || t.hasBuiltin("mixed") {
+			return true
+		}
+	}
+	if actual.hasClassConstantAtom() {
+		actual = expandClassConstantTypes(actual, scopeClassName(scope), ctx)
+		if actual.IsEmpty() || actual.hasBuiltin("mixed") {
+			return true
+		}
+	}
 	if integerTypeCoveredBy(actual, t) {
 		return true
 	}
@@ -1246,7 +1258,7 @@ func canonicalizeDocType(raw string) string {
 	switch base {
 	case "boolean":
 		return "bool"
-	case "integer":
+	case "integer", "int-mask", "int-mask-of":
 		return "int"
 	case "double", "real":
 		return "float"
@@ -1448,6 +1460,27 @@ func bindCalleeSignatureType(raw, declaringClass, calleeClass string, ctx *Analy
 
 func relativeClassReplacement(atom typeAtom, selfName, staticName, parentName string) string {
 	if atom.kind != typeKindClass {
+		return ""
+	}
+	if classPart, constPart, ok := splitPHPDocClassConstantType(atom.display); ok {
+		switch asciiLowerIdent(classPart) {
+		case "self":
+			if trimmed := strings.TrimPrefix(selfName, `\`); trimmed != "" {
+				return trimmed + "::" + constPart
+			}
+		case "static":
+			target := strings.TrimPrefix(staticName, `\`)
+			if target == "" {
+				target = strings.TrimPrefix(selfName, `\`)
+			}
+			if target != "" {
+				return target + "::" + constPart
+			}
+		case "parent":
+			if trimmed := strings.TrimPrefix(parentName, `\`); trimmed != "" {
+				return trimmed + "::" + constPart
+			}
+		}
 		return ""
 	}
 	switch asciiLowerIdent(atom.display) {
