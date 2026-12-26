@@ -1203,6 +1203,125 @@
       "phpstanIdentifiers": [
         "method.static"
       ]
+    },
+    {
+      "id": "return-int-for-float",
+      "capability": "return int for float",
+      "file": "return-int-for-float.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childReturnType"
+      ]
+    },
+    {
+      "id": "return-mixed-for-string",
+      "capability": "return mixed for string",
+      "file": "return-mixed-for-string.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childReturnType"
+      ]
+    },
+    {
+      "id": "return-union-float",
+      "capability": "return union float",
+      "file": "return-union-float.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childReturnType"
+      ]
+    },
+    {
+      "id": "clean-return-never",
+      "capability": "clean return never",
+      "file": "clean-return-never.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "clean-return-union",
+      "capability": "clean return union",
+      "file": "clean-return-union.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "clean-return-literal",
+      "capability": "clean return literal",
+      "file": "clean-return-literal.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "clean-return-array",
+      "capability": "clean return array",
+      "file": "clean-return-array.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "return-nullable-widened",
+      "capability": "return nullable widened",
+      "file": "return-nullable-widened.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childReturnType"
+      ]
+    },
+    {
+      "id": "variadic-tail-narrowed",
+      "capability": "variadic tail narrowed",
+      "file": "variadic-tail-narrowed.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "clean-variadic-tail",
+      "capability": "clean variadic tail",
+      "file": "clean-variadic-tail.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "variadic-third-narrowed",
+      "capability": "variadic third narrowed",
+      "file": "variadic-third-narrowed.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "clean-variadic-expanded",
+      "capability": "clean variadic expanded",
+      "file": "clean-variadic-expanded.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "return-mixed-for-nullable",
+      "capability": "return mixed for nullable",
+      "file": "return-mixed-for-nullable.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childReturnType"
+      ]
     }
   ]
 }

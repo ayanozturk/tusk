@@ -31,3 +31,27 @@ func BenchmarkRuleDispatch(b *testing.B) {
 		})
 	}
 }
+
+// Isolate ancestry lookup costs from parsing and project indexing.
+func BenchmarkClassModelNoParent(b *testing.B) {
+	nodes, _ := syntax.ParseAndLower([]byte(`<?php
+    class Formatter {
+        public function render(): string { return ""; }
+        public function reset(): void {}
+        public function append(string $s): void {}
+        public function size(): int { return 0; }
+    }`))
+	idx := BuildProjectIndex(map[string][]ast.Node{"sample.php": nodes})
+	ft := CollectFileTypeContext(nodes)
+	ctx := &AnalysisContext{Resolver: idx}
+	var issues []AnalysisIssue
+	for b.Loop() {
+		issues = issues[:0]
+		for _, node := range nodes {
+			appendClassModelOnNode("sample.php", node, ft, ctx, &issues)
+		}
+	}
+	if len(issues) != 0 {
+		b.Fatal(issues)
+	}
+}

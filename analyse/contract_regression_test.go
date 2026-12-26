@@ -96,3 +96,29 @@ func TestBuiltinIndexIsolation(t *testing.T) {
 	}
 	t.Fatal("missing builtins")
 }
+
+func TestVariadicMethodContractPositions(t *testing.T) {
+	files := map[string]string{"tail.php": `<?php
+interface Writer {
+    public function write(int $first, int &$second, string $last): void;
+}
+class BadWriter implements Writer {
+    public function write(int ...$items): void {}
+}
+class GoodWriter implements Writer {
+    public function write(int|string ...$items): void {}
+}`}
+	var found int
+	for _, issue := range runLevel0OnFiles(t, files) {
+		if issue.Code != level0ClassModelCode {
+			continue
+		}
+		if issue.Line != 6 || !strings.Contains(issue.Message, "Parameter 3 of method BadWriter::write() narrows") {
+			t.Errorf("unexpected issue: %+v", issue)
+		}
+		found++
+	}
+	if found != 1 {
+		t.Fatalf("got %d contract issues, want 1", found)
+	}
+}

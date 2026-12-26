@@ -101,7 +101,8 @@ For the style checker, omit `analyze` or pass `style`. The equivalent Make targe
 ### Static analysis
 
 [Required method checks](docs/rules/level-0.md#required-method-signatures)
-cover selected native parameter, reference, static and return contracts.
+cover selected native parameter, reference, static and return contracts,
+including variadic replacements and return covariance.
 See the [Go API and index cache notes](docs/compatibility-1.0.md) before upgrading.
 
 Run project-aware static analysis for the files selected by the resolved config:

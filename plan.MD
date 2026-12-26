@@ -35,8 +35,9 @@ The document API now streams tokens into a compact tree, caches function bodies 
 Reuse versioned builtin symbols across project builds, isolate mutable index
 data and dispatch rules from a stable registry snapshot. Validate native
 method contracts independently of PHPDoc using the level-0 differential pack.
-Measure single-file and pre-indexed analysis separately and verify both editor
-build modes.
+Check native return covariance and variadic replacements against fixed
+parameter positions. Benchmark classes without parents, single-file analysis
+and pre-indexed analysis separately and verify both editor build modes.
 
 ## Work sequence
 
