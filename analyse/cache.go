@@ -1,6 +1,7 @@
 package analyse
 
 import (
+	"bufio"
 	"crypto/md5"
 	"encoding/json"
 	"fmt"
@@ -60,13 +61,14 @@ func (cm *CacheManager) Load(fileChecksums map[string]string) (*ProjectIndex, bo
 	defer cm.mu.Unlock()
 
 	cachePath := filepath.Join(cm.cacheDir, cacheFile)
-	data, err := os.ReadFile(cachePath)
+	f, err := os.Open(cachePath)
 	if err != nil {
 		return nil, false // Cache miss (expected on cold run)
 	}
+	defer f.Close()
 
 	var entry CacheEntry
-	if err := json.Unmarshal(data, &entry); err != nil {
+	if err := json.NewDecoder(bufio.NewReaderSize(f, 64*1024)).Decode(&entry); err != nil {
 		return nil, false // Cache corrupted
 	}
 
@@ -157,17 +159,27 @@ func (cm *CacheManager) Store(index *ProjectIndex, fileChecksums map[string]stri
 		},
 	}
 
-	data, err := json.MarshalIndent(entry, "", "  ")
-	if err != nil {
-		return err
-	}
-
 	cachePath := filepath.Join(cm.cacheDir, cacheFile)
 	if err := os.MkdirAll(cm.cacheDir, 0755); err != nil {
 		return err
 	}
 
-	return os.WriteFile(cachePath, data, 0644)
+	f, err := os.OpenFile(cachePath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		return err
+	}
+	bw := bufio.NewWriterSize(f, 64*1024)
+	if err := json.NewEncoder(bw).Encode(entry); err != nil {
+		_ = f.Close()
+		_ = os.Remove(cachePath)
+		return err
+	}
+	if err := bw.Flush(); err != nil {
+		_ = f.Close()
+		_ = os.Remove(cachePath)
+		return err
+	}
+	return f.Close()
 }
 
 // FileChecksums computes MD5 hash for each file.

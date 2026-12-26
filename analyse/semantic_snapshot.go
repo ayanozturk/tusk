@@ -90,14 +90,105 @@ type storedSemanticFact struct {
 	Value   string
 }
 
-type storedGeneratedInferredFact struct {
-	Subject SymbolID
-	Type    string
+type generatedInferredEntry struct {
+	offset     semanticFactOffsetKey
+	typ        string
+	subjectIdx uint32
+}
+
+// generatedInferredTable stores generated inferred-type facts in a slice
+// sorted by compact offset key, avoiding per-file Go map growth overhead and
+// redundant SymbolID storage across expressions in the same function.
+type generatedInferredTable struct {
+	entries  []generatedInferredEntry
+	subjects []SymbolID
+}
+
+func (t *generatedInferredTable) len() int {
+	if t == nil {
+		return 0
+	}
+	return len(t.entries)
+}
+
+func (t *generatedInferredTable) internSubject(subject SymbolID) uint32 {
+	if n := len(t.subjects); n > 0 && t.subjects[n-1] == subject {
+		return uint32(n - 1)
+	}
+	for i, existing := range t.subjects {
+		if existing == subject {
+			return uint32(i)
+		}
+	}
+	t.subjects = append(t.subjects, subject)
+	return uint32(len(t.subjects) - 1)
+}
+
+func (t *generatedInferredTable) searchSorted(offset semanticFactOffsetKey) (int, bool) {
+	lo, hi := 0, len(t.entries)
+	for lo < hi {
+		mid := int(uint(lo+hi) >> 1)
+		if t.entries[mid].offset < offset {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo, lo < len(t.entries) && t.entries[lo].offset == offset
+}
+
+func (t *generatedInferredTable) has(offset semanticFactOffsetKey) bool {
+	if t == nil || len(t.entries) == 0 {
+		return false
+	}
+	_, ok := t.searchSorted(offset)
+	return ok
+}
+
+func (t *generatedInferredTable) get(offset semanticFactOffsetKey) (storedSemanticFact, bool) {
+	if t == nil || len(t.entries) == 0 {
+		return storedSemanticFact{}, false
+	}
+	idx, ok := t.searchSorted(offset)
+	if !ok {
+		return storedSemanticFact{}, false
+	}
+	e := t.entries[idx]
+	return storedSemanticFact{Subject: t.subjects[e.subjectIdx], Type: e.typ}, true
+}
+
+func (t *generatedInferredTable) put(offset semanticFactOffsetKey, subjectIdx uint32, typ string) bool {
+	n := len(t.entries)
+	entry := generatedInferredEntry{offset: offset, typ: typ, subjectIdx: subjectIdx}
+	if n == 0 {
+		if cap(t.entries) == 0 {
+			t.entries = make([]generatedInferredEntry, 1, 16)
+			t.entries[0] = entry
+			return true
+		}
+		t.entries = append(t.entries, entry)
+		return true
+	}
+	if offset > t.entries[n-1].offset {
+		t.entries = append(t.entries, entry)
+		return true
+	}
+	if offset == t.entries[n-1].offset {
+		return false
+	}
+	pos, found := t.searchSorted(offset)
+	if found {
+		return false
+	}
+	t.entries = append(t.entries, generatedInferredEntry{})
+	copy(t.entries[pos+1:], t.entries[pos:])
+	t.entries[pos] = entry
+	return true
 }
 
 type semanticFactFileStore struct {
 	inferred          map[semanticFactOffsetKey]storedSemanticFact
-	generatedInferred map[semanticFactOffsetKey]storedGeneratedInferredFact
+	generatedInferred *generatedInferredTable
 	reference         map[semanticFactOffsetKey]storedSemanticFact
 	narrowed          map[semanticFactOffsetKey]storedSemanticFact
 	custom            map[semanticFactSpanKey]storedSemanticFact
@@ -133,8 +224,7 @@ func (s semanticFactStore) stored(key SemanticFactKey) (storedSemanticFact, bool
 		if fact, ok := fileFacts.inferred[offset]; ok {
 			return fact, true
 		}
-		fact, ok := fileFacts.generatedInferred[offset]
-		return storedSemanticFact{Subject: fact.Subject, Type: fact.Type}, ok
+		return fileFacts.generatedInferred.get(offset)
 	case FactKindReference:
 		fact, ok := fileFacts.reference[offset]
 		return fact, ok
@@ -165,13 +255,10 @@ func (s semanticFactStore) putGeneratedInferred(key SemanticFactKey, subject Sym
 		return false
 	}
 	if fileFacts.generatedInferred == nil {
-		fileFacts.generatedInferred = make(map[semanticFactOffsetKey]storedGeneratedInferredFact)
+		fileFacts.generatedInferred = &generatedInferredTable{}
 	}
-	if _, exists := fileFacts.generatedInferred[offset]; exists {
-		return false
-	}
-	fileFacts.generatedInferred[offset] = storedGeneratedInferredFact{Subject: subject, Type: typ}
-	return true
+	subjIdx := fileFacts.generatedInferred.internSubject(subject)
+	return fileFacts.generatedInferred.put(offset, subjIdx, typ)
 }
 
 func (s semanticFactStore) putParts(key SemanticFactKey, subject SymbolID, typ, value string) bool {
@@ -195,7 +282,7 @@ func (s semanticFactStore) putParts(key SemanticFactKey, subject SymbolID, typ, 
 	}
 	switch key.Kind {
 	case FactKindInferredType:
-		if _, exists := fileFacts.generatedInferred[offset]; exists {
+		if fileFacts.generatedInferred.has(offset) {
 			return false
 		}
 		if fileFacts.inferred == nil {
@@ -457,18 +544,17 @@ func overlayGeneratedFileFacts(dst semanticFactStore, filename string, generated
 	existing.narrowed = overlayStoredFacts(existing.narrowed, generated.narrowed)
 	existing.reference = overlayStoredFacts(existing.reference, generated.reference)
 	existing.inferred = overlayStoredFacts(existing.inferred, generated.inferred)
-	if len(generated.generatedInferred) > 0 {
-		if existing.generatedInferred == nil {
+	if generated.generatedInferred.len() > 0 {
+		if existing.generatedInferred.len() == 0 {
 			existing.generatedInferred = generated.generatedInferred
 		} else {
-			for key, fact := range generated.generatedInferred {
-				if _, exists := existing.inferred[key]; exists {
+			for _, entry := range generated.generatedInferred.entries {
+				if _, exists := existing.inferred[entry.offset]; exists {
 					continue
 				}
-				if _, exists := existing.generatedInferred[key]; exists {
-					continue
-				}
-				existing.generatedInferred[key] = fact
+				subj := generated.generatedInferred.subjects[entry.subjectIdx]
+				subjIdx := existing.generatedInferred.internSubject(subj)
+				existing.generatedInferred.put(entry.offset, subjIdx, entry.typ)
 			}
 		}
 	}
@@ -529,6 +615,15 @@ func (s *SemanticSnapshot) buildFileSemantics(filename string, nodes []ast.Node)
 func (s *SemanticSnapshot) generateInferredTypeFactsForFile(filename string, nodes []ast.Node) {
 	ctx := s.NewAnalysisContext()
 	fileCtx := analysisFileTypeContext(ctx, nodes)
+	fileFacts := s.facts[filename]
+	if fileFacts == nil {
+		fileFacts = &semanticFactFileStore{}
+		s.facts[filename] = fileFacts
+	}
+	if fileFacts.generatedInferred == nil {
+		fileFacts.generatedInferred = &generatedInferredTable{}
+	}
+	table := fileFacts.generatedInferred
 
 	var walk func(ast.Node, *ast.ClassNode)
 	walk = func(node ast.Node, class *ast.ClassNode) {
@@ -544,10 +639,46 @@ func (s *SemanticSnapshot) generateInferredTypeFactsForFile(filename string, nod
 		case *ast.FunctionNode:
 			scope := analysisFunctionScope(ctx, class, n, fileCtx)
 			subject := s.functionSymbolID(fileCtx, class, n)
+			subjIdx := table.internSubject(subject)
 			walkStatementsForArgTypesUsing(n.Body, scope, ctx, filename, nil, func(filename string, expr ast.Node, scope *functionScope, ctx *AnalysisContext) {
-				s.addGeneratedInferredTypeFact(filename, expr, subject, func() Type {
-					return inferType(expr, scope, ctx)
-				})
+				if expr == nil {
+					return
+				}
+				start, end := expr.GetPos(), expr.GetEndPos()
+				if end.Offset <= start.Offset {
+					return
+				}
+				offset, compact := compactSemanticFactOffset(start.Offset, end.Offset)
+				if !compact {
+					s.addGeneratedInferredTypeFact(filename, expr, subject, func() Type {
+						return inferType(expr, scope, ctx)
+					})
+					return
+				}
+				if _, exists := fileFacts.inferred[offset]; exists {
+					return
+				}
+				if table.has(offset) {
+					return
+				}
+				inferred := inferType(expr, scope, ctx)
+				if inferred.IsEmpty() {
+					return
+				}
+				var typeStr string
+				if isPlainStringType(inferred) {
+					switch literal := expr.(type) {
+					case *ast.StringLiteral:
+						typeStr = strconv.Quote(literal.Value)
+					case *ast.StringNode:
+						typeStr = strconv.Quote(literal.Value)
+					default:
+						typeStr = inferred.dnfString()
+					}
+				} else {
+					typeStr = inferred.dnfString()
+				}
+				table.put(offset, subjIdx, typeStr)
 			})
 		}
 	}
@@ -690,8 +821,7 @@ func (s *SemanticSnapshot) generatedInferredTypeFact(key SemanticFactKey) bool {
 	if fileFacts == nil {
 		return false
 	}
-	_, ok := fileFacts.generatedInferred[offset]
-	return ok
+	return fileFacts.generatedInferred.has(offset)
 }
 
 // FactsForFile returns facts in deterministic source order.
@@ -712,10 +842,13 @@ func (s *SemanticSnapshot) FactsForFile(filename string) []SemanticFact {
 		}
 	}
 	appendBuiltIn(FactKindInferredType, fileFacts.inferred)
-	for span, stored := range fileFacts.generatedInferred {
-		start, end := span.offsets()
-		key := SemanticFactKey{File: filename, StartOffset: start, EndOffset: end, Kind: FactKindInferredType}
-		facts = append(facts, SemanticFact{Key: key, Subject: stored.Subject, Type: stored.Type})
+	if fileFacts.generatedInferred != nil {
+		for _, entry := range fileFacts.generatedInferred.entries {
+			start, end := entry.offset.offsets()
+			key := SemanticFactKey{File: filename, StartOffset: start, EndOffset: end, Kind: FactKindInferredType}
+			subj := fileFacts.generatedInferred.subjects[entry.subjectIdx]
+			facts = append(facts, SemanticFact{Key: key, Subject: subj, Type: entry.typ})
+		}
 	}
 	appendBuiltIn(FactKindReference, fileFacts.reference)
 	appendBuiltIn(FactKindNarrowed, fileFacts.narrowed)

@@ -1,6 +1,7 @@
 package analyse
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/gob"
 	"fmt"
@@ -70,6 +71,9 @@ func registerASTTypes() {
 type ASTCacheManager struct {
 	cacheDir string
 	mu       sync.Mutex
+	dirOnce  sync.Once
+	dirErr   error
+	bw       *bufio.Writer
 }
 
 // NewASTCacheManager creates AST cache manager.
@@ -82,27 +86,50 @@ func (cm *ASTCacheManager) StoreAST(filePath string, nodes []ast.Node, checksum 
 	cm.mu.Lock()
 	defer cm.mu.Unlock()
 
-	if err := os.MkdirAll(cm.cacheDir, 0755); err != nil {
-		return err
+	cm.dirOnce.Do(func() {
+		cm.dirErr = os.MkdirAll(cm.cacheDir, 0755)
+	})
+	if cm.dirErr != nil {
+		return cm.dirErr
 	}
 
 	// Map filename to cache key (use hash to avoid filesystem issues)
 	cacheKey := fmt.Sprintf("%s.gob", hashPath(filePath))
 	cachePath := filepath.Join(cm.cacheDir, cacheKey)
 
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
+	f, err := os.OpenFile(cachePath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	if err != nil {
+		return err
+	}
+	if cm.bw == nil {
+		cm.bw = bufio.NewWriterSize(f, 32*1024)
+	} else {
+		cm.bw.Reset(f)
+	}
+	enc := gob.NewEncoder(cm.bw)
 	if err := enc.Encode(nodes); err != nil {
+		cm.bw.Reset(nil)
+		_ = f.Close()
+		_ = os.Remove(cachePath)
 		return err
 	}
 
 	// Store with checksum as metadata
 	metadata := map[string]string{"checksum": checksum}
 	if err := enc.Encode(metadata); err != nil {
+		cm.bw.Reset(nil)
+		_ = f.Close()
+		_ = os.Remove(cachePath)
 		return err
 	}
-
-	return os.WriteFile(cachePath, buf.Bytes(), 0644)
+	if err := cm.bw.Flush(); err != nil {
+		cm.bw.Reset(nil)
+		_ = f.Close()
+		_ = os.Remove(cachePath)
+		return err
+	}
+	cm.bw.Reset(nil)
+	return f.Close()
 }
 
 // LoadAST deserializes AST nodes for a file if checksum matches.
