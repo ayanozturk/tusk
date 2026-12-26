@@ -1200,12 +1200,12 @@ func lowerTernaryExpr(n *RedNode, file *File) ast.Node {
 
 func lowerThrowExpr(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
-	expr := firstExprChild(n)
-	if expr == nil {
+	expr, present := lowerFirstExprChild(n, file)
+	if !present {
 		return nil
 	}
 	return &ast.ThrowNode{
-		Expr:   lowerExpr(expr, file),
+		Expr:   expr,
 		Pos:    pos,
 		EndPos: end,
 	}
@@ -1213,11 +1213,7 @@ func lowerThrowExpr(n *RedNode, file *File) ast.Node {
 
 func lowerFirstClassCallableExpr(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
-	expr := firstExprChild(n)
-	if expr == nil {
-		return nil
-	}
-	lowered := lowerExpr(expr, file)
+	lowered, _ := lowerFirstExprChild(n, file)
 	if lowered == nil {
 		return nil
 	}

@@ -78,11 +78,7 @@ func lowerStmt(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
 	switch n.Kind() {
 	case KindExpressionStmt:
-		expr := firstExprChild(n)
-		if expr == nil {
-			return nil
-		}
-		lowered := lowerExpr(expr, file)
+		lowered, _ := lowerFirstExprChild(n, file)
 		if lowered == nil {
 			return nil
 		}
@@ -101,9 +97,7 @@ func lowerStmt(n *RedNode, file *File) ast.Node {
 		}
 	case KindReturnStmt:
 		ret := &ast.ReturnNode{PHPDoc: leadingDocFromNode(n), Pos: pos, EndPos: end}
-		if expr := firstExprChild(n); expr != nil {
-			ret.Expr = lowerExpr(expr, file)
-		}
+		ret.Expr, _ = lowerFirstExprChild(n, file)
 		return ret
 	case KindIfStmt:
 		return lowerIfStmt(n, file)
@@ -267,8 +261,16 @@ func lowerControlBody(n *RedNode, file *File) []ast.Node {
 }
 
 func firstExprChild(n *RedNode) *RedNode {
-	if n == nil || n.Green == nil {
+	child := firstExprChildDesc(n)
+	if child.green == nil {
 		return nil
+	}
+	return &RedNode{File: n.File, Parent: n, Green: child.green, Offset: child.offset}
+}
+
+func firstExprChildDesc(n *RedNode) redChildDesc {
+	if n == nil || n.Green == nil {
+		return redChildDesc{}
 	}
 	off := n.Offset
 	for _, green := range n.Green.children {
@@ -276,11 +278,24 @@ func firstExprChild(n *RedNode) *RedNode {
 			continue
 		}
 		if isExprKind(green.Kind()) {
-			return &RedNode{File: n.File, Parent: n, Green: green, Offset: off}
+			return redChildDesc{green: green, offset: off}
 		}
 		off += green.width
 	}
-	return nil
+	return redChildDesc{}
+}
+
+// lowerFirstExprChild lowers a short-lived child without allocating a wrapper.
+// The boolean distinguishes a missing CST child from an unsupported expression.
+func lowerFirstExprChild(n *RedNode, file *File) (ast.Node, bool) {
+	child := firstExprChildDesc(n)
+	if child.green == nil {
+		return nil, false
+	}
+	if file != n.File || file == nil {
+		return lowerExpr(&RedNode{File: n.File, Parent: n, Green: child.green, Offset: child.offset}, file), true
+	}
+	return lowerExprAt(file, child.green, child.offset), true
 }
 
 func lowerEchoStmt(n *RedNode, file *File) ast.Node {
@@ -315,12 +330,12 @@ func lowerEchoStmt(n *RedNode, file *File) ast.Node {
 
 func lowerThrowStmt(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
-	expr := firstExprChild(n)
-	if expr == nil {
+	expr, present := lowerFirstExprChild(n, file)
+	if !present {
 		return nil
 	}
 	return &ast.ThrowNode{
-		Expr:   lowerExpr(expr, file),
+		Expr:   expr,
 		Pos:    pos,
 		EndPos: end,
 	}
@@ -562,19 +577,13 @@ func lowerForeachStmt(n *RedNode, file *File) ast.Node {
 
 func lowerBreakStmt(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
-	var level ast.Node
-	if expr := firstExprChild(n); expr != nil {
-		level = lowerExpr(expr, file)
-	}
+	level, _ := lowerFirstExprChild(n, file)
 	return &ast.BreakNode{Level: level, Pos: pos, EndPos: end}
 }
 
 func lowerContinueStmt(n *RedNode, file *File) ast.Node {
 	pos, end := nodePos(file, n)
-	var level ast.Node
-	if expr := firstExprChild(n); expr != nil {
-		level = lowerExpr(expr, file)
-	}
+	level, _ := lowerFirstExprChild(n, file)
 	return &ast.ContinueNode{Level: level, Pos: pos, EndPos: end}
 }
 
