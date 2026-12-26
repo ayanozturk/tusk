@@ -75,19 +75,20 @@ func lowerStmt(n *RedNode, file *File) ast.Node {
 	if n == nil {
 		return nil
 	}
-	pos, end := nodePos(file, n)
-	switch n.Kind() {
-	case KindExpressionStmt:
+	if n.Kind() == KindExpressionStmt {
 		lowered, _ := lowerFirstExprChild(n, file)
 		if lowered == nil {
 			return nil
 		}
-		// Reuse outer nodePos; override from lowered expr when classic coords are set.
-		if p := lowered.GetPos(); p.Line > 0 {
-			pos = p
-		}
-		if e := lowered.GetEndPos(); e.Line > 0 {
-			end = e
+		pos, end := lowered.GetPos(), lowered.GetEndPos()
+		if pos.Line <= 0 || end.Line <= 0 {
+			startFallback, endFallback := nodePos(file, n)
+			if pos.Line <= 0 {
+				pos = startFallback
+			}
+			if end.Line <= 0 {
+				end = endFallback
+			}
 		}
 		return &ast.ExpressionStmt{
 			Expr:   lowered,
@@ -95,6 +96,10 @@ func lowerStmt(n *RedNode, file *File) ast.Node {
 			Pos:    pos,
 			EndPos: end,
 		}
+	}
+
+	pos, end := nodePos(file, n)
+	switch n.Kind() {
 	case KindReturnStmt:
 		ret := &ast.ReturnNode{PHPDoc: leadingDocFromNode(n), Pos: pos, EndPos: end}
 		ret.Expr, _ = lowerFirstExprChild(n, file)
