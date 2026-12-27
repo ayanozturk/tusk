@@ -3,6 +3,7 @@
 `cmd/phpstan-compat` reports corpus-scoped diagnostic compatibility at each PHPStan level. The headline percentage is the F1 score: the harmonic mean of diagnostic precision and recall over exact normalized first-party path, start line, and a compatible PHPStan identifier.
 
 - Compatible identifiers come from the reviewed differential manifests (`testdata/diagnostic-differential*/manifest.json`). Clean differential cases intentionally contain no codes or identifiers and therefore add no crosswalk entry.
+- A fixture with unrelated diagnostics can define `crosswalkPairs`, an array of reviewed `{"engineCode": "...", "phpstanIdentifier": "..."}` pairs. Both names must appear in that fixture's existing expectations. When the array is present, only the listed pairs contribute mappings; an empty array contributes none. Omission preserves the legacy pairing of the expectation lists. This does not remove or change the fixture's expected diagnostics.
 - Duplicate diagnostics are counted separately.
 - An engine diagnostic without a reviewed identifier mapping is counted as engine-only and is also reported as unmapped.
 - PHPStan identifiers that never appear in the reviewed crosswalk at or below the measured level are **unreviewed** (framework/extension families and unimplemented core identifiers). They still affect the headline F1, but are labelled separately as `phpstanOnlyUnreviewed`. A second **reviewed F1** uses only mapped engine codes and reviewed PHPStan identifiers so framework noise is not mistaken for core-rule misses.

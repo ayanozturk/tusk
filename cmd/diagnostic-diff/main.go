@@ -18,6 +18,7 @@ import (
 	"github.com/ayanozturk/tusk/analyse"
 	"github.com/ayanozturk/tusk/ast"
 	"github.com/ayanozturk/tusk/diag"
+	"github.com/ayanozturk/tusk/internal/differentialfixture"
 	"github.com/ayanozturk/tusk/syntax"
 )
 
@@ -39,12 +40,13 @@ type manifestReference struct {
 }
 
 type manifestCase struct {
-	ID                 string   `json:"id"`
-	Capability         string   `json:"capability"`
-	File               string   `json:"file"`
-	EngineSupport      string   `json:"engineSupport,omitempty"`
-	EngineCodes        []string `json:"engineCodes"`
-	PHPStanIdentifiers []string `json:"phpstanIdentifiers"`
+	ID                 string                              `json:"id"`
+	Capability         string                              `json:"capability"`
+	File               string                              `json:"file"`
+	EngineSupport      string                              `json:"engineSupport,omitempty"`
+	EngineCodes        []string                            `json:"engineCodes"`
+	PHPStanIdentifiers []string                            `json:"phpstanIdentifiers"`
+	CrosswalkPairs     []differentialfixture.CrosswalkPair `json:"crosswalkPairs,omitempty"`
 }
 
 type differentialReport struct {
@@ -237,6 +239,9 @@ func loadManifest(path string) (manifest, error) {
 		}
 		if fixture.EngineSupport == "unsupported" && len(fixture.PHPStanIdentifiers) == 0 {
 			return manifest{}, fmt.Errorf("unsupported manifest case %q must name at least one PHPStan identifier", fixture.ID)
+		}
+		if err := differentialfixture.ValidateCrosswalkPairs(fixture.CrosswalkPairs, fixture.EngineCodes, fixture.PHPStanIdentifiers); err != nil {
+			return manifest{}, fmt.Errorf("manifest case %q: %w", fixture.ID, err)
 		}
 		if _, duplicate := seen[fixture.ID]; duplicate {
 			return manifest{}, fmt.Errorf("duplicate manifest case id %q", fixture.ID)
