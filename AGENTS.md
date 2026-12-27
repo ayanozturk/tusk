@@ -4,12 +4,13 @@ This repo is the Go PHP parser and static analyser. Sibling LSP delivery lives i
 
 ## Finishing an iteration
 
-Finish each implementation iteration with a version bump, commit and push.
-Check remote tags first. On development branches, increment the next patch
-prerelease tag (for example, `v1.0.1-dev.1` then `v1.0.1-dev.2`). After
-validation, commit the changes, create the annotated Go module tag on that
-commit and push the branch and tag together. Verify the remote branch and
-peeled tag both point to the intended commit. Report the version and commit.
+Start each implementation iteration on `main` and fast-forward it from
+`origin/main` before making changes. Finish with validation, a version bump,
+a commit and a push. Check remote tags and increment the development prerelease
+suffix for the next patch version. Create the annotated Go module tag on the
+validated commit and push `main` and the tag together. Verify remote `main`
+and the peeled tag both point to the intended commit. Report the version and
+commit.
 Keep stable releases and marketplace publishing separate.
 
 ## Planning files
