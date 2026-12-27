@@ -20,10 +20,9 @@ func TestLiteralEntryConditionLocationsAndLevels(t *testing.T) {
 			{level4CertainStringIdentityCode, 7, 12, 7, 30},
 			{level4ExhaustiveStringOrCode, 6, 12, 7, 30},
 		},
-		"remaining-entry-literal.php": {
-			{level4CertainStringIdentityCode, 9, 12, 9, 30},
-		},
-		"finite-literal-entry-clean.php": nil,
+		"remaining-entry-literal.php":         nil,
+		"finite-literal-entry-clean.php":      nil,
+		"finite-literal-entry-inline-var.php": nil,
 	} {
 		t.Run(file, func(t *testing.T) {
 			source, err := os.ReadFile(filepath.Join("..", "testdata", "diagnostic-differential-level4", file))
@@ -66,6 +65,26 @@ function textual($c): bool { return $c === 'red' or $c === 'blue'; }
 function embeddedWrite($c): bool { return ($c = 'red') === 'red' || $c === 'blue'; }
 /** @param 'r|ed'|'blue' $c */
 function pipeInLiteral($c): bool { return $c === 'r|ed' || $c === 'blue'; }
+/** @param 'red'|'blue' $c */
+function interpolated($c): bool { return $c === "r{$c}" || $c === 'blue'; }
+/** @param 'red'|'blue' $c */
+function escaped($c): bool { return $c === "r\x65d" || $c === 'blue'; }
+/** @param 'red'|'blue' $c */
+function assertionBeforeIf($c): bool {
+    /** @var 'green' $c */
+    if ($c === 'red') {
+        return false;
+    }
+    return $c === 'blue';
+}
+/** @param 'red'|'blue' $c */
+function assertionOnExit($c): bool {
+    if ($c === 'red') {
+        /** @var 'green' $c */
+        return false;
+    }
+    return $c === 'blue';
+}
 `
 	assertLiteralEntryLocations(t, "boundaries.php", []byte(source), 4, nil, nil)
 }
@@ -78,6 +97,35 @@ func TestLiteralEntryConditionsCanBeDisabledSeparately(t *testing.T) {
 	assertLiteralEntryLocations(t, "disabled.php", source, 4, map[string]bool{
 		level4CertainStringIdentityCode: true,
 	}, []literalEntryLocation{{level4ExhaustiveStringOrCode, 4, 12, 4, 41}})
+}
+
+func TestLiteralEntryConditionsSkipRecoveringCST(t *testing.T) {
+	const noSemicolon = `<?php
+/** @param 'red'|'blue' $c */
+function incompleteReturn($c): bool {
+    return $c === 'red' || $c === 'blue'
+}
+`
+	assertLiteralEntryLocations(t, "incomplete-return.php", []byte(noSemicolon), 4, nil, nil)
+	const otherwiseValidReturn = `<?php
+/** @param 'red'|'blue' $c */
+function entryReturn($c): bool {
+    return $c === 'red' || $c === 'blue';
+}
+function broken(
+`
+	source := []byte(otherwiseValidReturn)
+	nodes, parsed := syntax.ParseCompactForAnalysis(source)
+	if len(parsed.Diagnostics) == 0 {
+		t.Fatal("expected recoverable parser diagnostic")
+	}
+	level := 4
+	ctx := &AnalysisContext{AnalysisLevel: &level, Content: source, Parsed: parsed}
+	for _, item := range RunAnalysisRulesWithContext("recovering.php", nodes, ctx) {
+		if item.Code == level4ExhaustiveStringOrCode || item.Code == level4CertainStringIdentityCode {
+			t.Fatalf("unexpected literal-entry issue on recovering CST: %#v", item)
+		}
+	}
 }
 
 func assertLiteralEntryLocations(t *testing.T, filename string, source []byte, level int, disabled map[string]bool, want []literalEntryLocation) {

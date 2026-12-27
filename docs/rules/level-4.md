@@ -8,7 +8,7 @@
 
 - **Introduced at this level:** 4 registered levelled rules: `Generic.CodeAnalysis.UnreachableCode`, `Level4.UnusedMethodResult`, `Level4.ExhaustiveStringOr` and `Level4.CertainStringIdentity`.
 - **Cumulative registered levelled rules:** 30.
-- **Checked-in differential pack:** 22 cases in `testdata/diagnostic-differential-level4`.
+- **Checked-in differential pack:** 23 cases in `testdata/diagnostic-differential-level4`.
 
 ## Registered rules, one by one
 
@@ -82,28 +82,26 @@ If every documented value really is supported, return `true` directly.
 
 ### `Level4.CertainStringIdentity`
 
-**What it checks:** Reports the always-true right comparison of the exhaustive entry disjunction above, or the direct return comparison immediately after a single strict guard that returns a boolean on the other documented alternative.
+**What it checks:** Reports the always-true right comparison of the exhaustive entry disjunction above.
 
-**Why it helps:** The earlier check leaves only one possible value here. The second comparison is redundant under the function's parameter contract.
+**Why it helps:** Short-circuit evaluation leaves only one possible value on the right. The second comparison is redundant under the function's parameter contract.
 
 **Example that reports:**
 
 ```php
 <?php
 /** @param 'red'|'blue' $colour */
-function isBlue(string $colour): bool {
-    if ($colour === 'red') {
-        return false;
-    }
-    return $colour === 'blue';
+function isSupported(string $colour): bool {
+    return $colour === 'red'
+        || $colour === 'blue';
 }
 ```
 
-If the declaration is correct, the function can just return `$colour === 'blue'`.
+If the declaration is correct, the function can just return `true`.
 
 ## Coverage and boundaries
 
-The two literal-entry rules trust only explicitly documented pairs of distinct, unescaped string values on a required, non-variadic, by-value parameter. A write, call or other statement before the return makes the check inapplicable, except for the single entry guard described above. Looser operators, incompatible native hints, longer conditions and general flow-sensitive tautologies are not covered. The pinned differential fixtures include incomplete, different-parameter, reassigned and non-terminating controls.
+The two literal-entry rules trust only explicitly documented pairs of distinct, unescaped string values on a required, non-variadic, by-value parameter. An inline PHPDoc assertion on the return, a missing terminating semicolon, parser recovery in the production CST, or any earlier statement makes the check inapplicable. Looser operators, incompatible native hints, longer conditions and general flow-sensitive tautologies (including comparisons after a terminating guard) are not covered. The pinned differential fixtures distinguish incomplete, different-parameter, reassigned and non-terminating controls from the explicitly unsupported guard and inline-assertion cases.
 
 `Generic.CodeAnalysis.UnreachableCode` reports selected statements that cannot execute after terminating control flow, such as `return` and `throw`. The pinned PHPStan 2.4.1 differential pack covers both terminators, a clean conditional-return control, and confirms that `value-of` and quoted PHPDoc string argument mismatches, including assignment, branch-join, and strict-comparison controls, remain silent at level 4 before argument checking begins at level 5. Exact PHPDoc string return and property mismatches report through the level-3 return/property checks; their argument mismatch control remains gated until level 5. This is a focused dead-code check, not a complete reachability proof for every PHP construct or path-sensitive condition.
 

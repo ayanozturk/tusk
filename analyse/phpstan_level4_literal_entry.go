@@ -95,44 +95,26 @@ func exhaustiveEntryParameter(fn *ast.FunctionNode, scope *functionScope, name, 
 }
 
 // Check both AST and CST-produced entry statements with the same proof.
-func appendLiteralEntryIssues(ctx *AnalysisContext, filename string, fn *ast.FunctionNode, scope *functionScope, first, next ast.Node) {
-	var left, right ast.Node
-	var disjunction *ast.BinaryExpr
-	switch entry := first.(type) {
-	case *ast.ReturnNode:
-		expression, ok := entry.Expr.(*ast.BinaryExpr)
-		if !ok || expression.Operator != "||" || entry.PHPDoc != nil {
-			return
-		}
-		disjunction, left, right = expression, expression.Left, expression.Right
-	case *ast.IfNode:
-		result, ok := next.(*ast.ReturnNode)
-		if !ok || result.PHPDoc != nil || entry.Else != nil || len(entry.ElseIfs) != 0 || len(entry.Body) != 1 {
-			return
-		}
-		exit, ok := entry.Body[0].(*ast.ReturnNode)
-		if !ok {
-			return
-		}
-		switch exit.Expr.(type) {
-		case *ast.BooleanLiteral, *ast.BooleanNode:
-		default:
-			return
-		}
-		left, right = entry.Condition, result.Expr
-	default:
+// Do not extend this across an if statement: the compatibility AST does not
+// preserve inline PHPDoc on an if, so it cannot rule out an intervening @var.
+func appendLiteralEntryIssues(ctx *AnalysisContext, filename string, fn *ast.FunctionNode, scope *functionScope, first ast.Node) {
+	entry, ok := first.(*ast.ReturnNode)
+	if !ok || entry.PHPDoc != nil {
 		return
 	}
-	leftName, leftValue, leftOK := strictEntryStringCompare(left)
-	rightName, rightValue, rightOK := strictEntryStringCompare(right)
+	disjunction, ok := entry.Expr.(*ast.BinaryExpr)
+	if !ok || disjunction.Operator != "||" || entry.EndPos.Offset <= disjunction.EndPos.Offset {
+		return
+	}
+	leftName, leftValue, leftOK := strictEntryStringCompare(disjunction.Left)
+	rightName, rightValue, rightOK := strictEntryStringCompare(disjunction.Right)
 	if !leftOK || !rightOK || leftName != rightName ||
 		!exhaustiveEntryParameter(fn, scope, leftName, leftValue, rightValue) {
 		return
 	}
-	if disjunction != nil {
-		ctx.literalEntryIssues = append(ctx.literalEntryIssues, issueSpan(filename, disjunction,
-			level4ExhaustiveStringOrCode, "Both documented values are covered; this || expression is always true."))
-	}
-	ctx.literalEntryIssues = append(ctx.literalEntryIssues, issueSpan(filename, right,
-		level4CertainStringIdentityCode, "Only the remaining documented value reaches this strict comparison, so it is always true."))
+	ctx.literalEntryIssues = append(ctx.literalEntryIssues,
+		issueSpan(filename, disjunction, level4ExhaustiveStringOrCode,
+			"Both documented values are covered; this || expression is always true."),
+		issueSpan(filename, disjunction.Right, level4CertainStringIdentityCode,
+			"Only the remaining documented value reaches this strict comparison, so it is always true."))
 }

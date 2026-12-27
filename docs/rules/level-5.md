@@ -8,7 +8,7 @@
 
 - **Introduced at this level:** 1 registered levelled rule, `A.ARG.TYPE`.
 - **Cumulative registered levelled rules:** 31.
-- **Checked-in differential pack:** 111 cases in `testdata/diagnostic-differential-level5`.
+- **Checked-in differential pack:** 112 cases in `testdata/diagnostic-differential-level5`.
 
 ## Registered rules, one by one
 

@@ -121,7 +121,7 @@ func (w *argCallCSTWalker) walkDeclaration(n *syntax.RedNode, class *ast.ClassNo
 						}
 						scope := newFunctionScopeWithContext(w.ctx, classCtx, fn, w.fileCtx)
 						if body := syntax.FunctionBody(child); body != nil {
-							w.walkFunctionStatements(body, scope, fn)
+							w.walkStatementList(body, scope, nil, fn)
 						}
 					}
 				}
@@ -134,56 +134,34 @@ func (w *argCallCSTWalker) walkDeclaration(n *syntax.RedNode, class *ast.ClassNo
 		}
 		scope := newFunctionScopeWithContext(w.ctx, class, fn, w.fileCtx)
 		if body := syntax.FunctionBody(n); body != nil {
-			w.walkFunctionStatements(body, scope, fn)
+			w.walkStatementList(body, scope, nil, fn)
 		}
 	default:
 		if syntax.IsStatementKind(n.Kind()) {
-			w.walkStatement(n, fileScope, nil)
+			w.walkStatement(n, fileScope, nil, nil)
 		}
 	}
 }
 
-func (w *argCallCSTWalker) walkStatementList(list *syntax.RedNode, scope *functionScope, prefix []*syntax.RedNode) {
+func (w *argCallCSTWalker) walkStatementList(list *syntax.RedNode, scope *functionScope, prefix []*syntax.RedNode, entryFn *ast.FunctionNode) {
 	if list == nil || scope == nil {
 		return
 	}
-	w.walkStatementSiblings(syntax.StatementSiblings(list), scope, prefix)
-}
-
-func (w *argCallCSTWalker) walkFunctionStatements(list *syntax.RedNode, scope *functionScope, fn *ast.FunctionNode) {
 	siblings := syntax.StatementSiblings(list)
-	if len(siblings) != 0 && mayCheckLiteralEntry(w.ctx, fn) {
-		first := siblings[0]
-		switch first.Kind() {
-		case syntax.KindReturnStmt:
-			appendLiteralEntryIssues(w.ctx, w.filename, fn, scope, syntax.LowerStmtNode(first, w.file), nil)
-		case syntax.KindIfStmt:
-			if len(siblings) > 1 && siblings[1].Kind() == syntax.KindReturnStmt &&
-				syntax.IfElse(first) == nil && len(syntax.IfElseIfs(first)) == 0 {
-				body := syntax.StatementBodyList(syntax.IfBody(first))
-				if len(body) == 1 && body[0].Kind() == syntax.KindReturnStmt {
-					appendLiteralEntryIssues(w.ctx, w.filename, fn, scope, syntax.LowerStmtNode(first, w.file), syntax.LowerStmtNode(siblings[1], w.file))
-				}
-			}
-		}
-	}
-	w.walkStatementSiblings(siblings, scope, nil)
-}
-
-func (w *argCallCSTWalker) walkStatementSiblings(siblings []*syntax.RedNode, scope *functionScope, prefix []*syntax.RedNode) {
 	for i, stmt := range siblings {
 		prior := append(append([]*syntax.RedNode(nil), prefix...), siblings[:i]...)
-		w.walkStatement(stmt, scope, prior)
+		w.walkStatement(stmt, scope, prior, entryFn)
+		entryFn = nil
 	}
 }
 
 func (w *argCallCSTWalker) walkBody(body *syntax.RedNode, scope *functionScope) {
 	if body != nil && body.Kind() == syntax.KindStatementList {
-		w.walkStatementList(body, scope, nil)
+		w.walkStatementList(body, scope, nil, nil)
 		return
 	}
 	for _, stmt := range syntax.StatementBodyList(body) {
-		w.walkStatement(stmt, scope, nil)
+		w.walkStatement(stmt, scope, nil, nil)
 	}
 }
 
@@ -194,7 +172,7 @@ func (w *argCallCSTWalker) lowerExpr(n *syntax.RedNode) ast.Node {
 	return syntax.LowerExprNode(n, w.file)
 }
 
-func (w *argCallCSTWalker) walkStatement(n *syntax.RedNode, scope *functionScope, prefix []*syntax.RedNode) {
+func (w *argCallCSTWalker) walkStatement(n *syntax.RedNode, scope *functionScope, prefix []*syntax.RedNode, entryFn *ast.FunctionNode) {
 	if n == nil || scope == nil {
 		return
 	}
@@ -226,6 +204,15 @@ func (w *argCallCSTWalker) walkStatement(n *syntax.RedNode, scope *functionScope
 		syntax.KindBreakStmt, syntax.KindContinueStmt:
 		stmt := syntax.LowerStmtNode(n, w.file)
 		if stmt != nil {
+			if entryFn != nil && n.Kind() == syntax.KindReturnStmt &&
+				len(w.ctx.Parsed.Diagnostics) == 0 && mayCheckLiteralEntry(w.ctx, entryFn) {
+				// The lossless parser may preserve a return without a semicolon
+				// without emitting a parse diagnostic. Check the real terminator.
+				end := stmt.GetEndPos().Offset
+				if end > 0 && end <= len(w.file.Source) && w.file.Source[end-1] == ';' {
+					appendLiteralEntryIssues(w.ctx, w.filename, entryFn, scope, stmt)
+				}
+			}
 			walkStatementsForArgTypesUsing([]ast.Node{stmt}, scope, w.ctx, w.filename, w.typeIssues, w.observe)
 		}
 	}

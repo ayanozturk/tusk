@@ -20,10 +20,19 @@
     },
     {
       "id": "remaining-entry-literal",
-      "capability": "a strict string comparison is true after a terminating entry guard",
+      "capability": "unsupported strict string comparison after a terminating entry guard",
       "file": "remaining-entry-literal.php",
-      "engineCodes": ["Level4.CertainStringIdentity"],
+      "engineSupport": "unsupported",
+      "engineCodes": [],
       "phpstanIdentifiers": ["identical.alwaysTrue"]
+    },
+    {
+      "id": "finite-literal-entry-inline-var",
+      "capability": "unsupported reassigned type from inline PHPDoc before an entry return",
+      "file": "finite-literal-entry-inline-var.php",
+      "engineSupport": "unsupported",
+      "engineCodes": [],
+      "phpstanIdentifiers": ["booleanOr.alwaysFalse", "identical.alwaysFalse", "identical.alwaysFalse"]
     },
     {
       "id": "finite-literal-entry-clean",
