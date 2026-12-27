@@ -8,6 +8,31 @@
   },
   "cases": [
     {
+      "id": "exhaustive-entry-disjunction",
+      "capability": "exhaustive strict string comparisons on a function-entry parameter",
+      "file": "exhaustive-entry-disjunction.php",
+      "engineCodes": ["Level4.ExhaustiveStringOr", "Level4.CertainStringIdentity"],
+      "phpstanIdentifiers": ["booleanOr.alwaysTrue", "identical.alwaysTrue"],
+      "crosswalkPairs": [
+        {"engineCode": "Level4.ExhaustiveStringOr", "phpstanIdentifier": "booleanOr.alwaysTrue"},
+        {"engineCode": "Level4.CertainStringIdentity", "phpstanIdentifier": "identical.alwaysTrue"}
+      ]
+    },
+    {
+      "id": "remaining-entry-literal",
+      "capability": "a strict string comparison is true after a terminating entry guard",
+      "file": "remaining-entry-literal.php",
+      "engineCodes": ["Level4.CertainStringIdentity"],
+      "phpstanIdentifiers": ["identical.alwaysTrue"]
+    },
+    {
+      "id": "finite-literal-entry-clean",
+      "capability": "non-exhaustive, different, reassigned, and still-reachable entry alternatives",
+      "file": "finite-literal-entry-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
       "id": "discarded-throwable-location",
       "capability": "discarded throwable location",
       "file": "discarded-throwable-location.php",

@@ -1,14 +1,14 @@
 # PHPStan-compatible rules: level 4
 
-<!-- rule-inventory: level=4 introduced=2 cumulative=28 -->
+<!-- rule-inventory: level=4 introduced=4 cumulative=30 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
-- **Introduced at this level:** 2 registered levelled rules, `Generic.CodeAnalysis.UnreachableCode` and `Level4.UnusedMethodResult`.
-- **Cumulative registered levelled rules:** 28.
-- **Checked-in differential pack:** 19 cases in `testdata/diagnostic-differential-level4`.
+- **Introduced at this level:** 4 registered levelled rules: `Generic.CodeAnalysis.UnreachableCode`, `Level4.UnusedMethodResult`, `Level4.ExhaustiveStringOr` and `Level4.CertainStringIdentity`.
+- **Cumulative registered levelled rules:** 30.
+- **Checked-in differential pack:** 22 cases in `testdata/diagnostic-differential-level4`.
 
 ## Registered rules, one by one
 
@@ -62,7 +62,48 @@ function value(): int {
 }
 ```
 
+### `Level4.ExhaustiveStringOr`
+
+**What it checks:** Reports a direct entry return using two strict `===` string comparisons joined by `||` when both compare the same parameter and cover exactly its two PHPDoc alternatives.
+
+**Why it helps:** An apparently selective condition that always succeeds can hide a missing case or stale logic.
+
+**Example that reports:**
+
+```php
+<?php
+/** @param 'red'|'blue' $colour */
+function isSupported(string $colour): bool {
+    return $colour === 'red' || $colour === 'blue';
+}
+```
+
+If every documented value really is supported, return `true` directly.
+
+### `Level4.CertainStringIdentity`
+
+**What it checks:** Reports the always-true right comparison of the exhaustive entry disjunction above, or the direct return comparison immediately after a single strict guard that returns a boolean on the other documented alternative.
+
+**Why it helps:** The earlier check leaves only one possible value here. The second comparison is redundant under the function's parameter contract.
+
+**Example that reports:**
+
+```php
+<?php
+/** @param 'red'|'blue' $colour */
+function isBlue(string $colour): bool {
+    if ($colour === 'red') {
+        return false;
+    }
+    return $colour === 'blue';
+}
+```
+
+If the declaration is correct, the function can just return `$colour === 'blue'`.
+
 ## Coverage and boundaries
+
+The two literal-entry rules trust only explicitly documented pairs of distinct, unescaped string values on a required, non-variadic, by-value parameter. A write, call or other statement before the return makes the check inapplicable, except for the single entry guard described above. Looser operators, incompatible native hints, longer conditions and general flow-sensitive tautologies are not covered. The pinned differential fixtures include incomplete, different-parameter, reassigned and non-terminating controls.
 
 `Generic.CodeAnalysis.UnreachableCode` reports selected statements that cannot execute after terminating control flow, such as `return` and `throw`. The pinned PHPStan 2.4.1 differential pack covers both terminators, a clean conditional-return control, and confirms that `value-of` and quoted PHPDoc string argument mismatches, including assignment, branch-join, and strict-comparison controls, remain silent at level 4 before argument checking begins at level 5. Exact PHPDoc string return and property mismatches report through the level-3 return/property checks; their argument mismatch control remains gated until level 5. This is a focused dead-code check, not a complete reachability proof for every PHP construct or path-sensitive condition.
 

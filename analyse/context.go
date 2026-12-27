@@ -306,6 +306,7 @@ type AnalysisContext struct {
 	namespaceContextByNode  map[*ast.NamespaceNode]FileTypeContext
 
 	argTypeIssues         []AnalysisIssue
+	literalEntryIssues    []AnalysisIssue
 	argCountIssues        []AnalysisIssue
 	argCountSink          *[]AnalysisIssue
 	deprecatedCallIssues  []AnalysisIssue
@@ -355,6 +356,7 @@ func releaseEphemeralAnalysisState(ctx *AnalysisContext) {
 	ctx.methodReceiverIssues = nil
 	ctx.hasMethodReceiverIssues = false
 	ctx.argTypeIssues = nil
+	ctx.literalEntryIssues = nil
 	ctx.argCountIssues = nil
 	ctx.argCountSink = nil
 	ctx.deprecatedCallIssues = nil

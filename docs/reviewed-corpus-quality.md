@@ -187,8 +187,8 @@ normalization as a disposition without a reproducer for that finding.
 ### Differential fixtures
 
 The checked-in packs and their pinned PHPStan versions are declared in
-`testdata/diagnostic-differential*/manifest.json` (**127 / 48 / 121 / 58 / 19 /
-111 / 30 / 19 / 52** cases across levels 0–8, 585 total, targeting PHPStan
+`testdata/diagnostic-differential*/manifest.json` (**127 / 48 / 121 / 58 / 22 /
+112 / 30 / 19 / 52** cases across levels 0–8, 589 total, targeting PHPStan
 2.4.1); `cmd/diagnostic-diff` compares both diagnostic lists, including
 duplicates. Re-run every pinned pack on the release candidate before accepting
 this gate.

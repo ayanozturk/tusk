@@ -1,13 +1,13 @@
 # PHPStan-compatible rules: level 5
 
-<!-- rule-inventory: level=5 introduced=1 cumulative=29 -->
+<!-- rule-inventory: level=5 introduced=1 cumulative=31 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
 - **Introduced at this level:** 1 registered levelled rule, `A.ARG.TYPE`.
-- **Cumulative registered levelled rules:** 29.
+- **Cumulative registered levelled rules:** 31.
 - **Checked-in differential pack:** 111 cases in `testdata/diagnostic-differential-level5`.
 
 ## Registered rules, one by one

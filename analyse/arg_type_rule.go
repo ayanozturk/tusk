@@ -91,6 +91,13 @@ func walkArgCallDeclarations(nodes []ast.Node, class *ast.ClassNode, ctx *Analys
 			walkArgCallDeclarations(n.Methods, enumClass, ctx, filename, fileCtx, typeIssueSink, observe)
 		case *ast.FunctionNode:
 			fnScope := analysisFunctionScope(ctx, class, n, fileCtx)
+			if len(n.Body) != 0 && mayCheckLiteralEntry(ctx, n) {
+				var next ast.Node
+				if len(n.Body) > 1 {
+					next = n.Body[1]
+				}
+				appendLiteralEntryIssues(ctx, filename, n, fnScope, n.Body[0], next)
+			}
 			walkStatementsForArgTypesUsing(n.Body, fnScope, ctx, filename, typeIssueSink, observe)
 		case *ast.PropertyNode:
 			walkArgCallProperty(n, class, ctx, filename, fileCtx, typeIssueSink, observe)

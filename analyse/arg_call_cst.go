@@ -121,7 +121,7 @@ func (w *argCallCSTWalker) walkDeclaration(n *syntax.RedNode, class *ast.ClassNo
 						}
 						scope := newFunctionScopeWithContext(w.ctx, classCtx, fn, w.fileCtx)
 						if body := syntax.FunctionBody(child); body != nil {
-							w.walkStatementList(body, scope, nil)
+							w.walkFunctionStatements(body, scope, fn)
 						}
 					}
 				}
@@ -134,7 +134,7 @@ func (w *argCallCSTWalker) walkDeclaration(n *syntax.RedNode, class *ast.ClassNo
 		}
 		scope := newFunctionScopeWithContext(w.ctx, class, fn, w.fileCtx)
 		if body := syntax.FunctionBody(n); body != nil {
-			w.walkStatementList(body, scope, nil)
+			w.walkFunctionStatements(body, scope, fn)
 		}
 	default:
 		if syntax.IsStatementKind(n.Kind()) {
@@ -147,7 +147,30 @@ func (w *argCallCSTWalker) walkStatementList(list *syntax.RedNode, scope *functi
 	if list == nil || scope == nil {
 		return
 	}
+	w.walkStatementSiblings(syntax.StatementSiblings(list), scope, prefix)
+}
+
+func (w *argCallCSTWalker) walkFunctionStatements(list *syntax.RedNode, scope *functionScope, fn *ast.FunctionNode) {
 	siblings := syntax.StatementSiblings(list)
+	if len(siblings) != 0 && mayCheckLiteralEntry(w.ctx, fn) {
+		first := siblings[0]
+		switch first.Kind() {
+		case syntax.KindReturnStmt:
+			appendLiteralEntryIssues(w.ctx, w.filename, fn, scope, syntax.LowerStmtNode(first, w.file), nil)
+		case syntax.KindIfStmt:
+			if len(siblings) > 1 && siblings[1].Kind() == syntax.KindReturnStmt &&
+				syntax.IfElse(first) == nil && len(syntax.IfElseIfs(first)) == 0 {
+				body := syntax.StatementBodyList(syntax.IfBody(first))
+				if len(body) == 1 && body[0].Kind() == syntax.KindReturnStmt {
+					appendLiteralEntryIssues(w.ctx, w.filename, fn, scope, syntax.LowerStmtNode(first, w.file), syntax.LowerStmtNode(siblings[1], w.file))
+				}
+			}
+		}
+	}
+	w.walkStatementSiblings(siblings, scope, nil)
+}
+
+func (w *argCallCSTWalker) walkStatementSiblings(siblings []*syntax.RedNode, scope *functionScope, prefix []*syntax.RedNode) {
 	for i, stmt := range siblings {
 		prior := append(append([]*syntax.RedNode(nil), prefix...), siblings[:i]...)
 		w.walkStatement(stmt, scope, prior)

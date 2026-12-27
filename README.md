@@ -151,14 +151,14 @@ For a rule-by-rule guide with examples and reasons for each check, start at the 
 | 1 | 2 | 4 | [Level 1 rules](docs/rules/level-1.md) |
 | 2 | 17 | 21 | [Level 2 rules](docs/rules/level-2.md) |
 | 3 | 5 | 26 | [Level 3 rules](docs/rules/level-3.md) |
-| 4 | 2 | 28 | [Level 4 rules](docs/rules/level-4.md) |
-| 5 | 1 | 29 | [Level 5 rules](docs/rules/level-5.md) |
-| 6 | 5 | 34 | [Level 6 rules](docs/rules/level-6.md) |
-| 7 | 1 | 35 | [Level 7 rules](docs/rules/level-7.md) |
-| 8 | 1 | 36 | [Level 8 rules](docs/rules/level-8.md) |
-| 9 | 1 | 37 | [Level 9 rules](docs/rules/level-9.md) |
-| 10 | 0 | 37 | [Level 10 rules](docs/rules/level-10.md) |
-| Unlevelled | 4 | 41 total registered | [Unlevelled rules](docs/rules/unlevelled.md) |
+| 4 | 4 | 30 | [Level 4 rules](docs/rules/level-4.md) |
+| 5 | 1 | 31 | [Level 5 rules](docs/rules/level-5.md) |
+| 6 | 5 | 36 | [Level 6 rules](docs/rules/level-6.md) |
+| 7 | 1 | 37 | [Level 7 rules](docs/rules/level-7.md) |
+| 8 | 1 | 38 | [Level 8 rules](docs/rules/level-8.md) |
+| 9 | 1 | 39 | [Level 9 rules](docs/rules/level-9.md) |
+| 10 | 0 | 39 | [Level 10 rules](docs/rules/level-10.md) |
+| Unlevelled | 4 | 43 total registered | [Unlevelled rules](docs/rules/unlevelled.md) |
 <!-- analysis-rule-level-table:end -->
 
 Run `go run ./cmd/rule-inventory` after adding or moving an analysis rule. The Go test suite compares this table and each detail page's inventory metadata with the live registry. It also checks that every registered analysis and style rule has a documented entry, example, and rationale. Update the entry and coverage notes in the same change as any rule addition, removal, rename, or behavior change; see the rule-documentation instructions in [AGENTS.md](AGENTS.md).
