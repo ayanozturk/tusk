@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/ayanozturk/tusk/ast"
+	"github.com/ayanozturk/tusk/syntax"
 )
 
 func BenchmarkPositionalArgumentTypes(b *testing.B) {
@@ -25,6 +26,24 @@ func BenchmarkPositionalArgumentTypes(b *testing.B) {
 	for b.Loop() {
 		var issues []AnalysisIssue
 		checkResolvedCallArgTypes("Function accept", method, args, nil, nil, "test.php", &issues, "")
+		if len(issues) != 0 {
+			b.Fatal(issues)
+		}
+	}
+}
+
+// Benchmark the type-checking portion of calls with no supplied arguments.
+// Argument-count diagnostics are handled separately by the traversal.
+func BenchmarkZeroArgumentCallTypes(b *testing.B) {
+	source := []byte("<?php namespace Demo; function configure(int $mode = 0): void {}")
+	nodes, _ := syntax.ParseAndLower(source)
+	ctx := &AnalysisContext{Resolver: BuildProjectIndex(map[string][]ast.Node{"test.php": nodes})}
+	scope := &functionScope{functionScopeContext: &functionScopeContext{typeCtx: FileTypeContext{Namespace: "Demo"}}}
+	call := &ast.FunctionCallNode{Name: &ast.IdentifierNode{Value: "configure"}}
+	b.ReportAllocs()
+	for b.Loop() {
+		var issues []AnalysisIssue
+		checkFunctionCallArgTypes(call, scope, ctx, "test.php", &issues)
 		if len(issues) != 0 {
 			b.Fatal(issues)
 		}

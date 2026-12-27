@@ -1790,6 +1790,9 @@ func observeSemanticExpression(filename string, expr ast.Node, scope *functionSc
 }
 
 func checkMethodCallArgTypes(call *ast.MethodCallNode, scope *functionScope, ctx *AnalysisContext, filename string, issues *[]AnalysisIssue) {
+	if call == nil || len(call.Args) == 0 {
+		return
+	}
 	method, ok := resolveMethodForCall(call, scope, ctx, filename)
 	if !ok || len(method.Params) == 0 {
 		return
@@ -1798,7 +1801,7 @@ func checkMethodCallArgTypes(call *ast.MethodCallNode, scope *functionScope, ctx
 }
 
 func checkFunctionCallArgTypes(call *ast.FunctionCallNode, scope *functionScope, ctx *AnalysisContext, filename string, issues *[]AnalysisIssue) {
-	if call == nil {
+	if call == nil || len(call.Args) == 0 {
 		return
 	}
 	if variable, ok := call.Name.(*ast.VariableNode); ok && scope != nil {
@@ -1832,7 +1835,7 @@ func checkFunctionCallArgTypes(call *ast.FunctionCallNode, scope *functionScope,
 		} else {
 			class = typeCtx.resolveClassLike(class)
 		}
-		if class != "" && len(call.Args) != 0 {
+		if class != "" {
 			if method, ok := resolveMethodView(ctx.Resolver, class, member); ok && method.IsStatic {
 				checkResolvedCallArgTypes("Method "+class+"::"+method.Name, method, call.Args, scope, ctx, filename, issues, class)
 			}
@@ -1853,6 +1856,9 @@ func checkFunctionCallArgTypes(call *ast.FunctionCallNode, scope *functionScope,
 }
 
 func checkNewArgTypes(node *ast.NewNode, scope *functionScope, ctx *AnalysisContext, filename string, issues *[]AnalysisIssue) {
+	if node == nil || len(node.Args) == 0 {
+		return
+	}
 	className, method, ok := resolveConstructorForNew(node, scope, ctx)
 	if !ok || len(method.Params) == 0 {
 		return
@@ -2110,8 +2116,47 @@ func genericInstanceTypeString(instance GenericInstance) string {
 	return instance.ClassName + "<" + strings.Join(instance.TypeArguments, ", ") + ">"
 }
 
+// Expand list literals before binding arguments so positional and variadic
+// checks see the same order as the call. Keep the original arguments when a
+// spread has keys or depends on a value whose contents are unknown.
+func expandLiteralArgumentLists(args []ast.Node) []ast.Node {
+	var expanded []ast.Node
+	for i, arg := range args {
+		spread, unpacked := arg.(*ast.UnpackedArgumentNode)
+		if !unpacked {
+			if expanded != nil {
+				expanded = append(expanded, arg)
+			}
+			continue
+		}
+		list, ok := spread.Expr.(*ast.ArrayNode)
+		if !ok {
+			return args
+		}
+		if expanded == nil {
+			expanded = make([]ast.Node, i, len(args)-1+len(list.Elements))
+			copy(expanded, args[:i])
+		}
+		for _, element := range list.Elements {
+			item, ok := element.(*ast.ArrayItemNode)
+			if !ok || item.Key != nil || item.Unpack || item.ByRef || item.Value == nil {
+				return args
+			}
+			expanded = append(expanded, item.Value)
+		}
+	}
+	if expanded != nil {
+		return expanded
+	}
+	return args
+}
+
 func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.Node, scope *functionScope, ctx *AnalysisContext, filename string, issues *[]AnalysisIssue, calleeClass string) {
 	if len(method.Params) == 0 || len(args) == 0 {
+		return
+	}
+	args = expandLiteralArgumentLists(args)
+	if len(args) == 0 {
 		return
 	}
 	if len(method.TemplateParams) > 0 {

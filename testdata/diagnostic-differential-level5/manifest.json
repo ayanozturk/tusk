@@ -1085,6 +1085,86 @@
       "file": "static-argument-inherited-self.php",
       "engineCodes": [],
       "phpstanIdentifiers": []
+    },
+    {
+      "id": "literal-unpack-positional-mismatch",
+      "capability": "literal unpack positional mismatch",
+      "file": "literal-unpack-positional-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "literal-unpack-positional-clean",
+      "capability": "literal unpack positional clean",
+      "file": "literal-unpack-positional-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "literal-unpack-multiple-mismatch",
+      "capability": "literal unpack multiple mismatch",
+      "file": "literal-unpack-multiple-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "literal-unpack-empty-prefix",
+      "capability": "literal unpack empty prefix",
+      "file": "literal-unpack-empty-prefix.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "literal-unpack-static-mismatch",
+      "capability": "literal unpack static mismatch",
+      "file": "literal-unpack-static-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "literal-unpack-constructor-clean",
+      "capability": "literal unpack constructor clean",
+      "file": "literal-unpack-constructor-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "literal-unpack-variadic-mismatch",
+      "capability": "literal unpack variadic mismatch",
+      "file": "literal-unpack-variadic-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "literal-unpack-constructor-mismatch",
+      "capability": "a constructor checks positional types from a literal spread",
+      "file": "literal-unpack-constructor-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
     }
   ]
 }
