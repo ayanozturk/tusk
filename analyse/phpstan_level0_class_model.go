@@ -602,30 +602,51 @@ func findConcreteClassMethod(resolver SymbolResolver, className, methodName stri
 
 // PHP method declarations require every inherited input to remain legal.
 // Call-site scalar coercions (such as int to float) do not apply here.
-// Defer unresolved, context-relative and intersection contracts.
+// Defer unresolved and context-relative contracts.
 func nativeParameterCompatible(required, implemented string, ctx *AnalysisContext) bool {
-	if required == "" || implemented == "" || strings.EqualFold(required, implemented) || implemented == "mixed" || strings.ContainsAny(required, "&()") || strings.ContainsAny(implemented, "&()") {
+	if required == "" || implemented == "" || strings.EqualFold(required, implemented) || strings.EqualFold(implemented, "mixed") {
 		return true
 	}
-	old, newType := ParseType(required), ParseType(implemented)
-	for _, a := range old.atoms {
-		if a.key == "iterable" && newType.hasBuiltin("array") {
-			if _, acceptsTraversable := newType.atoms["class:traversable"]; acceptsTraversable {
-				continue
+	input, target := ParseType(required), ParseType(implemented)
+	if target.IsEmpty() {
+		return true
+	}
+	for _, branch := range input.alternatives {
+		if len(branch) == 1 && branch[0] == "iterable" {
+			// Iterable is a union. Each constituent may fit a different
+			// target branch, such as array|object.
+			if !nativeParameterBranchAccepted([]string{"array"}, ParseType("array"), target, ctx) ||
+				!nativeParameterBranchAccepted([]string{"class:traversable"}, ParseType("Traversable"), target, ctx) {
+				return false
 			}
-		}
-		accepted := false
-		for _, b := range newType.atoms {
-			if nativeAtomAccepted(a, b, ctx) {
-				accepted = true
-				break
-			}
-		}
-		if !accepted {
+		} else if !nativeParameterBranchAccepted(branch, input, target, ctx) {
 			return false
 		}
 	}
 	return true
+}
+
+func nativeParameterBranchAccepted(branch []string, input, target Type, ctx *AnalysisContext) bool {
+	for _, alternative := range target.alternatives {
+		matches := true
+		for _, targetKey := range alternative {
+			memberMatches := false
+			for _, inputKey := range branch {
+				if nativeAtomAccepted(input.atoms[inputKey], target.atoms[targetKey], ctx) {
+					memberMatches = true
+					break
+				}
+			}
+			if !memberMatches {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			return true
+		}
+	}
+	return false
 }
 
 func nativeAtomAccepted(input, target typeAtom, ctx *AnalysisContext) bool {

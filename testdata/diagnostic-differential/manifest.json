@@ -1398,6 +1398,85 @@
       "file": "iterable-return-nullable-union.php",
       "engineCodes": [],
       "phpstanIdentifiers": []
+    },
+    {
+      "id": "intersection-parameter-widened",
+      "capability": "intersection parameter widened",
+      "file": "intersection-parameter-widened.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "intersection-parameter-narrowed",
+      "capability": "intersection parameter narrowed",
+      "file": "intersection-parameter-narrowed.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "intersection-parameter-reordered",
+      "capability": "intersection parameter reordered",
+      "file": "intersection-parameter-reordered.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "intersection-parameter-extra-constraint",
+      "capability": "intersection parameter extra constraint",
+      "file": "intersection-parameter-extra-constraint.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "intersection-parameter-widened-nullable",
+      "capability": "intersection parameter widened nullable",
+      "file": "intersection-parameter-widened-nullable.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "intersection-parameter-missing-null",
+      "capability": "intersection parameter missing null",
+      "file": "intersection-parameter-missing-null.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "intersection-parameter-arm-dropped",
+      "capability": "intersection parameter arm dropped",
+      "file": "intersection-parameter-arm-dropped.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "intersection-parameter-arm-widened",
+      "capability": "intersection parameter arm widened",
+      "file": "intersection-parameter-arm-widened.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "iterable-parameter-array-or-object",
+      "capability": "iterable parameter array or object",
+      "file": "iterable-parameter-array-or-object.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }
