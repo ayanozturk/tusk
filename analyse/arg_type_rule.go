@@ -3,6 +3,7 @@ package analyse
 import (
 	"fmt"
 	"github.com/ayanozturk/tusk/ast"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -2151,6 +2152,8 @@ func expandLiteralArgumentSpreads(args []ast.Node) []ast.Node {
 			copy(expanded, args[:i])
 		}
 		var keys map[string]struct{}
+		var integerKeys map[int64]struct{}
+		var nextIntegerKey int64
 		for _, element := range list.Elements {
 			item, ok := element.(*ast.ArrayItemNode)
 			if !ok || item.Unpack || item.ByRef || item.Value == nil {
@@ -2160,12 +2163,39 @@ func expandLiteralArgumentSpreads(args []ast.Node) []ast.Node {
 				if seenNamed {
 					return args
 				}
+				if nextIntegerKey == math.MaxInt64 {
+					return args
+				}
+				if integerKeys != nil {
+					integerKeys[nextIntegerKey] = struct{}{}
+				}
+				nextIntegerKey++
 				expanded = append(expanded, item.Value)
 				continue
 			}
-			name, ok := stringLiteralValue(item.Key)
-			if !ok || name == "" || isNumericArrayKey(name) {
+			name, ok := literalArrayKey(item.Key)
+			if !ok || name == "" {
 				return args
+			}
+			if key, err := strconv.ParseInt(name, 10, 64); err == nil && strconv.FormatInt(key, 10) == name {
+				if seenNamed || key < 0 || key == math.MaxInt64 {
+					return args
+				}
+				if integerKeys == nil {
+					// Before the first explicit integer key, the
+					// positional elements had consecutive keys.
+					integerKeys = make(map[int64]struct{}, len(list.Elements))
+					for previous := int64(0); previous < nextIntegerKey; previous++ {
+						integerKeys[previous] = struct{}{}
+					}
+				}
+				if _, duplicate := integerKeys[key]; duplicate {
+					return args
+				}
+				integerKeys[key] = struct{}{}
+				nextIntegerKey = max(nextIntegerKey, key+1)
+				expanded = append(expanded, item.Value)
+				continue
 			}
 			if _, duplicate := keys[name]; duplicate {
 				// Duplicate array keys replace earlier values.
@@ -2246,9 +2276,10 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 		paramIndex := -1
 
 		if namedArg, ok := argNode.(*ast.NamedArgumentNode); ok {
-			if len(args) == 1 {
-				for idx, param := range method.Params {
-					if param.Name == namedArg.Name {
+			// A short signature or single lookup is cheaper to scan.
+			if len(args) == 1 || len(method.Params) <= 16 {
+				for idx := range method.Params {
+					if method.Params[idx].Name == namedArg.Name {
 						paramIndex = idx
 						break
 					}

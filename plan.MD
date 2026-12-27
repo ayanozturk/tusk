@@ -8,15 +8,15 @@ Scope: complete PHPDoc/type semantics, control-flow and variable/property flow, 
 
 ## Current baseline
 
-- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **144 / 48 / 121 / 58 / 19 / 134 / 30 / 19 / 52** cases across levels 0–8 (625 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
+- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **144 / 48 / 121 / 58 / 19 / 140 / 30 / 19 / 52** cases across levels 0–8 (631 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
 - **Shipped capabilities outside this checklist:** local read-only MCP server (`cmd/tusk-mcp`, documented in [docs/mcp.md](docs/mcp.md)), compact `syntax.ParseDocument` API, native contract and constructor-attribute checks, PHPDoc class-constant and `int-mask`/`key-of`/`value-of` types, `@phpstan-*`/`@psalm-*` tag precedence (`@var`/`@param`/`@return`), `@phpstan-import-type`/`@psalm-import-type` and inherited class type aliases, Level 6 inherited PHPDoc method/constructor signature resolution, structured/nullable generic parameter inference slices, and embedded-assignment / short-circuit variable-flow improvements.
 - **Open parser throughput target:** the original four-core, 17,888-file full-file parser performance target remains open and must be rechecked with the original dependency set before closing.
 
 ## Work sequence
 
-Check string-keyed literal spreads and named variadic arguments against
-resolved parameter types. Benchmark single named argument lookup without
-constructing a name index.
+Check numeric literal spread keys in insertion order and preserve names
+for strings such as `'01'`. Benchmark lookup for multiple named arguments
+on short signatures.
 
 1. [ ] Complete PHPDoc and generic type semantics: templates, bounds, variance, generic inheritance, aliases/imports, conditional and indexed types, key/value projections, callable signatures, shapes, non-empty and literal types, and integer ranges. Next slices need explicit regression/reference evidence for unsupported union structures, dependent bounds, generic callback contracts, arguments without recoverable generic context, and static-method argument checking.
 2. [ ] Extend CFG and variable/property flow through loops, exceptions, generators, closures, references, property initialization, readonly constraints, and dynamic properties. Keep state joins deterministic and add behavioral regression tests for each supported path.

@@ -3409,3 +3409,17 @@ function invalid(NotInvokable $plain): void {
 	}
 }
 
+func TestArgumentTypesDeferWhenLiteralSpreadReplacesAnEarlierValue(t *testing.T) {
+	for _, spread := range []string{
+		"['wrong', 0 => 42]",
+		"[3 => 'wrong', '3' => 42]",
+		"[3 => 1, 'wrong', 4 => 42]",
+	} {
+		t.Run(spread, func(t *testing.T) {
+			source := "<?php function accept(int ...$values): void {} accept(..." + spread + ");"
+			if issues := runAnalysisLevelOnFiles(t, map[string]string{"test.php": source}, 5); hasArgTypeIssue(issues) {
+				t.Fatalf("an overwritten array element created a type diagnostic: %+v", issues)
+			}
+		})
+	}
+}

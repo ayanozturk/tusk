@@ -1241,6 +1241,64 @@
       "file": "named-type-case-sensitive.php",
       "engineCodes": [],
       "phpstanIdentifiers": []
+    },
+    {
+      "id": "integer-key-unpack-out-of-order",
+      "capability": "integer key unpack out of order",
+      "file": "integer-key-unpack-out-of-order.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "integer-key-unpack-clean",
+      "capability": "integer key unpack clean",
+      "file": "integer-key-unpack-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "integer-key-unpack-implicit",
+      "capability": "integer key unpack implicit",
+      "file": "integer-key-unpack-implicit.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "integer-key-unpack-canonical-string",
+      "capability": "integer key unpack canonical string",
+      "file": "integer-key-unpack-canonical-string.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "integer-key-unpack-mixed-clean",
+      "capability": "integer key unpack mixed clean",
+      "file": "integer-key-unpack-mixed-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "noncanonical-string-key-unpack-variadic",
+      "capability": "noncanonical string key unpack variadic",
+      "file": "noncanonical-string-key-unpack-variadic.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
     }
   ]
 }
