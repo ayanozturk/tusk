@@ -1031,6 +1031,60 @@
       "file": "argument-phpdoc-var-precedence-target-clean.php",
       "engineCodes": [],
       "phpstanIdentifiers": []
+    },
+    {
+      "id": "static-argument-mismatch",
+      "capability": "static argument mismatch",
+      "file": "static-argument-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "static-argument-alias-clean",
+      "capability": "static argument alias clean",
+      "file": "static-argument-alias-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "static-argument-alias-mismatch",
+      "capability": "static argument alias mismatch",
+      "file": "static-argument-alias-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "static-argument-relative-mismatch",
+      "capability": "static argument relative mismatch",
+      "file": "static-argument-relative-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "static-argument-relative-clean",
+      "capability": "static argument relative clean",
+      "file": "static-argument-relative-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "static-argument-inherited-self",
+      "capability": "static argument inherited self",
+      "file": "static-argument-inherited-self.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }

@@ -1322,6 +1322,161 @@
       "phpstanIdentifiers": [
         "method.childReturnType"
       ]
+    },
+    {
+      "id": "iterable-parameter-expanded",
+      "capability": "iterable parameter expanded",
+      "file": "iterable-parameter-expanded.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "iterable-parameter-missing-null",
+      "capability": "iterable parameter missing null",
+      "file": "iterable-parameter-missing-null.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "iterable-parameter-only-array",
+      "capability": "iterable parameter only array",
+      "file": "iterable-parameter-only-array.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "iterable-parameter-only-traversable",
+      "capability": "iterable parameter only traversable",
+      "file": "iterable-parameter-only-traversable.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "iterable-return-expanded",
+      "capability": "iterable return expanded",
+      "file": "iterable-return-expanded.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "iterable-return-missing-array",
+      "capability": "iterable return missing array",
+      "file": "iterable-return-missing-array.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childReturnType"
+      ]
+    },
+    {
+      "id": "iterable-return-missing-null",
+      "capability": "iterable return missing null",
+      "file": "iterable-return-missing-null.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childReturnType"
+      ]
+    },
+    {
+      "id": "iterable-return-nullable-union",
+      "capability": "iterable return nullable union",
+      "file": "iterable-return-nullable-union.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "intersection-parameter-widened",
+      "capability": "intersection parameter widened",
+      "file": "intersection-parameter-widened.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "intersection-parameter-narrowed",
+      "capability": "intersection parameter narrowed",
+      "file": "intersection-parameter-narrowed.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "intersection-parameter-reordered",
+      "capability": "intersection parameter reordered",
+      "file": "intersection-parameter-reordered.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "intersection-parameter-extra-constraint",
+      "capability": "intersection parameter extra constraint",
+      "file": "intersection-parameter-extra-constraint.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "intersection-parameter-widened-nullable",
+      "capability": "intersection parameter widened nullable",
+      "file": "intersection-parameter-widened-nullable.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "intersection-parameter-missing-null",
+      "capability": "intersection parameter missing null",
+      "file": "intersection-parameter-missing-null.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "intersection-parameter-arm-dropped",
+      "capability": "intersection parameter arm dropped",
+      "file": "intersection-parameter-arm-dropped.php",
+      "engineCodes": [
+        "Level0.ClassModel"
+      ],
+      "phpstanIdentifiers": [
+        "method.childParameterType"
+      ]
+    },
+    {
+      "id": "intersection-parameter-arm-widened",
+      "capability": "intersection parameter arm widened",
+      "file": "intersection-parameter-arm-widened.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "iterable-parameter-array-or-object",
+      "capability": "iterable parameter array or object",
+      "file": "iterable-parameter-array-or-object.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }

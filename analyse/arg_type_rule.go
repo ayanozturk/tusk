@@ -1822,6 +1822,26 @@ func checkFunctionCallArgTypes(call *ast.FunctionCallNode, scope *functionScope,
 	if scope != nil {
 		typeCtx = scope.typeCtx
 	}
+	if class, member, staticCall := strings.Cut(name, "::"); staticCall {
+		if scope != nil {
+			switch asciiLowerIdent(class) {
+			case "self", "static":
+				class = scope.className
+			case "parent":
+				class = relativeParentClass(scope.className, ctx)
+			default:
+				class = typeCtx.resolveClassLike(class)
+			}
+		} else {
+			class = typeCtx.resolveClassLike(class)
+		}
+		if class != "" && len(call.Args) != 0 {
+			if method, ok := resolveMethodView(ctx.Resolver, class, member); ok && method.IsStatic {
+				checkResolvedCallArgTypes("Method "+class+"::"+method.Name, method, call.Args, scope, ctx, filename, issues, class)
+			}
+		}
+		return
+	}
 	resolvedName := resolveFunctionNameForCall(name, typeCtx, ctx)
 	function, ok := resolveFunctionView(ctx.Resolver, resolvedName)
 	if !ok || len(function.Params) == 0 {
@@ -2094,7 +2114,7 @@ func genericInstanceTypeString(instance GenericInstance) string {
 }
 
 func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.Node, scope *functionScope, ctx *AnalysisContext, filename string, issues *[]AnalysisIssue, calleeClass string) {
-	if len(method.Params) == 0 {
+	if len(method.Params) == 0 || len(args) == 0 {
 		return
 	}
 	if len(method.TemplateParams) > 0 {
@@ -2120,16 +2140,18 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 		}
 	}
 
-	nameToIndex := make(map[string]int, len(method.Params))
+	// Only named arguments can bind a slot ahead of the positional cursor.
+	// Delay the name index and used slots until a named argument occurs.
+	var nameToIndex map[string]int
+	var namedSlots map[int]struct{}
 	variadicIndex := -1
-	for idx, param := range method.Params {
-		nameToIndex[asciiLowerIdent(param.Name)] = idx
-		if param.IsVariadic {
+	for idx := len(method.Params) - 1; idx >= 0; idx-- {
+		if method.Params[idx].IsVariadic {
 			variadicIndex = idx
+			break
 		}
 	}
 
-	usedParams := map[int]struct{}{}
 	nextPositionalParam := 0
 
 	for _, argNode := range args {
@@ -2144,18 +2166,24 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 		}
 
 		paramIndex := -1
-		argLabel := ""
 
 		if namedArg, ok := argNode.(*ast.NamedArgumentNode); ok {
+			if nameToIndex == nil {
+				nameToIndex = make(map[string]int, len(method.Params))
+				for index, param := range method.Params {
+					nameToIndex[asciiLowerIdent(param.Name)] = index
+				}
+				namedSlots = make(map[int]struct{})
+			}
 			idx, ok := nameToIndex[asciiLowerIdent(namedArg.Name)]
 			if !ok {
 				continue
 			}
 			paramIndex = idx
-			argLabel = "$" + method.Params[idx].Name
+			namedSlots[idx] = struct{}{}
 		} else {
 			for nextPositionalParam < len(method.Params) {
-				if _, alreadyUsed := usedParams[nextPositionalParam]; alreadyUsed {
+				if _, alreadyUsed := namedSlots[nextPositionalParam]; alreadyUsed {
 					nextPositionalParam++
 					continue
 				}
@@ -2170,7 +2198,6 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 			} else {
 				return
 			}
-			argLabel = fmt.Sprintf("%d", paramIndex+1)
 		}
 
 		if paramIndex < 0 || paramIndex >= len(method.Params) {
@@ -2188,7 +2215,6 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 			}
 		}
 		if expected.IsEmpty() {
-			usedParams[paramIndex] = struct{}{}
 			continue
 		}
 
@@ -2211,7 +2237,6 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 		if !signatureMismatch && (!hasGenericContract || genericCompatible) &&
 			(argumentExpectedTypeAcceptsActual(expected, actual, scope, ctx) ||
 				(expected.hasBuiltin("callable") && isCallableArrayExpr(filename, argExpr, scope, ctx))) {
-			usedParams[paramIndex] = struct{}{}
 			continue
 		}
 		minimumLevel := argumentTypeIssueMinimumLevel(expected, actual, scope, ctx)
@@ -2221,7 +2246,6 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 			minimumLevel = 5
 		}
 		if !analysisLevelAtLeast(ctx, minimumLevel) {
-			usedParams[paramIndex] = struct{}{}
 			continue
 		}
 
@@ -2241,6 +2265,10 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 			}
 		}
 
+		argLabel := strconv.Itoa(paramIndex + 1)
+		if _, named := argNode.(*ast.NamedArgumentNode); named {
+			argLabel = "$" + param.Name
+		}
 		pos := argExpr.GetPos()
 		*issues = append(*issues, AnalysisIssue{
 			Filename: filename,
@@ -2249,8 +2277,6 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 			Code:     "A.ARG.TYPE",
 			Message:  fmt.Sprintf("%s argument %s expects %s, got %s", target, argLabel, expectedLabel, actualLabel),
 		})
-
-		usedParams[paramIndex] = struct{}{}
 	}
 }
 
