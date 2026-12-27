@@ -2116,33 +2116,69 @@ func genericInstanceTypeString(instance GenericInstance) string {
 	return instance.ClassName + "<" + strings.Join(instance.TypeArguments, ", ") + ">"
 }
 
-// Expand list literals before binding arguments so positional and variadic
-// checks see the same order as the call. Keep the original arguments when a
-// spread has keys or depends on a value whose contents are unknown.
-func expandLiteralArgumentLists(args []ast.Node) []ast.Node {
+// Bind literal spreads in PHP argument order. String keys are named
+// arguments. Leave spreads with uncertain keys or values in their original
+// form so the checker stops where ordering becomes unknown.
+func expandLiteralArgumentSpreads(args []ast.Node) []ast.Node {
 	var expanded []ast.Node
+	seenNamed := false
 	for i, arg := range args {
 		spread, unpacked := arg.(*ast.UnpackedArgumentNode)
 		if !unpacked {
 			if expanded != nil {
+				_, named := arg.(*ast.NamedArgumentNode)
+				if seenNamed && !named {
+					return args
+				}
+				seenNamed = seenNamed || named
 				expanded = append(expanded, arg)
 			}
 			continue
 		}
+		if expanded == nil {
+			for _, earlier := range args[:i] {
+				if _, named := earlier.(*ast.NamedArgumentNode); named {
+					return args
+				}
+			}
+		}
 		list, ok := spread.Expr.(*ast.ArrayNode)
-		if !ok {
+		if !ok || seenNamed {
 			return args
 		}
 		if expanded == nil {
 			expanded = make([]ast.Node, i, len(args)-1+len(list.Elements))
 			copy(expanded, args[:i])
 		}
+		var keys map[string]struct{}
 		for _, element := range list.Elements {
 			item, ok := element.(*ast.ArrayItemNode)
-			if !ok || item.Key != nil || item.Unpack || item.ByRef || item.Value == nil {
+			if !ok || item.Unpack || item.ByRef || item.Value == nil {
 				return args
 			}
-			expanded = append(expanded, item.Value)
+			if item.Key == nil {
+				if seenNamed {
+					return args
+				}
+				expanded = append(expanded, item.Value)
+				continue
+			}
+			name, ok := stringLiteralValue(item.Key)
+			if !ok || name == "" || isNumericArrayKey(name) {
+				return args
+			}
+			if _, duplicate := keys[name]; duplicate {
+				// Duplicate array keys replace earlier values.
+				return args
+			}
+			if keys == nil {
+				keys = make(map[string]struct{})
+			}
+			keys[name] = struct{}{}
+			seenNamed = true
+			expanded = append(expanded, &ast.NamedArgumentNode{
+				Name: name, Value: item.Value, Pos: item.Pos, EndPos: item.EndPos,
+			})
 		}
 	}
 	if expanded != nil {
@@ -2155,7 +2191,7 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 	if len(method.Params) == 0 || len(args) == 0 {
 		return
 	}
-	args = expandLiteralArgumentLists(args)
+	args = expandLiteralArgumentSpreads(args)
 	if len(args) == 0 {
 		return
 	}
@@ -2210,19 +2246,37 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 		paramIndex := -1
 
 		if namedArg, ok := argNode.(*ast.NamedArgumentNode); ok {
-			if nameToIndex == nil {
-				nameToIndex = make(map[string]int, len(method.Params))
-				for index, param := range method.Params {
-					nameToIndex[asciiLowerIdent(param.Name)] = index
+			if len(args) == 1 {
+				for idx, param := range method.Params {
+					if param.Name == namedArg.Name {
+						paramIndex = idx
+						break
+					}
 				}
-				namedSlots = make(map[int]struct{})
+			} else {
+				if nameToIndex == nil {
+					nameToIndex = make(map[string]int, len(method.Params))
+					for index, param := range method.Params {
+						nameToIndex[param.Name] = index
+					}
+				}
+				if idx, found := nameToIndex[namedArg.Name]; found {
+					paramIndex = idx
+				}
 			}
-			idx, ok := nameToIndex[asciiLowerIdent(namedArg.Name)]
-			if !ok {
+			if paramIndex < 0 {
+				paramIndex = variadicIndex
+			}
+			if paramIndex < 0 {
 				continue
 			}
-			paramIndex = idx
-			namedSlots[idx] = struct{}{}
+			// A single argument cannot be followed by a positional one.
+			if len(args) > 1 {
+				if namedSlots == nil {
+					namedSlots = make(map[int]struct{})
+				}
+				namedSlots[paramIndex] = struct{}{}
+			}
 		} else {
 			for nextPositionalParam < len(method.Params) {
 				if _, alreadyUsed := namedSlots[nextPositionalParam]; alreadyUsed {
@@ -2308,8 +2362,8 @@ func checkResolvedCallArgTypes(target string, method ResolvedMethod, args []ast.
 		}
 
 		argLabel := strconv.Itoa(paramIndex + 1)
-		if _, named := argNode.(*ast.NamedArgumentNode); named {
-			argLabel = "$" + param.Name
+		if named, ok := argNode.(*ast.NamedArgumentNode); ok {
+			argLabel = "$" + named.Name
 		}
 		pos := argExpr.GetPos()
 		*issues = append(*issues, AnalysisIssue{

@@ -1165,6 +1165,82 @@
       "phpstanIdentifiers": [
         "argument.type"
       ]
+    },
+    {
+      "id": "keyed-unpack-named-mismatch",
+      "capability": "keyed unpack named mismatch",
+      "file": "keyed-unpack-named-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "keyed-unpack-named-clean",
+      "capability": "keyed unpack named clean",
+      "file": "keyed-unpack-named-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "keyed-unpack-mixed-mismatch",
+      "capability": "keyed unpack mixed mismatch",
+      "file": "keyed-unpack-mixed-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "keyed-unpack-mixed-clean",
+      "capability": "keyed unpack mixed clean",
+      "file": "keyed-unpack-mixed-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "keyed-unpack-variadic-mismatch",
+      "capability": "keyed unpack variadic mismatch",
+      "file": "keyed-unpack-variadic-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "named-variadic-type-mismatch",
+      "capability": "named variadic type mismatch",
+      "file": "named-variadic-type-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "keyed-unpack-static-mismatch",
+      "capability": "keyed unpack static mismatch",
+      "file": "keyed-unpack-static-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "named-type-case-sensitive",
+      "capability": "named arguments distinguish parameter names that differ in case",
+      "file": "named-type-case-sensitive.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }
