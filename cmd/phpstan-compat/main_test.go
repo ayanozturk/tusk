@@ -300,3 +300,67 @@ func TestParseLevelsRejectsInvalidAndDeduplicates(t *testing.T) {
 		t.Fatal("expected invalid level")
 	}
 }
+
+func TestCrosswalkDoesNotMatchArgumentToTautologicalCondition(t *testing.T) {
+	crosswalk, _, err := loadCrosswalk("testdata/diagnostic-differential*/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := []diagnostic{
+		{Path: "same-line.php", Line: 11, Code: "A.ARG.TYPE"},
+		{Path: "same-line.php", Line: 12, Code: "A.ARG.TYPE"},
+	}
+	reference := []diagnostic{
+		{Path: "same-line.php", Line: 11, Identifier: "booleanOr.alwaysTrue"},
+		{Path: "same-line.php", Line: 11, Identifier: "identical.alwaysTrue"},
+		{Path: "same-line.php", Line: 12, Identifier: "argument.type"},
+	}
+	for _, level := range []int{7, 8} {
+		got := score(level, engine, reference, crosswalk)
+		if got.ExactMatches != 1 || got.EngineOnly != 1 || got.PHPStanOnly != 2 {
+			t.Fatalf("level %d matched unrelated, co-located diagnostics: %#v", level, got)
+		}
+	}
+}
+
+func TestLoadCrosswalkUsesExplicitPairsInsteadOfCartesianProduct(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "manifest.json")
+	content := []byte(`{"schemaVersion":1,"reference":{"tool":"PHPStan","version":"2.4.1","level":7,"configuration":"phpstan.neon"},"cases":[
+		{"id":"mixed","engineCodes":["A","B"],"phpstanIdentifiers":["a","b","referenceOnly"],"crosswalkPairs":[{"engineCode":"A","phpstanIdentifier":"a"},{"engineCode":"B","phpstanIdentifier":"b"}]},
+		{"id":"no-mapping","engineCodes":["C"],"phpstanIdentifiers":["c"],"crosswalkPairs":[]},
+		{"id":"legacy","engineCodes":["L"],"phpstanIdentifiers":["l1","l2"]}
+	]}`)
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	crosswalk, _, err := loadCrosswalk(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := crosswalk[7]
+	if len(got) != 3 || len(got["A"]) != 1 || !got["A"]["a"] ||
+		len(got["B"]) != 1 || !got["B"]["b"] ||
+		len(got["L"]) != 2 || !got["L"]["l1"] || !got["L"]["l2"] {
+		t.Fatalf("unexpected crosswalk: %#v", got)
+	}
+}
+
+func TestLoadCrosswalkRejectsExplicitPairMissingFromExpectations(t *testing.T) {
+	for _, pair := range []string{
+		`{"engineCode":"unexpected","phpstanIdentifier":"a"}`,
+		`{"engineCode":"A","phpstanIdentifier":"unexpected"}`,
+		`{"engineCode":"","phpstanIdentifier":"a"}`,
+	} {
+		path := filepath.Join(t.TempDir(), "manifest.json")
+		content := []byte(`{"schemaVersion":1,"reference":{"tool":"PHPStan","version":"2.4.1","level":7,"configuration":"phpstan.neon"},"cases":[
+			{"id":"invalid","engineCodes":["A"],"phpstanIdentifiers":["a"],"crosswalkPairs":[` + pair + `]}
+		]}`)
+		if err := os.WriteFile(path, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := loadCrosswalk(path); err == nil {
+			t.Fatalf("accepted unreviewed pair %s", pair)
+		}
+	}
+}

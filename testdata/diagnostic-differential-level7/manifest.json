@@ -187,6 +187,9 @@
         "argument.type",
         "booleanOr.alwaysTrue",
         "identical.alwaysTrue"
+      ],
+      "crosswalkPairs": [
+        {"engineCode": "A.ARG.TYPE", "phpstanIdentifier": "argument.type"}
       ]
     },
     {
