@@ -1024,6 +1024,13 @@
         "argument.type",
         "argument.type"
       ]
+    },
+    {
+      "id": "argument-phpdoc-var-precedence-target-clean",
+      "capability": "an unnamed preferred variable assertion targets the assignment, not a lower-priority named variable",
+      "file": "argument-phpdoc-var-precedence-target-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }

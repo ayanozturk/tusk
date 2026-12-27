@@ -441,3 +441,21 @@ func TestParsePHPDocTagPrecedenceAndTypeImports(t *testing.T) {
 		t.Fatalf("unexpected second type import: %#v", doc.TypeImports[1])
 	}
 }
+
+func TestParsePHPDocVarPrecedenceKeepsTypeAndTargetTogether(t *testing.T) {
+	for _, tc := range []struct {
+		name, input, typ, target string
+	}{
+		{"higher unnamed", "/** @var string $old @phpstan-var int */", "int", ""},
+		{"lower named ignored", "/** @phpstan-var int @var string $old */", "int", ""},
+		{"higher named", "/** @var string @phpstan-var int $current */", "int", "current"},
+		{"malformed higher ignored", "/** @var string $old @phpstan-var ? */", "string", "old"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc := ParsePHPDoc(tc.input)
+			if doc.VarType != tc.typ || doc.VarName != tc.target {
+				t.Fatalf("got @var type %q for %q, want %q for %q", doc.VarType, doc.VarName, tc.typ, tc.target)
+			}
+		})
+	}
+}
