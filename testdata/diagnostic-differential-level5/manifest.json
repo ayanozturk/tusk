@@ -1299,6 +1299,82 @@
       "phpstanIdentifiers": [
         "argument.type"
       ]
+    },
+    {
+      "id": "generic-spread-return-positional",
+      "capability": "generic spread return positional",
+      "file": "generic-spread-return-positional.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "generic-spread-return-positional-clean",
+      "capability": "generic spread return positional clean",
+      "file": "generic-spread-return-positional-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "generic-spread-return-named",
+      "capability": "generic spread return named",
+      "file": "generic-spread-return-named.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "generic-spread-return-integer-key",
+      "capability": "generic spread return integer key",
+      "file": "generic-spread-return-integer-key.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "generic-method-spread-return",
+      "capability": "generic method spread return",
+      "file": "generic-method-spread-return.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "generic-method-spread-return-clean",
+      "capability": "generic method spread return clean",
+      "file": "generic-method-spread-return-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "conditional-return-literal-spread-mismatch",
+      "capability": "a spread literal selects the conditional return branch",
+      "file": "conditional-return-literal-spread-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-return-literal-spread-clean",
+      "capability": "a spread literal selects the conditional return branch",
+      "file": "conditional-return-literal-spread-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }

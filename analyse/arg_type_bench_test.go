@@ -98,3 +98,15 @@ func BenchmarkSmallNamedArgumentTypes(b *testing.B) {
 		}
 	}
 }
+
+// Scalar assignment and argument checks often compare single-atom types.
+func BenchmarkSingleAtomTypeCompatibility(b *testing.B) {
+	want := ParseType("string")
+	got := ParseType("'ready'")
+	b.ReportAllocs()
+	for b.Loop() {
+		if !want.Accepts(got) {
+			b.Fatal("a literal string must satisfy string")
+		}
+	}
+}

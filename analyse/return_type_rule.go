@@ -991,9 +991,13 @@ func inferFunctionCallType(n *ast.FunctionCallNode, scope *functionScope, ctx *A
 		}
 		resolvedName := resolveFunctionNameForCall(name, typeCtx, ctx)
 		if function, ok := resolveFunctionView(ctx.Resolver, resolvedName); ok && strings.TrimSpace(function.ReturnType) != "" {
-			bindings := bindCallSiteFunctionTemplates(function, n.Args, scope, ctx)
+			args := n.Args
+			if len(function.TemplateParams) != 0 || function.ConditionalReturnType != "" {
+				args = expandLiteralArgumentSpreads(args)
+			}
+			bindings := bindCallSiteFunctionTemplates(function, args, scope, ctx)
 			conditionalType := ApplyTemplateBindings(function.ConditionalReturnType, bindings)
-			if conditional := phpDocConditionalReturnTypeForCall(conditionalType, function.Params, n.Args, scope, ctx); !conditional.IsEmpty() {
+			if conditional := phpDocConditionalReturnTypeForCall(conditionalType, function.Params, args, scope, ctx); !conditional.IsEmpty() {
 				return conditional
 			}
 			return ParseType(ApplyTemplateBindings(function.ReturnType, bindings))
@@ -3083,6 +3087,9 @@ func inferredMethodReturnTypeForCall(method ResolvedMethod, calleeClass string, 
 func bindCallSiteMethodTemplates(method ResolvedMethod, args []ast.Node, scope *functionScope, ctx *AnalysisContext, filename string) map[string]string {
 	if len(method.Params) == 0 {
 		return nil
+	}
+	if len(method.TemplateParams) != 0 {
+		args = expandLiteralArgumentSpreads(args)
 	}
 	bindings := make(map[string]string)
 	declared := make(map[string]string, len(method.TemplateParams))

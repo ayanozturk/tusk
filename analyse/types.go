@@ -345,6 +345,17 @@ func (t Type) AcceptsWithContext(actual Type, scope *functionScope, ctx *Analysi
 			return true
 		}
 	}
+	// A single built-in on each side needs no union coverage or
+	// class hierarchy special cases. The atom check includes integer intervals.
+	if len(t.atoms) == 1 && len(actual.atoms) == 1 &&
+		len(t.alternatives) == 1 && len(t.alternatives[0]) == 1 &&
+		len(actual.alternatives) == 1 && len(actual.alternatives[0]) == 1 {
+		want, wantOK := t.atoms[t.alternatives[0][0]]
+		got, gotOK := actual.atoms[actual.alternatives[0][0]]
+		if wantOK && gotOK && want.kind == typeKindBuiltin && got.kind == typeKindBuiltin {
+			return atomsCompatibleWithContext(want, got, scope, ctx)
+		}
+	}
 	if integerTypeCoveredBy(actual, t) {
 		return true
 	}
