@@ -9,6 +9,7 @@ on:
       - '.github/workflows/phpstan.yml'
       - 'analyse/**'
       - 'cmd/diagnostic-diff/**'
+      - 'internal/differentialfixture/**'
       - 'testdata/diagnostic-differential*/**'
       - 'testdata/phpstan*'
       - 'testdata/phpstan-psl/**'

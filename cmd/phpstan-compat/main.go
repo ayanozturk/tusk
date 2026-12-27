@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/ayanozturk/tusk/command"
+	"github.com/ayanozturk/tusk/internal/differentialfixture"
 )
 
 const schemaVersion = 1
@@ -94,12 +95,13 @@ type fixtureManifest struct {
 		Configuration string `json:"configuration"`
 	} `json:"reference"`
 	Cases []struct {
-		ID                 string   `json:"id"`
-		Capability         string   `json:"capability"`
-		File               string   `json:"file"`
-		EngineSupport      string   `json:"engineSupport,omitempty"`
-		EngineCodes        []string `json:"engineCodes"`
-		PHPStanIdentifiers []string `json:"phpstanIdentifiers"`
+		ID                 string                              `json:"id"`
+		Capability         string                              `json:"capability"`
+		File               string                              `json:"file"`
+		EngineSupport      string                              `json:"engineSupport,omitempty"`
+		EngineCodes        []string                            `json:"engineCodes"`
+		PHPStanIdentifiers []string                            `json:"phpstanIdentifiers"`
+		CrosswalkPairs     []differentialfixture.CrosswalkPair `json:"crosswalkPairs,omitempty"`
 	} `json:"cases"`
 }
 
@@ -421,24 +423,37 @@ func loadCrosswalk(pattern string) (map[int]map[string]map[string]bool, []crossw
 			result[level] = make(map[string]map[string]bool)
 		}
 		for _, fixture := range manifest.Cases {
+			if fixture.CrosswalkPairs != nil {
+				if err := differentialfixture.ValidateCrosswalkPairs(fixture.CrosswalkPairs, fixture.EngineCodes, fixture.PHPStanIdentifiers); err != nil {
+					return nil, nil, fmt.Errorf("crosswalk manifest %s case %q: %w", path, fixture.ID, err)
+				}
+				for _, pair := range fixture.CrosswalkPairs {
+					addCrosswalkPair(result[level], pair.EngineCode, pair.PHPStanIdentifier)
+				}
+				continue
+			}
 			for _, code := range fixture.EngineCodes {
 				if code == "" {
 					continue
-				}
-				if result[level][code] == nil {
-					result[level][code] = make(map[string]bool)
 				}
 				for _, identifier := range fixture.PHPStanIdentifiers {
 					if identifier == "" {
 						continue
 					}
-					result[level][code][identifier] = true
+					addCrosswalkPair(result[level], code, identifier)
 				}
 			}
 		}
 		sources = append(sources, crosswalkSource{Path: filepath.ToSlash(path), SHA256: fmt.Sprintf("%x", sha256.Sum256(content)), Version: manifest.Reference.Version})
 	}
 	return result, sources, nil
+}
+
+func addCrosswalkPair(pairs map[string]map[string]bool, code, identifier string) {
+	if pairs[code] == nil {
+		pairs[code] = make(map[string]bool)
+	}
+	pairs[code][identifier] = true
 }
 
 func collectPHPFiles(paths []string) ([]string, error) {
