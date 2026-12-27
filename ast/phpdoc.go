@@ -129,6 +129,7 @@ func ParsePHPDoc(rawContent string) *PHPDocNode {
 					varType, remainder := splitPHPDocTypeAndRest(value)
 					if strings.TrimSpace(strings.TrimPrefix(varType, "?")) != "" {
 						phpdoc.VarType = varType
+						phpdoc.VarName = ""
 						varPriority = prio
 						if name, _, ok := firstFieldRest(remainder); ok && strings.HasPrefix(name, "$") {
 							phpdoc.VarName = strings.TrimPrefix(name, "$")
