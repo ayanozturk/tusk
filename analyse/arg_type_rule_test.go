@@ -3423,3 +3423,12 @@ func TestArgumentTypesDeferWhenLiteralSpreadReplacesAnEarlierValue(t *testing.T)
 		})
 	}
 }
+
+func TestConditionalReturnPreservesUncertaintyForUnknownSpread(t *testing.T) {
+	params := []ResolvedParam{{Name: "flag", HasDefault: true, DefaultValueType: "false"}}
+	args := []ast.Node{&ast.UnpackedArgumentNode{Expr: &ast.VariableNode{Name: "values"}}}
+	result := phpDocConditionalReturnTypeForCall("($flag is true ? int : string)", params, args, nil, nil)
+	if !result.IsEmpty() {
+		t.Fatalf("unresolved spread must leave branch selection open, got %s", result)
+	}
+}

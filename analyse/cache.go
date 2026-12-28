@@ -45,7 +45,7 @@ type SerializedProjectIndex struct {
 const (
 	// Bump whenever serialized fields or symbol-index construction semantics
 	// change; otherwise a new binary can reuse semantically stale signatures.
-	cacheVersion = 18
+	cacheVersion = 19
 	cacheFile    = "tusk-index.json"
 )
 

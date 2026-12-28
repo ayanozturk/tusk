@@ -1358,7 +1358,8 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 			continue
 		}
 		if _, unpacked := node.(*ast.UnpackedArgumentNode); unpacked {
-			break
+			// An unresolved spread may supply the parameter.
+			return EmptyType()
 		}
 		if position == parameterIndex {
 			argument = argumentValue(node)
@@ -1366,8 +1367,15 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 		}
 		position++
 	}
-	if argument == nil {
-		return EmptyType()
+	var actual Type
+	if argument != nil {
+		actual = inferType(argument, scope, ctx)
+	} else {
+		param := params[parameterIndex]
+		if !param.HasDefault || param.DefaultValueType == "" {
+			return EmptyType()
+		}
+		actual = ParseType(param.DefaultValueType)
 	}
 	var typeCtx FileTypeContext
 	if scope != nil {
@@ -1377,7 +1385,6 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 		return EmptyType()
 	}
 	tested := ParseType(conditional.tested)
-	actual := inferType(argument, scope, ctx)
 	if !actual.IsEmpty() && !actual.hasBuiltin("mixed") && !tested.IsEmpty() {
 		known, matches := false, false
 		if tested.AcceptsWithContext(actual, scope, ctx) {
@@ -1400,6 +1407,10 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 }
 
 func phpDocConditionalTestTypesAreKnown(raw string, typeCtx FileTypeContext, ctx *AnalysisContext) bool {
+	// Built-in predicates need neither PHPDoc name normalization nor class lookup.
+	if _, builtin := builtinTypeNames[raw]; builtin {
+		return true
+	}
 	for _, name := range referencedClassTypes(raw, typeCtx) {
 		if ctx == nil || ctx.Resolver == nil {
 			return false

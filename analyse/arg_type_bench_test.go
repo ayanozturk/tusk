@@ -123,3 +123,16 @@ func BenchmarkBindConcreteMethodType(b *testing.B) {
 		}
 	}
 }
+
+// Compare branch selection for a built-in PHPDoc condition at a known call.
+func BenchmarkConditionalBuiltinReturn(b *testing.B) {
+	params := []ResolvedParam{{Name: "flag", Type: "bool"}}
+	args := []ast.Node{&ast.BooleanLiteral{Value: true}}
+	b.ReportAllocs()
+	for b.Loop() {
+		result := phpDocConditionalReturnTypeForCall("($flag is true ? int : string)", params, args, nil, nil)
+		if !result.hasBuiltin("int") || result.hasBuiltin("string") {
+			b.Fatal("expected the int branch")
+		}
+	}
+}

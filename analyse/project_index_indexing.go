@@ -1168,6 +1168,7 @@ func resolveParamFromNode(param *ast.ParamNode, doc *ast.PHPDocNode, ft FileType
 		NativeType:         contract,
 		CallableReturnType: callableReturn,
 		CallableSignature:  callableContract,
+		DefaultValueType:   constantValueLiteralType(param.DefaultValue),
 		Name:               param.Name,
 		Type:               effective,
 		HasDefault:         param.DefaultValue != nil,

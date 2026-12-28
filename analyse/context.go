@@ -251,12 +251,14 @@ type ResolvedParam struct {
 	CallableReturnType string
 	// CallableSignature retains supported PHPDoc callback parameters and return.
 	CallableSignature string
-	Name              string
-	Type              string
-	HasDefault        bool
-	IsVariadic        bool
-	IsByRef           bool
-	IsOut             bool // reference argument is defined without requiring an input read
+	// DefaultValueType is the type of a supported literal default.
+	DefaultValueType string `json:",omitempty"`
+	Name             string
+	Type             string
+	HasDefault       bool
+	IsVariadic       bool
+	IsByRef          bool
+	IsOut            bool // reference argument is defined without requiring an input read
 }
 
 type AnalysisContext struct {

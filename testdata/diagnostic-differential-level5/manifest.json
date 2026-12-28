@@ -1440,6 +1440,82 @@
       "file": "conditional-static-method-spread-clean.php",
       "engineCodes": [],
       "phpstanIdentifiers": []
+    },
+    {
+      "id": "conditional-default-function-mismatch",
+      "capability": "conditional default function mismatch",
+      "file": "conditional-default-function-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-default-named-omission",
+      "capability": "conditional default named omission",
+      "file": "conditional-default-named-omission.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-default-empty-spread",
+      "capability": "conditional default empty spread",
+      "file": "conditional-default-empty-spread.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-default-explicit-override",
+      "capability": "conditional default explicit override",
+      "file": "conditional-default-explicit-override.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "conditional-default-method-mismatch",
+      "capability": "conditional default method mismatch",
+      "file": "conditional-default-method-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-default-null-mismatch",
+      "capability": "conditional default null mismatch",
+      "file": "conditional-default-null-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-default-string-clean",
+      "capability": "conditional default string clean",
+      "file": "conditional-default-string-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "conditional-default-static-clean",
+      "capability": "conditional default static clean",
+      "file": "conditional-default-static-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }
