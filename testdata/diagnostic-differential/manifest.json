@@ -1477,6 +1477,40 @@
       "file": "iterable-parameter-array-or-object.php",
       "engineCodes": [],
       "phpstanIdentifiers": []
+    },
+    {
+      "id": "unset-cast-all-contexts",
+      "capability": "Unset casts across statements, switch conditions/cases, nested switches, closures, and non-cast controls",
+      "file": "unset-cast-all-contexts.php",
+      "engineCodes": [
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language"
+      ],
+      "phpstanIdentifiers": [
+        "cast.unset",
+        "cast.unset",
+        "cast.unset",
+        "cast.unset",
+        "cast.unset",
+        "cast.unset",
+        "cast.unset",
+        "cast.unset",
+        "cast.unset"
+      ]
+    },
+    {
+      "id": "unset-cast-clean",
+      "capability": "Unset casts across statements, switch conditions/cases, nested switches, closures, and non-cast controls",
+      "file": "unset-cast-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }

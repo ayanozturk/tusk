@@ -1,0 +1,364 @@
+{
+  "version": "2.4.1",
+  "entries": [
+    {
+      "class": "PHPStan\\Rules\\Cast\\UnsetCastRule",
+      "status": "partial",
+      "boundary": "PHP 8.x unset casts in reviewed reachable contexts, including switch subtrees. Reference suppresses casts in statements after terminating control flow (unconditional return, throw, resolved never-returning calls); Tusk still reports these. This class cannot be marked full until that gap and its scope are addressed.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "unset-cast",
+          "engineCode": "Level0.Language",
+          "identifier": "cast.unset"
+        },
+        {
+          "level": 0,
+          "case": "unset-cast-all-contexts",
+          "engineCode": "Level0.Language",
+          "identifier": "cast.unset"
+        },
+        {
+          "level": 0,
+          "case": "unset-cast-clean",
+          "engineCode": "",
+          "identifier": ""
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential/unset-cast-all-contexts.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "cannot cast to unset.",
+          "identifier": "cast.unset",
+          "lines": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            12,
+            17,
+            19
+          ]
+        },
+        {
+          "file": "testdata/diagnostic-differential/unset-cast-clean.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "cannot cast to unset.",
+          "identifier": "cast.unset",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/unreachable-unset-cast.php",
+          "levels": [
+            0
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "cannot cast to unset.",
+          "identifier": "cast.unset",
+          "lines": [],
+          "engineLines": [
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Arrays\\DuplicateKeysInLiteralArraysRule",
+      "status": "partial",
+      "boundary": "Selected literal string and integer keys. Key coercion, constant expressions and other key types not exhaustively reviewed.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "duplicate-array-key",
+          "engineCode": "Level0.Language",
+          "identifier": "array.duplicateKey"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential/duplicate-array-key.php",
+          "levels": [
+            0
+          ],
+          "engineCode": "Level0.Language",
+          "identifier": "array.duplicateKey",
+          "lines": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Keywords\\GotoUndefinedLabelRule",
+      "status": "partial",
+      "boundary": "Simple missing labels; scope-local label resolution needs review.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "unknown-goto",
+          "engineCode": "Level0.Language",
+          "identifier": "goto.labelUndefined"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential/unknown-goto.php",
+          "levels": [
+            0
+          ],
+          "engineCode": "Level0.Language",
+          "identifier": "goto.labelUndefined",
+          "lines": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Keywords\\RequireFileExistsRule",
+      "status": "partial",
+      "boundary": "Literal missing include paths; dynamic, environment and scope-specific paths remain unreviewed.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "missing-include",
+          "engineCode": "Level0.Language",
+          "identifier": "include.fileNotFound"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential/missing-include.php",
+          "levels": [
+            0
+          ],
+          "engineCode": "Level0.Language",
+          "identifier": "include.fileNotFound",
+          "lines": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Cast\\VoidCastRule",
+      "status": "partial",
+      "boundary": "Existing expression-use finding. First-level statements and PHP-version-specific behavior not implemented/reviewed for the reference target.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "void-cast",
+          "engineCode": "Level0.Language",
+          "identifier": "cast.void"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential/void-cast.php",
+          "levels": [
+            0
+          ],
+          "engineCode": "Level0.Language",
+          "identifier": "cast.void",
+          "lines": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Functions\\ReturnTypeRule",
+      "status": "partial",
+      "boundary": "Selected incompatible function returns; full inference and type lattice remain partial.",
+      "samples": [
+        {
+          "level": 3,
+          "case": "function-return-type-mismatch",
+          "engineCode": "A.RETURN.TYPE",
+          "identifier": "return.type"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential-level3/function-return-type-mismatch.php",
+          "levels": [
+            3
+          ],
+          "engineCode": "A.RETURN.TYPE",
+          "identifier": "return.type",
+          "lines": [
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Methods\\ReturnTypeRule",
+      "status": "partial",
+      "boundary": "Selected incompatible method returns; inherited, template and dynamic type constraints remain partial.",
+      "samples": [
+        {
+          "level": 3,
+          "case": "method-return-type-mismatch",
+          "engineCode": "A.RETURN.TYPE",
+          "identifier": "return.type"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential-level3/method-return-type-mismatch.php",
+          "levels": [
+            3
+          ],
+          "engineCode": "A.RETURN.TYPE",
+          "identifier": "return.type",
+          "lines": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Functions\\CallToFunctionParametersRule",
+      "status": "partial",
+      "boundary": "Selected argument type mismatches, not all arity, reference, variadic, dynamic and version-specific parameter checks.",
+      "samples": [
+        {
+          "level": 5,
+          "case": "argument-function-mismatch",
+          "engineCode": "A.ARG.TYPE",
+          "identifier": "argument.type"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential-level5/argument-function-mismatch.php",
+          "levels": [
+            5
+          ],
+          "engineCode": "A.ARG.TYPE",
+          "identifier": "argument.type",
+          "lines": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\DeadCode\\UnreachableStatementRule",
+      "status": "partial",
+      "boundary": "Selected terminating statements; complete flow and nested dead-code reachability not reviewed.",
+      "samples": [
+        {
+          "level": 4,
+          "case": "unreachable-after-return",
+          "engineCode": "Generic.CodeAnalysis.UnreachableCode",
+          "identifier": "deadCode.unreachable"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential-level4/unreachable-after-return.php",
+          "levels": [
+            4
+          ],
+          "engineCode": "Generic.CodeAnalysis.UnreachableCode",
+          "identifier": "deadCode.unreachable",
+          "lines": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Cast\\DeprecatedCastRule",
+      "status": "unsupported",
+      "boundary": "Confirmed missing PHP 8.5 nonstandard cast deprecation in reference profile; no matching analyzer implementation reviewed.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/deprecated-cast.php",
+          "levels": [
+            10
+          ],
+          "engineCode": "",
+          "identifier": "cast.deprecated",
+          "lines": [
+            4
+          ],
+          "engineLines": []
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Whitespace\\FileWhitespaceRule",
+      "status": "unsupported",
+      "boundary": "Confirmed missing BOM diagnostic in analyzer output; separate style checks do not establish this class.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/file-whitespace.php",
+          "levels": [
+            10
+          ],
+          "engineCode": "",
+          "identifier": "whitespace.bom",
+          "lines": [
+            1
+          ],
+          "engineLines": []
+        }
+      ]
+    }
+  ],
+  "legacyExtraFindings": [
+    {
+      "file": "testdata/phpstan-rules/audit/assignment-in-condition.php",
+      "engineCode": "Generic.CodeAnalysis.AssignmentInCondition",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "file": "testdata/phpstan-rules/audit/empty-statement.php",
+      "engineCode": "Generic.CodeAnalysis.EmptyStatement",
+      "lines": [
+        4
+      ]
+    },
+    {
+      "file": "testdata/phpstan-rules/audit/side-effects.php",
+      "engineCode": "PSR1.Files.SideEffects",
+      "lines": [
+        1
+      ]
+    }
+  ]
+}

@@ -9,6 +9,9 @@ on:
       - '.github/workflows/phpstan.yml'
       - 'analyse/**'
       - 'cmd/diagnostic-diff/**'
+      - 'cmd/phpstan-rule-coverage/**'
+      - 'tools/phpstan-rule-registry.php'
+      - 'testdata/phpstan-rules/**'
       - 'internal/differentialfixture/**'
       - 'testdata/diagnostic-differential*/**'
       - 'testdata/phpstan*'
@@ -54,3 +57,10 @@ jobs:
             status=1
           fi
           exit "$status"
+      - name: Verify the pinned rule-class inventory and exact evidence
+        shell: bash
+        run: |
+          cp "$RUNNER_TEMP/phpstan" "$RUNNER_TEMP/phpstan.phar"
+          php tools/phpstan-rule-registry.php "$RUNNER_TEMP/phpstan.phar" > "$RUNNER_TEMP/rule-registry.json"
+          cmp testdata/phpstan-rules/registry.json "$RUNNER_TEMP/rule-registry.json"
+          go run ./cmd/phpstan-rule-coverage -phpstan-bin "$RUNNER_TEMP/phpstan"

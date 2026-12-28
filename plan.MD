@@ -8,7 +8,7 @@ Scope: complete PHPDoc/type semantics, control-flow and variable/property flow, 
 
 ## Current baseline
 
-- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **144 / 48 / 121 / 58 / 19 / 163 / 30 / 19 / 52** cases across levels 0–8 (654 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
+- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **146 / 48 / 121 / 58 / 19 / 163 / 30 / 19 / 52** cases across levels 0–8 (656 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
 - **Shipped capabilities outside this checklist:** local read-only MCP server (`cmd/tusk-mcp`, documented in [docs/mcp.md](docs/mcp.md)), compact `syntax.ParseDocument` API, native contract and constructor-attribute checks, PHPDoc class-constant and `int-mask`/`key-of`/`value-of` types, `@phpstan-*`/`@psalm-*` tag precedence (`@var`/`@param`/`@return`), `@phpstan-import-type`/`@psalm-import-type` and inherited class type aliases, Level 6 inherited PHPDoc method/constructor signature resolution, structured/nullable generic parameter inference slices, and embedded-assignment / short-circuit variable-flow improvements.
 - **Open parser throughput target:** the original four-core, 17,888-file full-file parser performance target remains open and must be rechecked with the original dependency set before closing.
 
@@ -41,3 +41,7 @@ PHPDoc predicates.
 
 - The full-analyser release gates remain deferred until this roadmap item is completed or the user changes priority again. Track correctness, reviewed-corpus quality, performance/resource, compatibility, packaging, and publication gates in [docs/releasing-1.0.md](docs/releasing-1.0.md).
 - Do not claim completion based on unit tests alone: keep full corpus accounting, differential parity, race safety, and reproducible performance evidence as release gates.
+
+## PHPStan rule-class completion track
+
+Measure the version-pinned reference registry by individual rule class, with explicit reviewed statuses, exact diagnostic evidence, and paired performance checks. See [PHPStan rule coverage](docs/phpstan-rule-coverage.md). Existing semantic work remains open.

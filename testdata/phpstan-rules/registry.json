@@ -1,0 +1,5566 @@
+{
+    "version": "2.4.1",
+    "sourceCommit": "6fc7e3f8c06cac1e320576643e0f9803d9f5c3d5",
+    "pharSHA256": "cffaef13a39181cf196706da6540a9a987430306716044860cb04677d5406690",
+    "phpVersion": 80500,
+    "configuration": "stock levels 0\u201310 with explicit PHP 8.5 target, no project extensions; distinct class and registered service instances",
+    "levels": [
+        {
+            "level": 0,
+            "classes": 154,
+            "instances": 154,
+            "checks": {
+                "checkMaybeUndefinedVariables": false,
+                "checkExtraArguments": false,
+                "reportMagicMethods": false,
+                "reportMagicProperties": false,
+                "checkClassCaseSensitivity": false,
+                "checkThisOnly": true,
+                "checkPhpDocMissingReturn": false,
+                "checkPhpDocMethodSignatures": false,
+                "checkAdvancedIsset": false,
+                "checkFunctionArgumentTypes": false,
+                "checkArgumentsPassedByReference": false,
+                "checkMissingVarTagTypehint": false,
+                "checkMissingTypehints": false,
+                "checkUnionTypes": false,
+                "reportMaybes": false,
+                "checkNullables": false,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 1,
+            "classes": 160,
+            "instances": 160,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": false,
+                "checkThisOnly": true,
+                "checkPhpDocMissingReturn": false,
+                "checkPhpDocMethodSignatures": false,
+                "checkAdvancedIsset": false,
+                "checkFunctionArgumentTypes": false,
+                "checkArgumentsPassedByReference": false,
+                "checkMissingVarTagTypehint": false,
+                "checkMissingTypehints": false,
+                "checkUnionTypes": false,
+                "reportMaybes": false,
+                "checkNullables": false,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 2,
+            "classes": 229,
+            "instances": 229,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": false,
+                "checkAdvancedIsset": false,
+                "checkFunctionArgumentTypes": false,
+                "checkArgumentsPassedByReference": false,
+                "checkMissingVarTagTypehint": false,
+                "checkMissingTypehints": false,
+                "checkUnionTypes": false,
+                "reportMaybes": false,
+                "checkNullables": false,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 3,
+            "classes": 262,
+            "instances": 262,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": true,
+                "checkAdvancedIsset": false,
+                "checkFunctionArgumentTypes": false,
+                "checkArgumentsPassedByReference": false,
+                "checkMissingVarTagTypehint": false,
+                "checkMissingTypehints": false,
+                "checkUnionTypes": false,
+                "reportMaybes": false,
+                "checkNullables": false,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 4,
+            "classes": 312,
+            "instances": 312,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": true,
+                "checkAdvancedIsset": true,
+                "checkFunctionArgumentTypes": false,
+                "checkArgumentsPassedByReference": false,
+                "checkMissingVarTagTypehint": false,
+                "checkMissingTypehints": false,
+                "checkUnionTypes": false,
+                "reportMaybes": false,
+                "checkNullables": false,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 5,
+            "classes": 321,
+            "instances": 321,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": true,
+                "checkAdvancedIsset": true,
+                "checkFunctionArgumentTypes": true,
+                "checkArgumentsPassedByReference": true,
+                "checkMissingVarTagTypehint": false,
+                "checkMissingTypehints": false,
+                "checkUnionTypes": false,
+                "reportMaybes": false,
+                "checkNullables": false,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 6,
+            "classes": 330,
+            "instances": 330,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": true,
+                "checkAdvancedIsset": true,
+                "checkFunctionArgumentTypes": true,
+                "checkArgumentsPassedByReference": true,
+                "checkMissingVarTagTypehint": true,
+                "checkMissingTypehints": true,
+                "checkUnionTypes": false,
+                "reportMaybes": false,
+                "checkNullables": false,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 7,
+            "classes": 330,
+            "instances": 330,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": true,
+                "checkAdvancedIsset": true,
+                "checkFunctionArgumentTypes": true,
+                "checkArgumentsPassedByReference": true,
+                "checkMissingVarTagTypehint": true,
+                "checkMissingTypehints": true,
+                "checkUnionTypes": true,
+                "reportMaybes": true,
+                "checkNullables": false,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 8,
+            "classes": 330,
+            "instances": 330,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": true,
+                "checkAdvancedIsset": true,
+                "checkFunctionArgumentTypes": true,
+                "checkArgumentsPassedByReference": true,
+                "checkMissingVarTagTypehint": true,
+                "checkMissingTypehints": true,
+                "checkUnionTypes": true,
+                "reportMaybes": true,
+                "checkNullables": true,
+                "checkExplicitMixed": false,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 9,
+            "classes": 330,
+            "instances": 330,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": true,
+                "checkAdvancedIsset": true,
+                "checkFunctionArgumentTypes": true,
+                "checkArgumentsPassedByReference": true,
+                "checkMissingVarTagTypehint": true,
+                "checkMissingTypehints": true,
+                "checkUnionTypes": true,
+                "reportMaybes": true,
+                "checkNullables": true,
+                "checkExplicitMixed": true,
+                "checkImplicitMixed": false
+            }
+        },
+        {
+            "level": 10,
+            "classes": 330,
+            "instances": 330,
+            "checks": {
+                "checkMaybeUndefinedVariables": true,
+                "checkExtraArguments": true,
+                "reportMagicMethods": true,
+                "reportMagicProperties": true,
+                "checkClassCaseSensitivity": true,
+                "checkThisOnly": false,
+                "checkPhpDocMissingReturn": true,
+                "checkPhpDocMethodSignatures": true,
+                "checkAdvancedIsset": true,
+                "checkFunctionArgumentTypes": true,
+                "checkArgumentsPassedByReference": true,
+                "checkMissingVarTagTypehint": true,
+                "checkMissingTypehints": true,
+                "checkUnionTypes": true,
+                "reportMaybes": true,
+                "checkNullables": true,
+                "checkExplicitMixed": true,
+                "checkImplicitMixed": true
+            }
+        }
+    ],
+    "rules": [
+        {
+            "class": "PHPStan\\Rules\\Api\\ApiInstanceofRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Api\\ApiInstanceofTypeRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Api\\ApiInstantiationRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Api\\GetTemplateTypeRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Api\\NodeConnectingVisitorAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Api\\OldPhpParser4ClassRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Api\\PhpStanNamespaceIn3rdPartyPackageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\ArrayDestructuringRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\ArrayUnpackingRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\DeadForeachRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\DuplicateKeysInLiteralArraysRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\InvalidKeyInArrayDimFetchRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\InvalidKeyInArrayItemRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\IterableInForeachRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\NonexistentOffsetInArrayDimFetchRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\OffsetAccessAssignOpRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\OffsetAccessAssignmentRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\OffsetAccessValueAssignmentRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\OffsetAccessWithoutDimForReadingRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Arrays\\UnpackIterableInArrayRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Cast\\DeprecatedCastRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Cast\\EchoRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Cast\\InvalidCastRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Cast\\InvalidPartOfEncapsedStringRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Cast\\PrintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Cast\\UnsetCastRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Cast\\VoidCastRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\AccessPrivateConstantThroughStaticRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\AllowedSubTypesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ClassAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ClassConstantAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ClassConstantRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\DuplicateDeclarationRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\DuplicateTraitDeclarationRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\EnumSanityRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ExistingClassInClassExtendsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ExistingClassInInstanceOfRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ExistingClassInTraitUseRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ExistingClassesInClassImplementsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ExistingClassesInEnumImplementsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ExistingClassesInInterfaceExtendsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\FunctionTypeAliasesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ImpossibleInstanceOfRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\InstantiationCallableRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\InstantiationRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\InvalidPromotedPropertiesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\LocalTypeAliasesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\LocalTypeTraitAliasesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\LocalTypeTraitUseAliasesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\MethodTagRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\MethodTagTraitRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\MethodTagTraitUseRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\MixinRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\MixinTraitRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\MixinTraitUseRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\NewStaticRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\NonClassAttributeClassRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\PropertyTagRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\PropertyTagTraitRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\PropertyTagTraitUseRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\ReadOnlyClassRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\RequireExtendsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\RequireImplementsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\TraitAttributeClassRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Classes\\UnusedConstructorParametersRule",
+            "instancesByLevel": [
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\BooleanAndConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\BooleanNotConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\BooleanOrConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\ConstantConditionInTraitRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\ConstantLooseComparisonRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\DoWhileLoopConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\ElseIfConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\FunctionCallConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\IfConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\ImpossibleCheckTypeFunctionCallRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\ImpossibleCheckTypeMethodCallRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\ImpossibleCheckTypeStaticMethodCallRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\LogicalXorConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\MatchExpressionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\NumberComparisonOperatorsConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\StrictComparisonOfDifferentTypesRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\TernaryOperatorConstantConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\UsageOfVoidMatchExpressionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\WhileLoopAlwaysFalseConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Comparison\\WhileLoopAlwaysTrueConditionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\ClassAsClassConstantRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\ConstantAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\ConstantRule",
+            "instancesByLevel": [
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\DynamicClassConstantFetchRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\FinalConstantRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\FinalPrivateConstantRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\MagicConstantContextRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\MissingClassConstantTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\NativeTypedClassConstantRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\OverridingConstantRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Constants\\ValueAssignedToClassConstantRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DateTimeInstantiationRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\CallToConstructorStatementWithoutImpurePointsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\CallToFunctionStatementWithoutImpurePointsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\CallToMethodStatementWithoutImpurePointsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\CallToStaticMethodStatementWithoutImpurePointsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\NoopRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\UnreachableStatementRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\UnusedPrivateConstantRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\UnusedPrivateMethodRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\DeadCode\\UnusedPrivatePropertyRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Debug\\DebugScopeRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Debug\\DumpNativeTypeRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Debug\\DumpPhpDocTypeRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Debug\\DumpTypeRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Debug\\FileAssertRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\EnumCases\\EnumCaseAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\EnumCases\\EnumCaseOutsideEnumRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\EnumCases\\OverridingEnumCaseRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\CatchWithUnthrownExceptionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\CaughtExceptionExistenceRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\NoncapturingCatchRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\OverwrittenExitPointByFinallyRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\ReturnInFinallyRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\ThrowExprTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\ThrowExpressionRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\ThrowsVoidFunctionWithExplicitThrowPointRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\ThrowsVoidMethodWithExplicitThrowPointRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\ThrowsVoidPropertyHookWithExplicitThrowPointRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\TooWideFunctionThrowTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\TooWideMethodThrowTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Exceptions\\TooWidePropertyHookThrowTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ArrayFilterRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ArrayValuesRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ArrowFunctionAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ArrowFunctionReturnNullsafeByRefRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ArrowFunctionReturnTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\CallCallablesRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\CallToFunctionParametersRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\CallToFunctionStatementWithNoDiscardRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\CallToFunctionStatementWithoutSideEffectsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\CallToNonExistentFunctionRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\CallUserFuncRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ClosureAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ClosureReturnTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\DefineParametersRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ExistingClassesInArrowFunctionTypehintsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ExistingClassesInClosureTypehintsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ExistingClassesInTypehintsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\FilterVarRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\FunctionAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\FunctionCallableRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ImplodeParameterCastableToStringRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\IncompatibleArrowFunctionDefaultParameterTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\IncompatibleClosureDefaultParameterTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\IncompatibleDefaultParameterTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\InnerFunctionRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\InvalidLexicalVariablesInClosureUseRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\InvalidParameterNameRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\MissingFunctionParameterTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\MissingFunctionReturnTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ParamAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ParameterCastableToStringRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\PrintfArrayParametersRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\PrintfParametersRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\RandomIntParametersRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\RedefinedParametersRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ReturnNullsafeByRefRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ReturnTypeAfterFinallyRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\ReturnTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\SortParameterCastableToStringRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\UnusedClosureUsesRule",
+            "instancesByLevel": [
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\UselessFunctionReturnValueRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Functions\\VariadicParametersDeclarationRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generators\\YieldFromTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generators\\YieldInGeneratorRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generators\\YieldTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\ClassAncestorsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\ClassTemplateTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\EnumAncestorsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\EnumTemplateTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\FunctionSignatureVarianceRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\FunctionTemplateTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\InterfaceAncestorsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\InterfaceTemplateTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\MethodSignatureVarianceRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\MethodTagTemplateTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\MethodTagTemplateTypeTraitRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\MethodTemplateTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\PropertyVarianceRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\TraitTemplateTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Generics\\UsedTraitsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Ignore\\IgnoreParseErrorRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Keywords\\ContinueBreakInLoopRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Keywords\\DeclareStrictTypesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Keywords\\GotoUndefinedLabelRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Keywords\\RequireFileExistsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\AbstractMethodInNonAbstractClassRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\AbstractPrivateMethodRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\CallMethodsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\CallPrivateMethodThroughStaticRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\CallStaticMethodsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\CallToConstructorStatementWithoutSideEffectsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\CallToMethodStatementWithNoDiscardRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\CallToMethodStatementWithoutSideEffectsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\CallToStaticMethodStatementWithNoDiscardRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\CallToStaticMethodStatementWithoutSideEffectsRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\ConsistentConstructorDeclarationRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\ConsistentConstructorRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\ConstructorReturnTypeRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\ExistingClassesInTypehintsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\FinalPrivateMethodRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\IncompatibleDefaultParameterTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MethodAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MethodCallWithPossiblyRenamedNamedArgumentRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MethodCallableRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MethodVisibilityInInterfaceRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MissingImplementedMethodReturnTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MissingMagicSerializationMethodsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MissingMethodImplementationRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MissingMethodParameterTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MissingMethodReturnTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\MissingMethodSelfOutTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\NullsafeMethodCallRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\OverridingMethodRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\ReturnTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Methods\\StaticMethodCallableRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\MissingReturnTypeFixRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Missing\\MissingReturnRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Names\\UsedNamesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Namespaces\\ExistingNamesInGroupUseRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Namespaces\\ExistingNamesInUseRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Operators\\BacktickRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Operators\\InvalidAssignVarRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Operators\\InvalidBinaryOperationRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Operators\\InvalidComparisonOperationRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Operators\\InvalidIncDecOperationRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Operators\\InvalidUnaryOperationRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Operators\\PipeOperatorRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\FunctionAssertRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\FunctionConditionalReturnTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\IncompatibleClassConstantPhpDocTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\IncompatibleParamImmediatelyInvokedCallableRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\IncompatiblePhpDocTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\IncompatiblePropertyHookPhpDocTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\IncompatiblePropertyPhpDocTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\IncompatibleSelfOutTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\InvalidPHPStanDocTagRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\InvalidPhpDocTagValueRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\InvalidPhpDocVarTagTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\InvalidThrowsPhpDocValueRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\MethodAssertRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\MethodConditionalReturnTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\PropertyAssertRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\PropertyHookAssertRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\RequireExtendsDefinitionClassRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\RequireExtendsDefinitionTraitRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\RequireImplementsDefinitionClassRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\RequireImplementsDefinitionTraitRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\SealedDefinitionClassRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\SealedDefinitionTraitRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\VarTagChangedExpressionTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\PhpDoc\\WrongVariableNameInVarTagRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\AccessPrivatePropertyThroughStaticRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\AccessPropertiesInAssignRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\AccessPropertiesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\AccessStaticPropertiesInAssignRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\AccessStaticPropertiesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\DefaultValueTypesAssignedToPropertiesRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ExistingClassesInPropertiesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ExistingClassesInPropertyHookTypehintsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\GetNonVirtualPropertyHookReadRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\InvalidCallablePropertyTypeRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\MissingPropertyTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\MissingReadOnlyByPhpDocPropertyAssignRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\MissingReadOnlyPropertyAssignRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\NullsafePropertyFetchRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\OverridingPropertyRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\PropertiesInInterfaceRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\PropertyAssignRefRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\PropertyAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\PropertyHookAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\PropertyInClassRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ReadOnlyByPhpDocPropertyAssignRefRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ReadOnlyByPhpDocPropertyAssignRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ReadOnlyByPhpDocPropertyRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ReadOnlyPropertyAssignRefRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ReadOnlyPropertyAssignRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ReadOnlyPropertyRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\ReadingWriteOnlyPropertiesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\SetNonVirtualPropertyHookAssignRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\SetPropertyHookParameterRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\TypesAssignedToPropertiesRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Properties\\WritingToReadOnlyPropertiesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Pure\\PureFunctionRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Pure\\PureMethodRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Pure\\PurePropertyHookRule",
+            "instancesByLevel": [
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Regexp\\RegularExpressionPatternRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Regexp\\RegularExpressionQuotingRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedClassConstantUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedFunctionCallableUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedFunctionUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedMethodCallableUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedMethodUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedPropertyUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedStaticMethodCallableUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedStaticMethodUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedStaticPropertyUsageRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\RestrictedUsage\\RestrictedUsageOfDeprecatedStringCastRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\TooWideTypehints\\TooWideArrowFunctionReturnTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\TooWideTypehints\\TooWideClosureReturnTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\TooWideTypehints\\TooWideFunctionParameterOutTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\TooWideTypehints\\TooWideFunctionReturnTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\TooWideTypehints\\TooWideMethodParameterOutTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\TooWideTypehints\\TooWideMethodReturnTypehintRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\TooWideTypehints\\TooWidePropertyTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\TooWideTypehints\\TooWideTypeInOverridableMemberRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Traits\\ConflictingTraitConstantsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Traits\\ConstantsInTraitsRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Traits\\NotAnalysedTraitRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Traits\\TraitAttributesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Types\\InvalidTypesInUnionRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\CompactVariablesRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\DefinedVariableRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\EmptyRule",
+            "instancesByLevel": [
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\InvalidVariableAssignRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\IssetRule",
+            "instancesByLevel": [
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\NullCoalesceRule",
+            "instancesByLevel": [
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\ParameterOutAssignedTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\ParameterOutExecutionEndTypeRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\ThisInGlobalStatementRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\ThisInStaticStatementRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\UnsetRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Variables\\VariableCloningRule",
+            "instancesByLevel": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        },
+        {
+            "class": "PHPStan\\Rules\\Whitespace\\FileWhitespaceRule",
+            "instancesByLevel": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+            ]
+        }
+    ]
+}

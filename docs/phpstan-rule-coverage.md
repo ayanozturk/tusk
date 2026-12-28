@@ -1,0 +1,140 @@
+# PHPStan rule-class compatibility ledger
+
+This is the primary **rule coverage** measurement, distinct from the
+[fixture expectations](analyser-capability-matrix.md) and
+[corpus diagnostic precision/recall](phpstan-compatibility-metric.md).
+It replaces the practice of treating a fixture count as a percentage of
+analyser compatibility.
+
+## Reference and denominator
+
+The reference is the official PHPStan 2.4.1 PHAR, SHA-256
+`cffaef13a39181cf196706da6540a9a987430306716044860cb04677d5406690`.
+The corresponding public source tag points to
+[commit 6fc7e3f](https://github.com/phpstan/phpstan-src/tree/6fc7e3f8c06cac1e320576643e0f9803d9f5c3d5).
+The checked-in registry was read from the released runtime's compiled tagged
+rule services, with each numeric level 0–10 built in an isolated process,
+stock configuration, explicit PHP 8.5 target and no project extensions.
+This includes conditional and attribute-registered rules; it does not count
+helper classes or unregistered features simply because source files exist.
+All 330 distinct registered class names exist at the pinned source commit.
+
+| Level | Enabled distinct classes | Services |
+| ---: | ---: | ---: |
+| 0 | 154 | 154 |
+| 1 | 160 | 160 |
+| 2 | 229 | 229 |
+| 3 | 262 | 262 |
+| 4 | 312 | 312 |
+| 5 | 321 | 321 |
+| 6 | 330 | 330 |
+| 7 | 330 | 330 |
+| 8 | 330 | 330 |
+| 9 | 330 | 330 |
+| 10 | 330 | 330 |
+
+Equal class counts at higher levels do not imply equal behavior: the registry
+records effective configuration checks, including union, nullable and mixed
+strictness. Future release updates must regenerate the registry, review
+registration and semantic changes, and revalidate affected ledger rows.
+
+## Reproduction
+
+```sh
+# Supply the verified official PHAR.
+php tools/phpstan-rule-registry.php /absolute/phpstan.phar > /tmp/registry.json
+cmp /tmp/registry.json testdata/phpstan-rules/registry.json
+go run ./cmd/phpstan-rule-coverage
+go run ./cmd/phpstan-rule-coverage -phpstan-bin /absolute/phpstan
+```
+
+The optional live proof step checks the pinned version and independently runs
+exact source-location diagnostic evidence against PHPStan. The registry
+generator validates the PHAR digest before loading it. The basic Go command
+checks the inventory, mappings and expected fixture references without
+downloading external tools. Current historic evidence is not a substitute
+for a fresh proof run.
+
+The [registry](../testdata/phpstan-rules/registry.json) includes every
+enabled class and its per-level registration multiplicity, while the
+[review ledger](../testdata/phpstan-rules/ledger.json) contains explicit
+class decisions, implementation diagnostic codes, fixtures, identifiers, exact
+start lines and boundaries. The initial mappings were individually reviewed
+against the reference class and diagnostic semantics, not guessed by
+identifier alone. Because the PHPStan CLI emits identifiers rather than
+originating class names, a reviewer must explicitly attribute each
+class-specific proof; one identifier shared by multiple classes must never
+automatically give all of those classes coverage credit.
+
+## Scoring and completion
+
+- **Full:** the complete reviewed reference class contract is supported for
+  the declared stock profile and supported PHP syntax/version scope.
+  Positive and clean controls must pass by exact file/line and mapped
+  identifier, at every level where the class is active. The reviewer records
+  scope, tests all meaningful rule branches and version/level switches,
+  checks preserved diagnostics and complete corpus issue accounting, and
+  documents known boundaries. Local evidence is provisional until exact
+  candidate CI passes and the PR is reviewed.
+- **Partial:** some behavior is supported and explicitly evidenced, but
+  other branches, contexts, levels, or type semantics remain incomplete.
+- **Unsupported:** a reviewed missing implementation with reference evidence.
+- **Not applicable:** an explicit reviewed exclusion for the agreed stock
+  target. Never exclude a class merely because it is difficult.
+- **Unreviewed:** no sufficiently verified class-specific decision yet.
+  Included in the denominator; not misrepresented as proven absent.
+
+Report full classes divided by active classes minus approved not-applicable
+classes, with all other categories separately visible. Do not assign
+fractional full-credit to partial rules. This is a conservative completion
+ledger, not an estimate of the percentage of all PHP programs analysed
+correctly.
+
+The initial draft records zero fully verified classes, nine partial mappings,
+two confirmed missing classes, and 319 unreviewed at level 10. The first
+implementation slice addresses the existing `UnsetCastRule`: PHP 8.x has no supported
+unset cast; the nine-case positive fixture adds previously missed switch
+contexts, and ordinary `unset()` calls, normal casts, strings and comments
+stay silent. The check still uses Tusk's existing mapped language diagnostic. An adversarial
+fixture also establishes the remaining mismatch: PHPStan omits the cast in a
+statement after an unconditional return, while Tusk still emits it.
+This is why the class is **partial**, not full; complete control-flow
+alignment and revalidation are required before promotion.
+
+## No Tusk-only analysis findings during parity work
+
+Treat PHPStan diagnostics as the analysis contract. Operational/parse errors
+and explicit formatting/style tools are separate, not compatibility findings.
+Do not create custom analysis diagnostics. Audit existing extra findings
+against the pinned stock reference rather than hiding true incompatibilities
+or inventing mappings.
+
+The first executable audit proves three legacy **nil-level** findings that the
+same source does not produce at PHPStan level 10 or in Tusk's explicit
+level-10 mode:
+
+- `Generic.CodeAnalysis.AssignmentInCondition`
+- `Generic.CodeAnalysis.EmptyStatement`
+- `PSR1.Files.SideEffects`
+
+These are a removal/disable queue for a reviewed default-analysis change,
+not PHPStan-compatible rules or evidence that all legacy extras are known.
+Keep direct style APIs separate. Update the audit expectation when each
+legacy-only finding is removed from default analysis; never hide reference
+diagnostics to improve the score.
+
+## Daily delivery and performance
+
+Aim to merge one complete reviewed reference class implementation per day,
+subject to exact CI and normal review. Select a missing or partial class,
+review its complete semantics, add positive/clean and adversarial fixtures,
+measure exact reference results, update the ledger and rule guide, then run
+full Go tests/vet, relevant race and differential gates. Verify unchanged
+diagnostic issue sets on pinned real corpora except explicitly reviewed
+reference-aligned changes. Do not merge with a weakened quality gate.
+
+Every production change includes paired performance measurements on the same
+baseline/candidate toolchain, workloads and worker count, recording wall time
+and allocations (and peak RSS for process-level workloads). Profile distinct
+hot paths and accept optimisations only with equivalent outputs and repeatable
+evidence; inconclusive/noisy comparisons do not establish speedups.

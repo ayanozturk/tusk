@@ -9,7 +9,7 @@
 - **Introduced at this level:** 2 registered levelled rules: `Level0.PropertyCallableType` and `Level0.Symbols`.
 - **Cumulative registered levelled rules:** 2.
 - **Diagnostic families emitted:** `Level0.Symbols`, `Level0.ClassModel`, `Level0.Invocation`, and `Level0.Language`. These are emitted by the level-0 rule entry; they are not additional registered levelled rules.
-- **Checked-in differential pack:** 144 cases in `testdata/diagnostic-differential`.
+- **Checked-in differential pack:** 146 cases in `testdata/diagnostic-differential`.
 
 ## Registered rules, one by one
 
@@ -114,3 +114,13 @@ Internal methods with tentative returns are excluded from the missing-return che
 Level 0 provides the baseline symbol, class-model, invocation, and language checks. Coverage includes selected unknown classes, interfaces, functions, methods, properties, constants, attributes, imports, type references, visibility and declaration legality, missing required argument counts, and selected invalid language constructs (including literal `include`/`require` path existence checks, which honor configured `path_mappings` / `AnalysisContext.PathMappings` for container-to-host absolute path prefixes). Function calls resolve a namespace prefix imported through a class-like `use` alias; concrete trait methods can satisfy inherited interface methods. Readonly instance properties must be initialized on every constructor path: direct assignments, complete if/else branches, promoted properties, unconditional `finally` assignments, and complete try/catch branches are covered. Conditional initialization in `finally` remains a diagnostic. Extra positional arguments are enabled at level 1. `Level0.PropertyCallableType` reports native `callable` property types, including nullable, union, and promoted declarations, while PHPDoc callable annotations and native `Closure` types remain valid.
 
 The implementation is intentionally partial compared with PHPStan level 0. Dynamic names, complete built-in and extension signatures, every modern syntax surface, level-1 magic-member diagnostics outside `$this`, and PHPDoc references are not fully covered. Static access through a receiver that is an expression rather than a name (`$this->helper::KIND`, `$items['k']::make()`, `foo()::KIND`, `(new Foo)::KIND`) is not resolved: the receiver is treated as a dynamic class and is never reported as an unknown class. Higher-level type, variable-flow, dead-code, and deprecation checks are excluded when `analysis_level: 0` is selected.
+
+### Unset casts (PHPStan rule-class coverage)
+
+PHP 8.x does not support `(unset) $value`. Level 0 reports it through
+`Level0.Language`, including casts in switch conditions, cases, bodies,
+nested switches and closures. Use `unset($value)` as a statement instead
+when the intention is to remove the variable. Case-insensitive casts,
+whitespace and ordinary unset calls are covered by differential fixtures.
+The rule-class ledger additionally records an open reachability mismatch:
+PHPStan suppresses casts after a terminating statement; Tusk does not yet.

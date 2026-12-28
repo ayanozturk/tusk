@@ -33,6 +33,7 @@ func collectFusedFlatCSTDiagnostics(filename string, res *syntax.ParseResult, pa
 		case syntax.KindEmptyStmt:
 			out.emptyStatement = append(out.emptyStatement, issueSpanRed(filename, n, emptyStatementCode, "Empty statement detected"))
 		case syntax.KindSwitchStmt:
+			appendUnsetCastsInSkippedSwitch(filename, n, &out.language)
 			return false
 		case syntax.KindLabelStmt, syntax.KindGotoStmt,
 			syntax.KindArrayExpr, syntax.KindUnaryExpr, syntax.KindIncludeExpr, syntax.KindCastExpr:
