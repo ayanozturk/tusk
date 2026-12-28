@@ -1507,7 +1507,22 @@ func bindCalleeSignatureType(raw, declaringClass, calleeClass string, ctx *Analy
 	if selfName == "" {
 		selfName = staticName
 	}
-	return ParseType(raw).withRelativeClassNames(selfName, staticName, relativeParentClass(selfName, ctx))
+	typ := ParseType(raw)
+	var parentName string
+	if selfName != "" && ctx != nil && ctx.Resolver != nil {
+		// Only parent or parent::CONST can use the declaring class's base.
+		for _, atom := range typ.atoms {
+			if atom.kind != typeKindClass {
+				continue
+			}
+			name, _, _ := strings.Cut(atom.display, "::")
+			if strings.EqualFold(name, "parent") {
+				parentName = relativeParentClass(selfName, ctx)
+				break
+			}
+		}
+	}
+	return typ.withRelativeClassNames(selfName, staticName, parentName)
 }
 
 func relativeClassReplacement(atom typeAtom, selfName, staticName, parentName string) string {

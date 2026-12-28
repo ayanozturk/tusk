@@ -992,7 +992,7 @@ func inferFunctionCallType(n *ast.FunctionCallNode, scope *functionScope, ctx *A
 		resolvedName := resolveFunctionNameForCall(name, typeCtx, ctx)
 		if function, ok := resolveFunctionView(ctx.Resolver, resolvedName); ok && strings.TrimSpace(function.ReturnType) != "" {
 			args := n.Args
-			if len(function.TemplateParams) != 0 || function.ConditionalReturnType != "" {
+			if len(function.TemplateParams) != 0 {
 				args = expandLiteralArgumentSpreads(args)
 			}
 			bindings := bindCallSiteFunctionTemplates(function, args, scope, ctx)
@@ -1336,26 +1336,32 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 	if !ok {
 		return EmptyType()
 	}
+	parameterIndex := -1
+	for index := range params {
+		if params[index].Name == conditional.variable {
+			parameterIndex = index
+			break
+		}
+	}
+	if parameterIndex < 0 {
+		return EmptyType()
+	}
+
 	var argument ast.Node
 	position := 0
-	for _, argumentNode := range args {
-		if named, ok := argumentNode.(*ast.NamedArgumentNode); ok {
-			for index, param := range params {
-				if strings.EqualFold(param.Name, named.Name) && index < len(params) {
-					argument = argumentValue(argumentNode)
-					break
-				}
-			}
-			if argument != nil {
+	for _, node := range expandLiteralArgumentSpreads(args) {
+		if named, ok := node.(*ast.NamedArgumentNode); ok {
+			if named.Name == conditional.variable {
+				argument = named.Value
 				break
 			}
 			continue
 		}
-		if _, unpacked := argumentNode.(*ast.UnpackedArgumentNode); unpacked {
+		if _, unpacked := node.(*ast.UnpackedArgumentNode); unpacked {
 			break
 		}
-		if position < len(params) && strings.EqualFold(params[position].Name, conditional.variable) {
-			argument = argumentValue(argumentNode)
+		if position == parameterIndex {
+			argument = argumentValue(node)
 			break
 		}
 		position++
@@ -1371,7 +1377,6 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 		return EmptyType()
 	}
 	tested := ParseType(conditional.tested)
-	branch := conditional.thenType + "|" + conditional.elseType
 	actual := inferType(argument, scope, ctx)
 	if !actual.IsEmpty() && !actual.hasBuiltin("mixed") && !tested.IsEmpty() {
 		known, matches := false, false
@@ -1385,13 +1390,13 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 				matches = !matches
 			}
 			if matches {
-				branch = conditional.thenType
+				return ParseType(conditional.thenType)
 			} else {
-				branch = conditional.elseType
+				return ParseType(conditional.elseType)
 			}
 		}
 	}
-	return ParseType(branch)
+	return ParseType(conditional.thenType + "|" + conditional.elseType)
 }
 
 func phpDocConditionalTestTypesAreKnown(raw string, typeCtx FileTypeContext, ctx *AnalysisContext) bool {

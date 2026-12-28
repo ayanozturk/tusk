@@ -1375,6 +1375,71 @@
       "file": "conditional-return-literal-spread-clean.php",
       "engineCodes": [],
       "phpstanIdentifiers": []
+    },
+    {
+      "id": "conditional-named-reordered-mismatch",
+      "capability": "conditional named reordered mismatch",
+      "file": "conditional-named-reordered-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-named-reordered-clean",
+      "capability": "conditional named reordered clean",
+      "file": "conditional-named-reordered-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "conditional-named-literal-spread",
+      "capability": "conditional named literal spread",
+      "file": "conditional-named-literal-spread.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-method-spread-mismatch",
+      "capability": "conditional method spread mismatch",
+      "file": "conditional-method-spread-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-method-spread-clean",
+      "capability": "conditional method spread clean",
+      "file": "conditional-method-spread-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "conditional-static-method-spread-mismatch",
+      "capability": "conditional static method spread mismatch",
+      "file": "conditional-static-method-spread-mismatch.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-static-method-spread-clean",
+      "capability": "conditional static method spread clean",
+      "file": "conditional-static-method-spread-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }

@@ -110,3 +110,16 @@ func BenchmarkSingleAtomTypeCompatibility(b *testing.B) {
 		}
 	}
 }
+
+// Ordinary class signatures name concrete types and need no parent lookup.
+func BenchmarkBindConcreteMethodType(b *testing.B) {
+	source := []byte("<?php class Base {} class Child extends Base {}")
+	nodes, _ := syntax.ParseAndLower(source)
+	ctx := &AnalysisContext{Resolver: BuildProjectIndex(map[string][]ast.Node{"test.php": nodes})}
+	b.ReportAllocs()
+	for b.Loop() {
+		if typ := bindCalleeSignatureType("int", "Child", "Child", ctx); !typ.hasBuiltin("int") {
+			b.Fatal("expected int")
+		}
+	}
+}
