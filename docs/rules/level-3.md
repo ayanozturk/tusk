@@ -91,6 +91,11 @@ same list type (including its normalized one-argument `array` form). Null-only
 arguments, unsupported nullable container shapes, and a nullable argument
 against a non-null parameter do not infer a nested binding. Other unions,
 including arms that may bind the same template, stay conservative.
+A short, non-empty list literal of known scalar values also binds the value
+template: `first(['wrong'])` returns a string for a
+`@param non-empty-list<Item>` / `@return Item` signature, so returning it from
+an `int` function is reported. Empty, explicitly keyed, spread, by-reference,
+or partly unknown list literals do not provide this binding.
 For a single observed return whose type conflicts with the declared return type,
 the diagnostic points to the return statement when it starts on a later line.
 This includes native declarations, PHPDoc refinements, and inferred generic
