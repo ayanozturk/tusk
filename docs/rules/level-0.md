@@ -179,5 +179,6 @@ not yet fully compatible.
 `Level0.Language` reports the stock PHPStan identifiers
 `declareStrictTypes.value` and `declareStrictTypes.notFirst` for selected
 direct declarations. Integer values must be 0 or 1; a valid declaration
-must be the first statement. Complex expressions, nested executable
-declarations and unproven control-flow remain outside the supported subset.
+must be the first statement. Simple named-function and method body declarations also respect direct
+returns. Complex expressions, trait expansion and unproven control-flow
+remain outside the supported subset.

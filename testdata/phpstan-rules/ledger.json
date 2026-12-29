@@ -526,7 +526,7 @@
     {
       "class": "PHPStan\\Rules\\Keywords\\DeclareStrictTypesRule",
       "status": "partial",
-      "boundary": "Direct file and namespace statements, integer and selected simple scalar values, and proven straight-line ordering. The reference also diagnoses nested reachable declarations and arbitrary non-integer expressions; those cases and broader statement reachability remain outside the implementation.",
+      "boundary": "Direct file, namespace, named function and concrete class/enum method bodies; integer and selected scalar values and simple integer addition, and proven straight-line ordering. Proofs retain nested return suppression. Trait expansion multiplicity is omitted; unused trait quiet, two consuming classes report twice in PHPStan. Control-flow and other arbitrary expressions remain outside the implementation.",
       "samples": [],
       "proofs": [
         {
@@ -612,6 +612,82 @@
           "engineMessageContains": "Declare strict_types must be the very first statement.",
           "identifier": "declareStrictTypes.notFirst",
           "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/declare-strict-types-nested-function.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Declare strict_types must be the very first statement.",
+          "identifier": "declareStrictTypes.notFirst",
+          "lines": [
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/declare-strict-types-nested-function.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Declare strict_types must have 0 or 1 as its value,",
+          "identifier": "declareStrictTypes.value",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/declare-strict-types-method.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Declare strict_types must be the very first statement.",
+          "identifier": "declareStrictTypes.notFirst",
+          "lines": [
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/declare-strict-types-unused-trait.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Declare strict_types must be the very first statement.",
+          "identifier": "declareStrictTypes.notFirst",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/declare-strict-types-used-trait.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Declare strict_types must be the very first statement.",
+          "identifier": "declareStrictTypes.notFirst",
+          "lines": [
+            3,
+            3
+          ],
+          "engineLines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/declare-strict-types-addition.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Declare strict_types must have 0 or 1 as its value, 1 + 0 given.",
+          "identifier": "declareStrictTypes.value",
+          "lines": [
+            2
+          ]
         }
       ]
     }

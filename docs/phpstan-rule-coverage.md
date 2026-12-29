@@ -157,8 +157,10 @@ hot paths and accept optimisations only with equivalent outputs and repeatable
 evidence; inconclusive/noisy comparisons do not establish speedups.
 
 `PHPStan\\Rules\\Keywords\\DeclareStrictTypesRule` is **partial**.
-The candidate checks direct declarations with simple scalar values and
-straight-line first-statement ordering, with positive and clean evidence
-for `declareStrictTypes.value` and `declareStrictTypes.notFirst`. Nested
-reachable declarations, arbitrary expression values and broader control-flow
-remain unimplemented.
+The candidate checks direct declarations in files, namespaces, named
+function bodies and concrete methods, with simple scalar values, integer
+addition and straight-line ordering. Positive and clean evidence covers both
+identifiers, including suppression after a nested return. Trait use can
+duplicate PHPStan findings per consuming class while an unused trait stays
+silent; the candidate does not yet expand traits. Other expression values
+and broader control flow remain unimplemented.

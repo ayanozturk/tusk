@@ -34,6 +34,10 @@ func TestPHPStanDeclareStrictTypesDirectFileSubset(t *testing.T) {
 		{"duplicate", "<?php\ndeclare(strict_types=1, strict_types=2);\n", nil},
 		{"ticks", "<?php\ndeclare(ticks=1, strict_types=1);\n", nil},
 		{"uppercase", "<?php\ndeclare(STRICT_TYPES=2);\n", nil},
+		{"nested-function", "<?php\nfunction f(): void {\n    declare(strict_types=1);\n    return;\n    declare(strict_types=2);\n}\n", []string{"3:declareStrictTypes.notFirst"}},
+		{"nested-method", "<?php\nclass C { function f(): void {\n    declare(strict_types=1);\n}}\n", []string{"3:declareStrictTypes.notFirst"}},
+		{"unused-trait", "<?php\ntrait T { function f(): void {\n    declare(strict_types=1);\n}}\n", nil},
+		{"integer-addition", "<?php\ndeclare(strict_types=1+0);\n", []string{"2:declareStrictTypes.value"}},
 		{"after-return", "<?php\nreturn;\ndeclare(strict_types=1);\n", nil},
 		{"second", "<?php\ndeclare(strict_types=1);\ndeclare(strict_types=0);\n", []string{"3:declareStrictTypes.notFirst"}},
 		{"block", "<?php\ndeclare(strict_types=1) { echo 1; }\n", nil},
@@ -76,8 +80,7 @@ func TestPHPStanDeclareStrictTypesDirectFileSubset(t *testing.T) {
 func TestDeclareStrictTypesConservativeBoundaries(t *testing.T) {
 	for _, src := range []string{
 		"<?php\nif ($condition) { declare(strict_types=1); }\n",
-		"<?php\ndeclare(strict_types=1+0);\n",
-		"<?php\nfunction example(): void { declare(strict_types=1); }\n",
+		"<?php\ndeclare(strict_types=1*0);\n",
 	} {
 		var issues []AnalysisIssue
 		appendDeclareStrictTypesIssues("boundary.php", syntax.Parse([]byte(src)), &issues)

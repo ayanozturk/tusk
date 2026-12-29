@@ -12,15 +12,21 @@ import (
 
 const strictTypesNotFirst = "Declare strict_types must be the very first statement."
 
-// appendDeclareStrictTypesIssues implements the directly reachable file and
-// namespace subset of PHPStan's DeclareStrictTypesRule. Unproven control-flow
-// and nested function-like scopes are deliberately not diagnosed.
+// appendDeclareStrictTypesIssues implements the directly reachable file,
+// namespace and named function/method subset of PHPStan's DeclareStrictTypesRule.
+// Unproven control-flow and trait expansion are deliberately not diagnosed.
 func appendDeclareStrictTypesIssues(filename string, res *syntax.ParseResult, issues *[]AnalysisIssue) {
-	if res == nil || res.File == nil || res.File.Root == nil || len(res.Diagnostics) > 0 ||
-		!bytes.Contains(res.File.Source, []byte("strict_types")) {
+	if res == nil || res.File == nil || res.File.Root == nil || len(res.Diagnostics) > 0 {
 		return
 	}
-	check := strictTypesCheck{filename: filename, file: res.File, issues: issues, first: true}
+	last := bytes.LastIndex(res.File.Source, []byte("strict_types"))
+	if last < 0 {
+		return
+	}
+	// Most files contain precisely one valid opening declaration. Do not
+	// walk later statements or function bodies once the final candidate
+	// spelling is behind us.
+	check := strictTypesCheck{filename: filename, file: res.File, issues: issues, first: true, last: last}
 	check.list(res.File.Green, 0)
 }
 
@@ -29,10 +35,14 @@ type strictTypesCheck struct {
 	file     *syntax.File
 	issues   *[]AnalysisIssue
 	first    bool
+	last     int
 }
 
 func (c *strictTypesCheck) list(g *syntax.GreenNode, offset int) bool {
 	for _, n := range g.Children() {
+		if offset > c.last {
+			return true
+		}
 		if n == nil {
 			continue
 		}
@@ -67,8 +77,13 @@ func (c *strictTypesCheck) list(g *syntax.GreenNode, offset int) bool {
 				}
 				childOffset += child.Width()
 			}
-		case syntax.KindFunctionDecl, syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindEnumDecl,
-			syntax.KindTraitDecl, syntax.KindUseDecl, syntax.KindConstDecl:
+		case syntax.KindFunctionDecl:
+			c.first = false
+			c.functionBody(n, start)
+		case syntax.KindClassDecl, syntax.KindEnumDecl:
+			c.first = false
+			c.classMethods(n, start)
+		case syntax.KindInterfaceDecl, syntax.KindTraitDecl, syntax.KindUseDecl, syntax.KindConstDecl:
 			c.first = false
 		case syntax.KindEchoStmt:
 			// Only a literal echo is a proven simple continuation.
@@ -88,6 +103,44 @@ func (c *strictTypesCheck) list(g *syntax.GreenNode, offset int) bool {
 		}
 	}
 	return true
+}
+
+// Named functions and concrete class/enum methods are analysed by the
+// reference even when not called. A return terminates only the nested scope;
+// it cannot stop the enclosing file or next method from being analysed.
+func (c *strictTypesCheck) functionBody(g *syntax.GreenNode, offset int) {
+	for _, child := range g.Children() {
+		if offset > c.last {
+			return
+		}
+		if child.Kind() == syntax.KindStatementList {
+			c.list(child, offset)
+			return
+		}
+		offset += child.Width()
+	}
+}
+
+func (c *strictTypesCheck) classMethods(g *syntax.GreenNode, offset int) {
+	for _, child := range g.Children() {
+		if offset > c.last {
+			return
+		}
+		if child.Kind() == syntax.KindMemberList {
+			memberOffset := offset
+			for _, member := range child.Children() {
+				if memberOffset > c.last {
+					return
+				}
+				if member.Kind() == syntax.KindMethodDecl {
+					c.functionBody(member, memberOffset)
+				}
+				memberOffset += member.Width()
+			}
+			return
+		}
+		offset += child.Width()
+	}
 }
 
 func (c *strictTypesCheck) directive(n *syntax.GreenNode, offset int) {
@@ -127,7 +180,7 @@ func (c *strictTypesCheck) directive(n *syntax.GreenNode, offset int) {
 	}
 }
 
-// strictTypesLiteral recognises the integer and other simple scalar forms
+// strictTypesLiteral recognises integer and other simple scalar forms and integer addition
 // verified against the stock PHPStan parser. Unsupported expressions remain
 // outside the proven subset, rather than inventing parse-error findings.
 func strictTypesLiteral(parts []*syntax.GreenNode) (valid bool, shown string, supported bool) {
@@ -138,6 +191,16 @@ func strictTypesLiteral(parts []*syntax.GreenNode) (valid bool, shown string, su
 			return false, op.Literal + value.Literal, true
 		}
 		return false, "", false
+	}
+	if len(parts) == 3 && parts[1].TokenType() == token.T_PLUS &&
+		parts[0].TokenType() == token.T_LNUMBER && parts[2].TokenType() == token.T_LNUMBER {
+		a, _ := parts[0].Token()
+		b, _ := parts[2].Token()
+		left, leftErr := strconv.ParseInt(strings.ReplaceAll(a.Literal, "_", ""), 0, 64)
+		right, rightErr := strconv.ParseInt(strings.ReplaceAll(b.Literal, "_", ""), 0, 64)
+		if leftErr == nil && rightErr == nil {
+			return false, strconv.FormatInt(left, 10) + " + " + strconv.FormatInt(right, 10), true
+		}
 	}
 	if len(parts) != 1 {
 		return false, "", false
