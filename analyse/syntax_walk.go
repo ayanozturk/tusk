@@ -72,11 +72,12 @@ func walkSyntaxConfigured(root *syntax.RedNode, ft FileTypeContext, fn func(n, c
 		if n == nil {
 			return
 		}
-		if !syntaxContainerOnlyKinds[n.Kind()] {
+		kind := n.Kind()
+		if !syntaxContainerOnlyKind(kind) {
 			fn(n, class, currentFn, ft, inStatementBody)
 		}
 		nextClass, nextFn := class, currentFn
-		switch n.Kind() {
+		switch kind {
 		case syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindTraitDecl,
 			syntax.KindEnumDecl, syntax.KindAnonymousClass:
 			nextClass = &syntax.RedNode{File: n.File, Green: n.Green, Offset: n.Offset}
@@ -129,8 +130,8 @@ func walkSyntaxConfigured(root *syntax.RedNode, ft FileTypeContext, fn func(n, c
 		// were nested three bodies deep - isStmtKind's node set (via
 		// syntax.IsStatementKind) excludes declaration kinds, so this never
 		// affects top-level/namespace-level `#[Attr] class Foo {}` siblings.
-		nextInStatementBody := inStatementBody || n.Kind() == syntax.KindStatementList || syntax.IsStatementKind(n.Kind())
-		if n.Kind() == syntax.KindAnonymousClass {
+		nextInStatementBody := inStatementBody || kind == syntax.KindStatementList || syntax.IsStatementKind(kind)
+		if kind == syntax.KindAnonymousClass {
 			nextInStatementBody = false
 		}
 		// A parameter's own attributes (e.g. `#[Argument] string $name` in a
@@ -145,22 +146,22 @@ func walkSyntaxConfigured(root *syntax.RedNode, ft FileTypeContext, fn func(n, c
 		// gap the way class/enum/attribute-before-declaration attributes
 		// are; reset the flag for a KindParam's own subtree the same way as
 		// KindAnonymousClass. See /memories/repo/cst-direct-migration.md.
-		if n.Kind() == syntax.KindParam {
+		if kind == syntax.KindParam {
 			nextInStatementBody = false
 		}
 		var elvisCondGreen *syntax.GreenNode
 		var elvisCondOff int
-		if n.Kind() == syntax.KindTernaryExpr {
+		if kind == syntax.KindTernaryExpr {
 			elvisCondGreen, elvisCondOff = syntax.TernaryElvisCondition(n)
 		}
 		var paramDefaultGreen *syntax.GreenNode
 		var paramDefaultOff int
-		if n.Kind() == syntax.KindParam {
+		if kind == syntax.KindParam {
 			paramDefaultGreen, paramDefaultOff = syntax.ParamDefaultValue(n)
 		}
 		var dynamicClassPartGreen *syntax.GreenNode
 		var dynamicClassPartOff int
-		if n.Kind() == syntax.KindStaticMemberAccessExpr {
+		if kind == syntax.KindStaticMemberAccessExpr {
 			dynamicClassPartGreen, dynamicClassPartOff = staticMemberAccessDynamicClassPartGreen(n)
 		}
 		if n.Green == nil {
@@ -454,33 +455,22 @@ func staticMemberAccessDynamicClassPartGreen(n *syntax.RedNode) (*syntax.GreenNo
 	return nil, 0
 }
 
-// syntaxContainerOnlyKinds are CST kinds that exist purely for grouping
+// syntaxContainerOnlyKind reports whether a CST kind is used only for grouping
 // (param lists, member lists, statement lists, clause wrappers, …) and have
 // no ast.Node equivalent — walkSyntaxConfigured recurses through them but
 // never invokes fn, mirroring how walkAllConfigured never calls its walk
 // callback on things like an else-if clause or a raw statement slice, since
 // those aren't ast.Node values in the classic model.
-var syntaxContainerOnlyKinds = map[syntax.Kind]bool{
-	syntax.KindToken:               true,
-	syntax.KindTokenList:           true,
-	syntax.KindMissing:             true,
-	syntax.KindError:               true,
-	syntax.KindFile:                true,
-	syntax.KindModifierList:        true,
-	syntax.KindParamList:           true,
-	syntax.KindCallableParamList:   true,
-	syntax.KindMemberList:          true,
-	syntax.KindArgList:             true,
-	syntax.KindNameList:            true,
-	syntax.KindStatementList:       true,
-	syntax.KindAttributeList:       true,
-	syntax.KindExtendsClause:       true,
-	syntax.KindImplementsClause:    true,
-	syntax.KindUseTraitClause:      true,
-	syntax.KindUseGroup:            true,
-	syntax.KindElseIfClause:        true,
-	syntax.KindElseClause:          true,
-	syntax.KindTraitAdaptationList: true,
-	syntax.KindPropertyHookList:    true,
-	syntax.KindClosureUseClause:    true,
+func syntaxContainerOnlyKind(kind syntax.Kind) bool {
+	switch kind {
+	case syntax.KindToken, syntax.KindTokenList, syntax.KindMissing, syntax.KindError,
+		syntax.KindFile, syntax.KindModifierList, syntax.KindParamList, syntax.KindCallableParamList,
+		syntax.KindMemberList, syntax.KindArgList, syntax.KindNameList, syntax.KindStatementList,
+		syntax.KindAttributeList, syntax.KindExtendsClause, syntax.KindImplementsClause, syntax.KindUseTraitClause,
+		syntax.KindUseGroup, syntax.KindElseIfClause, syntax.KindElseClause, syntax.KindTraitAdaptationList,
+		syntax.KindPropertyHookList, syntax.KindClosureUseClause:
+		return true
+	default:
+		return false
+	}
 }

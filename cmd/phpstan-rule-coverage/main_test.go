@@ -13,7 +13,7 @@ func TestCheckedInRegistryAndLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "330 distinct enabled core rule classes") ||
-		!strings.Contains(out.String(), "10 | 330 | 330 | 1 | 9 | 1 | 0 | 319 | 1/330") {
+		!strings.Contains(out.String(), "10 | 330 | 330 | 1 | 10 | 1 | 0 | 318 | 1/330") {
 		t.Fatalf("missing exact level-10 denominator:\n%s", out.String())
 	}
 }

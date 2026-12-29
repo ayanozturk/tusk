@@ -1,6 +1,8 @@
 package analyse
 
 import (
+	"bytes"
+
 	"github.com/ayanozturk/tusk/ast"
 	"github.com/ayanozturk/tusk/syntax"
 )
@@ -28,24 +30,54 @@ func collectFusedFlatCSTDiagnostics(filename string, res *syntax.ParseResult, pa
 
 	labels := map[string]struct{}{}
 	var gotos []languageCSTGoto
-	syntax.Walk(res.File.Root, func(n *syntax.RedNode) bool {
-		switch n.Kind() {
-		case syntax.KindEmptyStmt:
-			out.emptyStatement = append(out.emptyStatement, issueSpanRed(filename, n, emptyStatementCode, "Empty statement detected"))
-		case syntax.KindSwitchStmt:
-			return false
-		case syntax.KindLabelStmt, syntax.KindGotoStmt,
-			syntax.KindArrayExpr, syntax.KindUnaryExpr, syntax.KindIncludeExpr, syntax.KindCastExpr:
-			appendLanguageNonCallIssuesFromCST(filename, n, pathMappings, labels, &gotos, &out.language)
-		case syntax.KindPropertyDecl:
-			appendPropertyCallableTypeIssueFromCST(filename, n, &out.propertyCallable)
-		case syntax.KindParam:
-			appendPromotedParamCallableTypeIssueFromCST(filename, n, &out.propertyCallable)
-		case syntax.KindCallExpr:
-			appendLanguageCallIssuesFromCST(filename, n, &out.language)
+	checkVariadics := bytes.Contains(res.File.Source, []byte("..."))
+	root := res.File.Root
+	node := syntax.RedNode{File: res.File}
+	var walk func(*syntax.GreenNode, int, syntaxChildRef, bool)
+	walk = func(green *syntax.GreenNode, offset int, previous syntaxChildRef, variadicOnly bool) {
+		node.Green, node.Offset = green, offset
+		kind := green.Kind()
+		if !variadicOnly {
+			switch kind {
+			case syntax.KindEmptyStmt:
+				out.emptyStatement = append(out.emptyStatement, issueSpanRed(filename, &node, emptyStatementCode, "Empty statement detected"))
+			case syntax.KindSwitchStmt:
+				if !checkVariadics {
+					return
+				}
+				// Other flat checks preserve their historical switch boundary.
+				variadicOnly = true
+			case syntax.KindLabelStmt, syntax.KindGotoStmt,
+				syntax.KindArrayExpr, syntax.KindUnaryExpr, syntax.KindIncludeExpr, syntax.KindCastExpr:
+				appendLanguageNonCallIssuesFromCST(filename, &node, pathMappings, labels, &gotos, &out.language)
+			case syntax.KindPropertyDecl:
+				appendPropertyCallableTypeIssueFromCST(filename, &node, &out.propertyCallable)
+			case syntax.KindParam:
+				appendPromotedParamCallableTypeIssueFromCST(filename, &node, &out.propertyCallable)
+			case syntax.KindCallExpr:
+				appendLanguageCallIssuesFromCST(filename, &node, &out.language)
+			}
 		}
-		return true
-	})
+		if checkVariadics {
+			switch kind {
+			case syntax.KindFunctionDecl, syntax.KindMethodDecl, syntax.KindClosureExpr,
+				syntax.KindArrowFunctionExpr, syntax.KindPropertyHook:
+				appendVariadicParameterIssuesFromCST(filename, &node, previous, &out.language)
+			}
+		}
+		var priorChild syntaxChildRef
+		for _, child := range green.Children() {
+			if child == nil {
+				continue
+			}
+			if !child.IsToken() {
+				walk(child, offset, priorChild, variadicOnly)
+			}
+			priorChild = syntaxChildRef{green: child, offset: offset}
+			offset += child.Width()
+		}
+	}
+	walk(root.Green, root.Offset, syntaxChildRef{}, false)
 	appendUndefinedGotoIssuesFromCST(filename, labels, gotos, &out.language)
 	return out
 }
@@ -173,9 +205,12 @@ func runFusedConfiguredCSTWalk(root *syntax.RedNode, rootFt FileTypeContext, o f
 			}
 		}
 
-		if runSymbols && !symbolSuppressed[cstKeyOf(n)] {
+		if runSymbols {
 			switch n.Kind() {
 			case syntax.KindCallExpr:
+				if symbolSuppressed[cstKeyOf(n)] {
+					break
+				}
 				n.ForEachChildDesc(func(green *syntax.GreenNode, offset int) bool {
 					switch green.Kind() {
 					case syntax.KindMemberAccessExpr, syntax.KindNullsafeMemberAccessExpr, syntax.KindStaticMemberAccessExpr:
@@ -198,11 +233,15 @@ func runFusedConfiguredCSTWalk(root *syntax.RedNode, rootFt FileTypeContext, o f
 					}
 				}
 			case syntax.KindNewExpr:
+				if symbolSuppressed[cstKeyOf(n)] {
+					break
+				}
 				if node := memoLowerExpr(ctx, n, res.File); node != nil {
 					checkSymbolOnNode(o.filename, node, classCtx(class), fnCtx(currentFn), ft, ctx, o.guards, o.level0)
 				}
 			case syntax.KindMemberAccessExpr, syntax.KindNullsafeMemberAccessExpr, syntax.KindStaticMemberAccessExpr:
-				if !callCallees[cstKeyOf(n)] {
+				key := cstKeyOf(n)
+				if !symbolSuppressed[key] && !callCallees[key] {
 					if node := memoLowerExpr(ctx, n, res.File); node != nil {
 						checkSymbolOnNode(o.filename, node, classCtx(class), fnCtx(currentFn), ft, ctx, o.guards, o.level0)
 					}

@@ -1,8 +1,9 @@
 package analyse
 
 import (
-	"github.com/ayanozturk/tusk/ast"
 	"strings"
+
+	"github.com/ayanozturk/tusk/ast"
 )
 
 type reflectionGuards struct {
@@ -16,12 +17,7 @@ func collectReflectionGuards(nodes []ast.Node, ctx *AnalysisContext, fileCtx Fil
 	if ctx != nil && ctx.hasReflectionGuards {
 		return ctx.reflectionGuards
 	}
-	guards := reflectionGuards{
-		classes:   map[string]struct{}{},
-		functions: map[string]struct{}{},
-		constants: map[string]struct{}{},
-		methods:   map[string]struct{}{},
-	}
+	var guards reflectionGuards
 	needAliases := ctx == nil || ctx.phpDocTypeAliases == nil
 	var aliases map[string]struct{}
 	walkAllWithFileContext(nodes, fileCtx, ctx, func(node ast.Node, class *ast.ClassNode, _ *ast.FunctionNode, ft FileTypeContext) {
@@ -39,22 +35,22 @@ func collectReflectionGuards(nodes []ast.Node, ctx *AnalysisContext, fileCtx Fil
 				return
 			}
 			if className, ok := classNameGuardValue(argumentValue(call.Args[0]), ft); ok {
-				guards.classes[indexKey(className)] = struct{}{}
+				addReflectionGuard(&guards.classes, indexKey(className))
 			}
 		case "function_exists":
 			if len(call.Args) == 0 {
 				return
 			}
 			if functionName, ok := stringLiteralValue(argumentValue(call.Args[0])); ok {
-				guards.functions[indexKey(functionName)] = struct{}{}
-				guards.functions[indexKey(ft.resolveClassLike(functionName))] = struct{}{}
+				addReflectionGuard(&guards.functions, indexKey(functionName))
+				addReflectionGuard(&guards.functions, indexKey(ft.resolveClassLike(functionName)))
 			}
 		case "defined":
 			if len(call.Args) == 0 {
 				return
 			}
 			if constantName, ok := stringLiteralValue(argumentValue(call.Args[0])); ok {
-				guards.constants[indexKey(constantName)] = struct{}{}
+				addReflectionGuard(&guards.constants, indexKey(constantName))
 			}
 		case "method_exists":
 			if len(call.Args) < 2 {
@@ -65,7 +61,7 @@ func collectReflectionGuards(nodes []ast.Node, ctx *AnalysisContext, fileCtx Fil
 				return
 			}
 			if receiver, ok := methodGuardClass(argumentValue(call.Args[0]), class, ft); ok {
-				guards.methods[methodKey(receiver, methodName)] = struct{}{}
+				addReflectionGuard(&guards.methods, methodKey(receiver, methodName))
 			}
 		}
 	})
@@ -82,22 +78,43 @@ func collectReflectionGuards(nodes []ast.Node, ctx *AnalysisContext, fileCtx Fil
 	return guards
 }
 
+// Most files do not use a reflection guard. Allocate each set only
+// when a supported guard has a statically known subject.
+func addReflectionGuard(set *map[string]struct{}, key string) {
+	if *set == nil {
+		*set = make(map[string]struct{})
+	}
+	(*set)[key] = struct{}{}
+}
+
 func (guards reflectionGuards) hasClass(name string) bool {
+	if len(guards.classes) == 0 {
+		return false
+	}
 	_, ok := guards.classes[indexKey(name)]
 	return ok
 }
 
 func (guards reflectionGuards) hasFunction(name string) bool {
+	if len(guards.functions) == 0 {
+		return false
+	}
 	_, ok := guards.functions[indexKey(name)]
 	return ok
 }
 
 func (guards reflectionGuards) hasMethod(className, methodName string) bool {
+	if len(guards.methods) == 0 {
+		return false
+	}
 	_, ok := guards.methods[methodKey(className, methodName)]
 	return ok
 }
 
 func (guards reflectionGuards) hasConstant(name string) bool {
+	if len(guards.constants) == 0 {
+		return false
+	}
 	_, ok := guards.constants[indexKey(name)]
 	return ok
 }

@@ -417,6 +417,111 @@
           "identifier": "whitespace.fileEnd"
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Functions\\VariadicParametersDeclarationRule",
+      "status": "partial",
+      "boundary": "Matched exact declaration lines and multiplicity for ordinary function-like cases, including the one-consumer trait fixture. Tusk reports once for a trait definition; PHPStan reports only when a class consumes the trait, once per consuming class. The zero- and two-consumer controls record both deviations.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "variadic-parameter-order",
+          "engineCode": "Level0.Language",
+          "identifier": "parameter.variadicNotLast"
+        },
+        {
+          "level": 0,
+          "case": "variadic-parameter-order-clean",
+          "engineCode": "",
+          "identifier": ""
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/diagnostic-differential/variadic-parameter-order.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Only the last parameter can be variadic.",
+          "identifier": "parameter.variadicNotLast",
+          "lines": [
+            3,
+            3,
+            12,
+            18,
+            23,
+            30,
+            36,
+            39,
+            42,
+            48,
+            55,
+            64
+          ]
+        },
+        {
+          "file": "testdata/diagnostic-differential/variadic-parameter-order-clean.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Only the last parameter can be variadic.",
+          "identifier": "parameter.variadicNotLast",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/variadic-multitrait.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Only the last parameter can be variadic.",
+          "identifier": "parameter.variadicNotLast",
+          "lines": [
+            3,
+            3
+          ],
+          "engineLines": [
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/variadic-unusedtrait.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Only the last parameter can be variadic.",
+          "identifier": "parameter.variadicNotLast",
+          "lines": [],
+          "engineLines": [
+            3
+          ]
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

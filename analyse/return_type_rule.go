@@ -1413,6 +1413,18 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 		}
 		position++
 	}
+	// Literal booleans already carry all the information these predicates
+	// need. Skip type inference, predicate parsing, and assignability checks.
+	if literal, ok := argument.(*ast.BooleanLiteral); ok {
+		switch conditional.tested {
+		case "true":
+			return conditional.branch(literal.Value)
+		case "false":
+			return conditional.branch(!literal.Value)
+		case "bool":
+			return conditional.branch(true)
+		}
+	}
 	var actual Type
 	if argument != nil {
 		actual = inferType(argument, scope, ctx)
@@ -1432,24 +1444,22 @@ func phpDocConditionalReturnTypeForCall(raw string, params []ResolvedParam, args
 	}
 	tested := ParseType(conditional.tested)
 	if !actual.IsEmpty() && !actual.hasBuiltin("mixed") && !tested.IsEmpty() {
-		known, matches := false, false
 		if tested.AcceptsWithContext(actual, scope, ctx) {
-			known, matches = true, true
-		} else if !actual.AcceptsWithContext(tested, scope, ctx) {
-			known = true
+			return conditional.branch(true)
 		}
-		if known {
-			if conditional.negated {
-				matches = !matches
-			}
-			if matches {
-				return ParseType(conditional.thenType)
-			} else {
-				return ParseType(conditional.elseType)
-			}
+		if !actual.AcceptsWithContext(tested, scope, ctx) && !hasPartialBooleanPredicateMatch(actual, conditional.tested) {
+			return conditional.branch(false)
 		}
 	}
 	return ParseType(conditional.thenType + "|" + conditional.elseType)
+}
+
+// Neither direction of assignability captures the overlap between bool
+// and a union such as true|int. Keep both branches for these simple unions.
+func hasPartialBooleanPredicateMatch(actual Type, predicate string) bool {
+	return predicate == "bool" && len(actual.alternatives) > 1 &&
+		(actual.hasBuiltin("true") || actual.hasBuiltin("false")) &&
+		!actual.hasIntersectionAlternative()
 }
 
 func phpDocConditionalTestTypesAreKnown(raw string, typeCtx FileTypeContext, ctx *AnalysisContext) bool {

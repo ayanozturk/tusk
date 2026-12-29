@@ -8,15 +8,16 @@ Scope: complete PHPDoc/type semantics, control-flow and variable/property flow, 
 
 ## Current baseline
 
-- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **146 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 52** cases across levels 0–8 (660 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
+- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **148 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 55** cases across levels 0–8 (665 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
 - **Shipped capabilities outside this checklist:** local read-only MCP server (`cmd/tusk-mcp`, documented in [docs/mcp.md](docs/mcp.md)), compact `syntax.ParseDocument` API, native contract and constructor-attribute checks, PHPDoc class-constant and `int-mask`/`key-of`/`value-of` types, `@phpstan-*`/`@psalm-*` tag precedence (`@var`/`@param`/`@return`), `@phpstan-import-type`/`@psalm-import-type` and inherited class type aliases, Level 6 inherited PHPDoc method/constructor signature resolution, structured/nullable generic parameter inference slices, and embedded-assignment / short-circuit variable-flow improvements.
 - **Open parser throughput target:** the original four-core, 17,888-file full-file parser performance target remains open and must be rechecked with the original dependency set before closing.
 
 ## Work sequence
 
-Apply supported literal defaults to conditional returns when the
-referenced argument is omitted. Benchmark branch selection for built-in
-PHPDoc predicates.
+Conditional PHPDoc returns support literal defaults for omitted arguments.
+The boolean predicate slice also preserves both branches for partially
+matching simple unions and selects branches directly for boolean literals.
+General predicate overlap remains open.
 
 1. [ ] Complete PHPDoc and generic type semantics: templates, bounds, variance, generic inheritance, aliases/imports, conditional and indexed types, key/value projections, callable signatures, shapes, non-empty and literal types, and integer ranges. Next slices need explicit regression/reference evidence for unsupported union structures, dependent bounds, generic callback contracts, arguments without recoverable generic context, and static-method argument checking.
 2. [ ] Extend CFG and variable/property flow through loops, exceptions, generators, closures, references, property initialization, readonly constraints, and dynamic properties. Keep state joins deterministic and add behavioral regression tests for each supported path.
@@ -25,8 +26,9 @@ PHPDoc predicates.
 5. [ ] Validate the completed semantic slices with focused unit and differential fixtures, relevant reviewed corpora, snapshot/incremental tests, and pinned plus sibling-development PHP Strom tests. Update capability documentation and release-plan evidence to reflect actual support.
 
 A separate PHPStan rule-class track now has exact source-line evidence for
-the stock file-whitespace rule; broader control-flow-dependent classes remain
-open. This does not complete semantic-system or release acceptance.
+the stock file-whitespace rule and the variadic-parameter declaration rule.
+Trait diagnostics still differ in how they are grouped by consuming class.
+Broader control-flow-dependent classes and release acceptance remain open.
 
 ## First milestone acceptance
 

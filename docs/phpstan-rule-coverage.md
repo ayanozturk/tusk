@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **1 full / 9 partial / 1 unsupported / 319 unreviewed**
+The ledger records **1 full / 10 partial / 1 unsupported / 318 unreviewed**
 out of **330** stock classes at level 10. The full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -111,6 +111,12 @@ Tusk emits an unset cast after an unconditional return while PHPStan does
 not. The proofs replay deliberately mismatching and negative inputs as
 source data without counting the mismatches as matched expectations. This
 ledger does not change the analyzer's runtime rule behavior.
+
+`PHPStan\Rules\Functions\VariadicParametersDeclarationRule` is **partial**.
+The positive and clean declaration fixtures match exact lines and
+multiplicity across stock levels 0–10. Trait controls at levels 0 and 10
+verify the boundary: Tusk reports once on the definition; PHPStan reports
+nothing for an unused trait and once per consuming class otherwise.
 
 ## No Tusk-only analysis findings during parity work
 

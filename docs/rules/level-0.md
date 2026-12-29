@@ -9,7 +9,7 @@
 - **Introduced at this level:** 3 registered levelled rules: `Level0.FileWhitespace`, `Level0.PropertyCallableType`, and `Level0.Symbols`.
 - **Cumulative registered levelled rules:** 3.
 - **Diagnostic families emitted:** `Level0.Symbols`, `Level0.ClassModel`, `Level0.Invocation`, and `Level0.Language`. These are emitted by the level-0 rule entry; they are not additional registered levelled rules.
-- **Checked-in differential pack:** 146 cases in `testdata/diagnostic-differential`.
+- **Checked-in differential pack:** 148 cases in `testdata/diagnostic-differential`.
 
 ## Registered rules, one by one
 
@@ -135,6 +135,30 @@ dropping a union branch narrows the input. Unresolved classes, relative
 types such as `self`, competing inherited contracts
 and general concrete-parent overrides remain outside the verified scope.
 Internal methods with tentative returns are excluded from the missing-return check.
+
+#### Variadic parameter order
+
+`Level0.Language` reports each variadic parameter before the final parameter.
+The check runs on the CST for functions, methods, closures, arrow functions,
+and property hooks, including hooks on promoted constructor properties and
+declarations inside other statements. It keeps the declaration's starting line when attributes or modifiers precede the
+signature. A trailing comma does not add a parameter, and argument unpacking
+in an expression does not make a parameter variadic.
+
+The check catches declarations PHP cannot execute with the written parameter
+order. For example, move the fixed parameter before the variadic parameter.
+
+```php
+<?php
+function invalidOrder(int ...$items, string $label): void {}
+function validOrder(string $label, int ...$items): void {}
+```
+
+The matching PHPStan 2.4.1 rule is
+`PHPStan\Rules\Functions\VariadicParametersDeclarationRule`, with identifier
+`parameter.variadicNotLast`. Tusk reports once per offending parameter in a
+trait declaration. PHPStan reports the trait's findings in each consuming
+class's context.
 
 ## Coverage and boundaries
 

@@ -119,7 +119,7 @@ class Foo {
 `
 	res := syntax.Parse([]byte(src))
 	walkSyntaxConfigured(res.File.Root, FileTypeContext{}, func(n, class, currentFn *syntax.RedNode, ft FileTypeContext, inStatementBody bool) {
-		if syntaxContainerOnlyKinds[n.Kind()] {
+		if syntaxContainerOnlyKind(n.Kind()) {
 			t.Fatalf("container-only kind %v reached fn (text %q)", n.Kind(), n.Text())
 		}
 	})

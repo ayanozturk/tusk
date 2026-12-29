@@ -8,7 +8,7 @@
 
 - **Introduced at this level:** 1 registered levelled rule, `Level8.MethodNonObject`.
 - **Cumulative registered levelled rules:** 37.
-- **Checked-in differential pack:** 52 cases in `testdata/diagnostic-differential-level8`.
+- **Checked-in differential pack:** 55 cases in `testdata/diagnostic-differential-level8`.
 
 ## Registered rules, one by one
 

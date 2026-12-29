@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ayanozturk/tusk/syntax"
+	"github.com/ayanozturk/tusk/token"
 )
 
 // languageCSTGoto holds a goto target collected without LowerStmtNode.
@@ -204,5 +205,50 @@ func appendLanguageNonCallIssuesFromCST(filename string, n *syntax.RedNode, path
 		appendLanguageIncludeIssuesFromCST(filename, n, pathMappings, issues)
 	case syntax.KindCastExpr:
 		appendLanguageCastIssuesFromCST(filename, n, issues)
+	}
+}
+
+const variadicNotLastMessage = "Only the last parameter can be variadic."
+
+func appendVariadicParameterIssuesFromCST(filename string, n *syntax.RedNode, previous syntaxChildRef, issues *[]AnalysisIssue) {
+	// Scan backwards so the final parameter (even with a trailing comma)
+	// never needs its tokens inspected. Nested ellipses are expressions.
+	for _, list := range n.Green.Children() {
+		if list.Kind() != syntax.KindParamList {
+			continue
+		}
+		seenLast := false
+		count := 0
+		params := list.Children()
+		for i := len(params) - 1; i >= 0; i-- {
+			param := params[i]
+			if param.Kind() != syntax.KindParam {
+				continue
+			}
+			if !seenLast {
+				seenLast = true
+				continue
+			}
+			for _, child := range param.Children() {
+				if child.TokenType() == token.T_ELLIPSIS {
+					count++
+					break
+				}
+			}
+		}
+		if count == 0 {
+			return
+		}
+		issue := issueSpanRed(filename, n, level0LanguageCode, variadicNotLastMessage)
+		// Named declarations can store attributes as a preceding sibling.
+		if previous.green.Kind() == syntax.KindAttributeList {
+			attrs := syntax.RedNode{File: n.File, Green: previous.green, Offset: previous.offset}
+			start := attrs.Pos()
+			issue.Line, issue.Column = start.Line, start.Column
+		}
+		for range count {
+			*issues = append(*issues, issue)
+		}
+		return
 	}
 }

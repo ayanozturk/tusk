@@ -482,6 +482,35 @@
       "phpstanIdentifiers": [
         "argument.type"
       ]
+    },
+    {
+      "id": "conditional-return-boolean-union",
+      "capability": "boolean conditional return on a union argument",
+      "file": "conditional-return-boolean-union.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-return-boolean-union-negated",
+      "capability": "boolean conditional return on a union argument",
+      "file": "conditional-return-boolean-union-negated.php",
+      "engineCodes": [
+        "A.ARG.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "argument.type"
+      ]
+    },
+    {
+      "id": "conditional-return-boolean-union-clean",
+      "capability": "boolean conditional return on a union argument",
+      "file": "conditional-return-boolean-union-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }
