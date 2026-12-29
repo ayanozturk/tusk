@@ -40,6 +40,14 @@ Current executable gates: **144 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 52** (lev
 
 Fixture differential evidence comes from `cmd/diagnostic-diff` against the checked-in packs above. Corpus diagnostic F1 is a separate workload-scoped metric produced by `cmd/phpstan-compat`; its methodology and reporting format are documented in `docs/phpstan-compatibility-metric.md`. The pack gate counts above remain the executable compatibility evidence; corpus F1 indicates diagnostic alignment on a selected project corpus and must not be treated as a substitute for those counts.
 
+## Rule-class evidence
+
+`PHPStan\Rules\Whitespace\FileWhitespaceRule` is implemented as
+`Level0.FileWhitespace`. The exact PHPStan 2.4.1 executable proof checks
+both identifiers and line multiplicity across stock levels 0–10 for BOM,
+trailing inline whitespace, namespace/declare containers and clean controls.
+See [Level 0 rules](rules/level-0.md#level0filewhitespace).
+
 ## Executable differential coverage
 
 | Capability | Status | Fixture evidence | Engine diagnostic | PHPStan identifier | Current boundary |

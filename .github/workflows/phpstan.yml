@@ -37,6 +37,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/phpstan"
           "$RUNNER_TEMP/phpstan" --version
           echo "PHPSTAN_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify file-whitespace rule class against stock levels 0–10
+        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^TestPHPStanFileWhitespaceReference$' -count=1
       - name: Compare every level and report stale pins
         shell: bash
         run: |
