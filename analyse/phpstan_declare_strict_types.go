@@ -132,7 +132,8 @@ func (c *strictTypesCheck) classMethods(g *syntax.GreenNode, offset int) {
 				if memberOffset > c.last {
 					return
 				}
-				if member.Kind() == syntax.KindMethodDecl {
+				// The CST uses FunctionDecl for concrete methods and MethodDecl for abstract ones.
+				if member.Kind() == syntax.KindFunctionDecl || member.Kind() == syntax.KindMethodDecl {
 					c.functionBody(member, memberOffset)
 				}
 				memberOffset += member.Width()
