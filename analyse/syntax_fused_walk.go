@@ -79,6 +79,7 @@ func collectFusedFlatCSTDiagnostics(filename string, res *syntax.ParseResult, pa
 	}
 	walk(root.Green, root.Offset, syntaxChildRef{}, false)
 	appendUndefinedGotoIssuesFromCST(filename, labels, gotos, &out.language)
+	appendDeclareStrictTypesIssues(filename, res, &out.language)
 	return out
 }
 
