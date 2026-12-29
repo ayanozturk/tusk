@@ -278,6 +278,13 @@ type phpDocConditionalType struct {
 	elseType string
 }
 
+func (c phpDocConditionalType) branch(matches bool) Type {
+	if matches != c.negated {
+		return ParseType(c.thenType)
+	}
+	return ParseType(c.elseType)
+}
+
 func parsePHPDocConditionalType(raw string) (phpDocConditionalType, bool) {
 	raw = stripBalancedOuterTypeParens(strings.TrimSpace(raw))
 	question := indexTopLevelByte(raw, '?')

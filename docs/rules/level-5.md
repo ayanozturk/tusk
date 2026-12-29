@@ -36,6 +36,13 @@ save(42);
 
 ## Coverage and boundaries
 
+For a conditional return such as `($flag is bool ? int : string)`,
+an argument typed `true|int` can take either branch. Tusk keeps both return
+types so subsequent argument checks can detect a possible mismatch. Level 8
+fixtures cover partial unions, a negated predicate, and disjoint and literal
+controls. This overlap check applies to simple unions containing boolean
+literals.
+
 Direct static calls to resolved static methods now use the same argument
 checks. For example, `Config::set('high')` reports when `set` expects an
 `int`. Imported class aliases, `self`, `static`, and `parent` resolve
