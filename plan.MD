@@ -24,6 +24,10 @@ PHPDoc predicates.
 4. [ ] Define testable extension contracts for dynamic returns, assertions, generated members, reflection, service containers, and ORMs. Keep extension behavior isolated, documented, and independently testable.
 5. [ ] Validate the completed semantic slices with focused unit and differential fixtures, relevant reviewed corpora, snapshot/incremental tests, and pinned plus sibling-development PHP Strom tests. Update capability documentation and release-plan evidence to reflect actual support.
 
+A separate PHPStan rule-class track now has exact source-line evidence for
+the stock file-whitespace rule; broader control-flow-dependent classes remain
+open. This does not complete semantic-system or release acceptance.
+
 ## First milestone acceptance
 
 - Structured PHPDoc generic parameters infer templates only from matching, known argument structure; unresolved or incompatible shapes remain conservative and respect declared bounds. Small non-empty unkeyed scalar list literals also supply a direct iterable value template; mixed/unknown elements and unsupported shapes do not.

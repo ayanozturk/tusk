@@ -10,7 +10,7 @@ Analysis rules run with `analyze`. Levelled rules run cumulatively up to the con
 
 | Page | Registered rules |
 | --- | ---: |
-| [Level 0](level-0.md) | 2 |
+| [Level 0](level-0.md) | 3 |
 | [Level 1](level-1.md) | 2 |
 | [Level 2](level-2.md) | 17 |
 | [Level 3](level-3.md) | 5 |

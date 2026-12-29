@@ -15,6 +15,7 @@ var keywordTokenMap = map[string]token.TokenType{
 	"endforeach":   token.T_ENDFOREACH,
 	"endwhile":     token.T_ENDWHILE,
 	"endswitch":    token.T_ENDSWITCH,
+	"enddeclare":   token.T_ENDDECLARE,
 	"array":        token.T_ARRAY,
 	"mixed":        token.T_MIXED,
 	"string":       token.T_STRING, // type name soft keyword — kept as T_STRING in Zend for idents; map reserved use

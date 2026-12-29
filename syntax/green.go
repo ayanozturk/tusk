@@ -322,6 +322,20 @@ func (g *GreenNode) TokenType() token.TokenType {
 	return g.token.Type
 }
 
+// HasCommentTrivia reports whether a token has attached comment or doc
+// comment trivia, without materializing the public token or trivia slices.
+func (g *GreenNode) HasCommentTrivia() bool {
+	if g == nil || g.token == nil {
+		return false
+	}
+	for _, trivia := range g.token.trivia {
+		if trivia.Type == token.T_COMMENT || trivia.Type == token.T_DOC_COMMENT {
+			return true
+		}
+	}
+	return false
+}
+
 // Token returns a copy of the position-independent token, if any.
 func (g *GreenNode) Token() (token.Token, bool) {
 	if g == nil || g.token == nil {

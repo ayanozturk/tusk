@@ -1,13 +1,13 @@
 # PHPStan-compatible rules: level 3
 
-<!-- rule-inventory: level=3 introduced=5 cumulative=26 -->
+<!-- rule-inventory: level=3 introduced=5 cumulative=27 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
 - **Introduced at this level:** 5 registered levelled rules: `A.PROP.TYPE`, `A.RETURN.NEVER`, `A.RETURN.TYPE`, `A.RETURN.VOID`, and `Level3.ThrowType`.
-- **Cumulative registered levelled rules:** 26. The assignment, binary-operation, void-purity, method, and PHPDoc rules from level 2 are cumulative and are not introduced here.
+- **Cumulative registered levelled rules:** 27. The assignment, binary-operation, void-purity, method, and PHPDoc rules from level 2 are cumulative and are not introduced here.
 - **Checked-in differential pack:** 58 cases in `testdata/diagnostic-differential-level3`.
 
 ## Registered rules, one by one
