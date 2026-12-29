@@ -1,17 +1,44 @@
 # PHPStan-compatible rules: level 0
 
-<!-- rule-inventory: level=0 introduced=2 cumulative=2 -->
+<!-- rule-inventory: level=0 introduced=3 cumulative=3 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
-- **Introduced at this level:** 2 registered levelled rules: `Level0.PropertyCallableType` and `Level0.Symbols`.
-- **Cumulative registered levelled rules:** 2.
+- **Introduced at this level:** 3 registered levelled rules: `Level0.FileWhitespace`, `Level0.PropertyCallableType`, and `Level0.Symbols`.
+- **Cumulative registered levelled rules:** 3.
 - **Diagnostic families emitted:** `Level0.Symbols`, `Level0.ClassModel`, `Level0.Invocation`, and `Level0.Language`. These are emitted by the level-0 rule entry; they are not additional registered levelled rules.
 - **Checked-in differential pack:** 146 cases in `testdata/diagnostic-differential`.
 
 ## Registered rules, one by one
+
+### `Level0.FileWhitespace`
+
+**What it checks:** Flags a bare UTF-8 BOM before the first PHP tag and final
+whitespace-only inline output in the file, including inside namespace and
+`declare` statement lists. These match the stock PHPStan 2.4.1
+`FileWhitespaceRule` identifiers `whitespace.bom` and `whitespace.fileEnd`.
+It does not flag real HTML, incidental whitespace inside PHP, or whitespace
+in the body of a function or conditional merely because it precedes a closing
+tag. Source content is required; AST-only callers do not retain the inline
+bytes needed for this check.
+
+**Why it helps:** Unintended output can prevent a PHP response from setting
+headers, even when the PHP code itself is valid.
+
+**Example that reports:** In this decoded PHP source, the second line break
+after the closing tag is part of the response:
+
+```text
+<?php echo 1; ?>\n\n
+```
+
+**A safer form:** Omit the closing tag in PHP-only files:
+
+```php
+<?php echo 1;
+```
 
 ### `Level0.PropertyCallableType`
 
@@ -117,10 +144,8 @@ The implementation is intentionally partial compared with PHPStan level 0. Dynam
 
 ### Unset casts (PHPStan rule-class coverage)
 
-PHP 8.x does not support `(unset) $value`. Level 0 reports it through
-`Level0.Language`, including casts in switch conditions, cases, bodies,
-nested switches and closures. Use `unset($value)` as a statement instead
-when the intention is to remove the variable. Case-insensitive casts,
-whitespace and ordinary unset calls are covered by differential fixtures.
-The rule-class ledger additionally records an open reachability mismatch:
-PHPStan suppresses casts after a terminating statement; Tusk does not yet.
+PHP 8.x does not support `(unset) $value`. Level 0 reports supported cases
+through `Level0.Language`; use `unset($value)` to remove the variable. The
+[rule-class ledger](../phpstan-rule-coverage.md) shows missed switch
+contexts and an extra finding after an unconditional return. The class is
+not yet fully compatible.

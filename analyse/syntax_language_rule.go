@@ -44,7 +44,6 @@ func checkLanguageIssuesFromParsed(filename string, res *syntax.ParseResult) []A
 			// driven by it - including this one. Preserve that gap here so
 			// this stays a faithful, swappable replacement; see
 			// /memories/repo/cst-direct-migration.md for the full writeup.
-			appendUnsetCastsInSkippedSwitch(filename, n, &issues)
 			return false
 		case syntax.KindLabelStmt, syntax.KindGotoStmt,
 			syntax.KindArrayExpr, syntax.KindUnaryExpr, syntax.KindIncludeExpr, syntax.KindCastExpr:

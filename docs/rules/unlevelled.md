@@ -1,6 +1,6 @@
 # Unlevelled analysis rules
 
-<!-- rule-inventory: unlevelled=4 levelled=37 total=41 -->
+<!-- rule-inventory: unlevelled=4 levelled=38 total=42 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
@@ -14,7 +14,7 @@ These rules are registered without a PHPStan-compatible analysis level:
 - `PSR1.Files.SideEffects`
 
 - **Introduced outside an exact level:** 4 registered unlevelled rules.
-- **Cumulative registered levelled rules:** 36 (unchanged; these rules are not part of that total).
+- **Cumulative registered levelled rules:** 38 (unchanged; these rules are not part of that total).
 - **Total registered analysis rules:** 41, consisting of 37 levelled rules and these 4 unlevelled rules.
 - **Checked-in differential pack:** None currently checked in.
 

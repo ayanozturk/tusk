@@ -1340,21 +1340,11 @@ func (p *Parser) parseDeclareStmt() *GreenNode {
 	if p.at(token.T_LBRACE) {
 		parts = append(parts, p.parseStatementList())
 	} else if p.at(token.T_COLON) {
-		// Alternate declare syntax: declare(...): ... enddeclare;
 		parts = append(parts, p.bump())
-		var body []*GreenNode
-		for !p.at(token.T_EOF) {
-			if p.at(token.T_ENDDECLARE) {
-				body = append(body, p.bump())
-				if p.at(token.T_SEMICOLON) {
-					body = append(body, p.bump())
-				}
-				break
-			}
-			body = append(body, p.bump())
-		}
-		if len(body) > 0 {
-			parts = append(parts, p.intern.Node(KindTokenList, body...))
+		parts = append(parts, p.parseColonStatementList(token.T_ENDDECLARE))
+		parts = append(parts, p.expect(token.T_ENDDECLARE))
+		if p.at(token.T_SEMICOLON) {
+			parts = append(parts, p.bump())
 		}
 	} else if p.at(token.T_SEMICOLON) {
 		parts = append(parts, p.bump())

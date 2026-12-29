@@ -1,13 +1,13 @@
 # PHPStan-compatible rules: level 4
 
-<!-- rule-inventory: level=4 introduced=2 cumulative=28 -->
+<!-- rule-inventory: level=4 introduced=2 cumulative=29 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
 - **Introduced at this level:** 2 registered levelled rules, `Generic.CodeAnalysis.UnreachableCode` and `Level4.UnusedMethodResult`.
-- **Cumulative registered levelled rules:** 28.
+- **Cumulative registered levelled rules:** 29.
 - **Checked-in differential pack:** 19 cases in `testdata/diagnostic-differential-level4`.
 
 ## Registered rules, one by one

@@ -1,13 +1,13 @@
 # PHPStan-compatible rules: level 2
 
-<!-- rule-inventory: level=2 introduced=17 cumulative=21 -->
+<!-- rule-inventory: level=2 introduced=17 cumulative=22 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
 - **Introduced at this level:** 17 registered levelled rules: `A.ASSIGN.OP.INVALID`, `A.BINARY.OP.INVALID`, `A.VOID.PURE`, `Level2.MethodExistence`, `Level2.MethodNonObject`, `Level2.MethodVisibility`, `Level2.PHPDocClass`, `Level2.PHPDocGenericLessTypes`, `Level2.PHPDocGenericMoreTypes`, `Level2.PHPDocMethodVariance`, `Level2.PHPDocNotGeneric`, `Level2.PHPDocGenericNotSubtype`, `Level2.PHPDocParamName`, `Level2.PHPDocParamType`, `Level2.PHPDocPropertyType`, `Level2.PHPDocReturnType`, and `Level2.PHPDocTemplateVariance`.
-- **Cumulative registered levelled rules:** 21.
+- **Cumulative registered levelled rules:** 22.
 - **Checked-in differential pack:** 121 cases in `testdata/diagnostic-differential-level2`.
 
 ## Registered rules, one by one

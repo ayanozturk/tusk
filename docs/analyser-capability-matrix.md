@@ -36,11 +36,20 @@ go run ./cmd/diagnostic-diff --fixtures testdata/diagnostic-differential-level7 
 go run ./cmd/diagnostic-diff --fixtures testdata/diagnostic-differential-level8 --phpstan-bin /absolute/path/to/phpstan --json
 ```
 
-Current executable gates: **146 / 48 / 121 / 58 / 19 / 163 / 30 / 19 / 52** (levels 0–8). These are case counts from the checked-in manifests. The ordinary Go suite uses engine-only mode so it does not silently download or depend on an external analyser. Ranked next coverage work is in `../roadmap.md`.
+Current executable gates: **146 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 52** (levels 0–8). These are case counts from the checked-in manifests. The ordinary Go suite uses engine-only mode so it does not silently download or depend on an external analyser. Ranked next coverage work is in `../roadmap.md`.
 
 Fixture differential evidence comes from `cmd/diagnostic-diff` against the checked-in packs above. Corpus diagnostic F1 is a separate workload-scoped metric produced by `cmd/phpstan-compat`; its methodology and reporting format are documented in `docs/phpstan-compatibility-metric.md`. The pack gate counts above remain the executable compatibility evidence; corpus F1 indicates diagnostic alignment on a selected project corpus and must not be treated as a substitute for those counts.
 
-For direct class-level coverage and the complete pinned reference denominator, see [the PHPStan rule-class ledger](phpstan-rule-coverage.md).
+## Rule-class evidence
+
+For the complete pinned reference class denominator and statuses, see
+[the PHPStan rule-class ledger](phpstan-rule-coverage.md).
+
+`PHPStan\Rules\Whitespace\FileWhitespaceRule` is implemented as
+`Level0.FileWhitespace`. The exact PHPStan 2.4.1 executable proof checks
+both identifiers and line multiplicity across stock levels 0–10 for BOM,
+trailing inline whitespace, namespace/declare containers and clean controls.
+See [Level 0 rules](rules/level-0.md#level0filewhitespace).
 
 ## Executable differential coverage
 

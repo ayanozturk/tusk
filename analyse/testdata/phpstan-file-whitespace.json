@@ -1,0 +1,397 @@
+[
+  {
+    "name": "alt-declare",
+    "source": "<?php\ndeclare(ticks=1):\n$x=1; ?>\n \n<?php\nenddeclare;\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 4
+      }
+    ]
+  },
+  {
+    "name": "blank",
+    "source": " \t\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "block-if",
+    "source": "<?php\nif (true) {\n$x=1; ?>\n \n<?php\n}\n",
+    "findings": []
+  },
+  {
+    "name": "bom-only",
+    "source": "\ufeff",
+    "findings": [
+      {
+        "identifier": "whitespace.bom",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "bom-with-leading-html",
+    "source": "\ufeff \n<?php\nfunction f(): int {return 1;}\n",
+    "findings": []
+  },
+  {
+    "name": "bom",
+    "source": "\ufeff<?php\nfunction f(): int {return 1;}\n",
+    "findings": [
+      {
+        "identifier": "whitespace.bom",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "braced-declare",
+    "source": "<?php\ndeclare(ticks=1) {\n$x=1; ?>\n \n<?php\n}\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 4
+      }
+    ]
+  },
+  {
+    "name": "braced-namespace",
+    "source": "<?php\nnamespace A {\n$x=1; ?>\n \n<?php\n}\nnamespace B {\n$x=2; ?> \n<?php\n}\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 4
+      },
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 8
+      }
+    ]
+  },
+  {
+    "name": "close-cr-multiline",
+    "source": "<?php\n$x=1; ?>\r \n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "name": "close-cr-only",
+    "source": "<?php\n$x=1; ?>\r",
+    "findings": []
+  },
+  {
+    "name": "close-cr-space",
+    "source": "<?php\n$x=1; ?>\r ",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "name": "close-crlf-only",
+    "source": "<?php\n$x=1; ?>\r\n",
+    "findings": []
+  },
+  {
+    "name": "close-lf-only",
+    "source": "<?php\n$x=1; ?>\n",
+    "findings": []
+  },
+  {
+    "name": "close-two-crlf",
+    "source": "<?php\r\n$x=1; ?>\r\n\r\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "name": "close-two-lines",
+    "source": "<?php\n$x=1; ?>\n\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "name": "decl-after-unused",
+    "source": "<?php\ndeclare(ticks=1)\n$x=1;\n?>\n \n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 5
+      }
+    ]
+  },
+  {
+    "name": "doc-comment-eof",
+    "source": "<?php\n$x=1; ?> \n<?php /* comment */\n",
+    "findings": []
+  },
+  {
+    "name": "empty",
+    "source": "",
+    "findings": []
+  },
+  {
+    "name": "fake-close-tag",
+    "source": "<?php\n$x=\"?> \n\";\n",
+    "findings": []
+  },
+  {
+    "name": "inline-formfeed",
+    "source": "<?php\n$x=1; ?>\n\u000b\f\t\r ",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "name": "nested-declare",
+    "source": "<?php\ndeclare(ticks=1):\ndeclare(ticks=2):\n$x=1; ?>\n \n<?php\nenddeclare; ?>\n \n<?php\nenddeclare;\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 5
+      },
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 8
+      }
+    ]
+  },
+  {
+    "name": "nfc",
+    "source": "<?php\n$x=1; ?>\u00a0",
+    "findings": []
+  },
+  {
+    "name": "only-open-tag",
+    "source": "\ufeff<?php\n",
+    "findings": [
+      {
+        "identifier": "whitespace.bom",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "plain-close",
+    "source": "<?php\n$x = 1; ?> \t\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 2
+      }
+    ]
+  },
+  {
+    "name": "plain-html",
+    "source": "<?php\n$x=1; ?>\n \nnot whitespace\n",
+    "findings": []
+  },
+  {
+    "name": "short-echo-tag",
+    "source": "<?= 3 ?>\n \n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 2
+      }
+    ]
+  },
+  {
+    "name": "single-declare",
+    "source": "<?php\ndeclare(ticks=1) ?>\n \n<?php\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "name": "space-close-reopen-empty",
+    "source": "<?php\n$x=1; ?> \n<?php\n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 2
+      }
+    ]
+  },
+  {
+    "name": "unbraced-namespace",
+    "source": "<?php\nnamespace A;\n$x=1; ?>\n \n<?php\nnamespace B;\n$x=2; ?> \n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 4
+      },
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 7
+      }
+    ]
+  },
+  {
+    "name": "bare-declare-if",
+    "source": "<?php declare(ticks=1) if (true) { $x=1; ?> \n<?php }",
+    "findings": []
+  },
+  {
+    "name": "blank-from-open-close",
+    "source": "<?php ?> \n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "block-comment-close-tag",
+    "source": "<?php $x=1; ?> \n<?php /* comment */ ?>",
+    "findings": []
+  },
+  {
+    "name": "bom-php-pure-whitespace",
+    "source": "\ufeff<?php ?> \n",
+    "findings": [
+      {
+        "identifier": "whitespace.bom",
+        "line": 1
+      },
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "bom-short-tag",
+    "source": "\ufeff<?= 3 ?> \n",
+    "findings": [
+      {
+        "identifier": "whitespace.bom",
+        "line": 1
+      },
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "carriage-returns-before-tag",
+    "source": "<?php\r$x=1; ?>\r ",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 3
+      }
+    ]
+  },
+  {
+    "name": "comment-close-tag",
+    "source": "<?php $x=1; ?> \n<?php // comment\n?>",
+    "findings": []
+  },
+  {
+    "name": "declare-alt-comment-after-inline",
+    "source": "<?php declare(ticks=1): $x=1; ?> \n<?php /* comment */ enddeclare;",
+    "findings": []
+  },
+  {
+    "name": "declare-comment-after-inline",
+    "source": "<?php declare(ticks=1) { $x=1; ?> \n<?php /* comment */ }",
+    "findings": []
+  },
+  {
+    "name": "empty-close-tag",
+    "source": "<?php $x=1; ?> \n<?php ; ?>",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "first-one-multiple",
+    "source": "<?php $x=1; ?> \n<?php ?> \n",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 2
+      }
+    ]
+  },
+  {
+    "name": "inline-only-cr",
+    "source": "\r",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "namespace-comment-after-inline",
+    "source": "<?php namespace N { $x=1; ?> \n<?php /* comment */ }",
+    "findings": []
+  },
+  {
+    "name": "namespace-next-comment-after-inline",
+    "source": "<?php namespace N; $x=1; ?> \n<?php /* comment */ namespace M;",
+    "findings": [
+      {
+        "identifier": "whitespace.fileEnd",
+        "line": 1
+      }
+    ]
+  },
+  {
+    "name": "only-cast-comment",
+    "source": "<?php $x=1; ?> \n<?php /* comment ?> ignored */",
+    "findings": []
+  },
+  {
+    "name": "plain-comment-eof",
+    "source": "<?php $x=1; ?> \n<?php // comment\n",
+    "findings": []
+  },
+  {
+    "name": "leading-whitespace",
+    "source": " \n<?php\nfunction example(): int { return 1; }\n",
+    "findings": []
+  },
+  {
+    "name": "comment-only",
+    "source": "<?php\n// Body intentionally empty.\n",
+    "findings": []
+  },
+  {
+    "name": "nested-template-in-function",
+    "source": "<?php function example(): void { ?>\n \n<?php }\n",
+    "findings": []
+  }
+]

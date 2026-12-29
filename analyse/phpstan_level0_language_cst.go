@@ -1,7 +1,6 @@
 package analyse
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"strconv"
@@ -132,45 +131,6 @@ func appendLanguageCastIssuesFromCST(filename string, n *syntax.RedNode, issues 
 	}
 	*issues = append(*issues, issueSpanRed(filename, n, level0LanguageCode,
 		fmt.Sprintf("Cannot cast to %s.", typ)))
-}
-
-// appendUnsetCastsInSkippedSwitch completes the PHP 8.x unset-cast check
-// without enabling unrelated legacy language checks in previously skipped
-// switch subtrees. The cheap source test skips traversal when no spelling of
-// the ASCII keyword can occur. It is only a prefilter, never a diagnostic.
-func appendUnsetCastsInSkippedSwitch(filename string, n *syntax.RedNode, issues *[]AnalysisIssue) {
-	span := n.Span()
-	if n.File != nil && span.Start >= 0 && span.End <= len(n.File.Source) && span.Start <= span.End &&
-		!containsUnsetKeyword(n.File.Source[span.Start:span.End]) {
-		return
-	}
-	syntax.Walk(n, func(child *syntax.RedNode) bool {
-		if child.Kind() == syntax.KindCastExpr && strings.EqualFold(syntax.CastTypeName(child), "unset") {
-			appendLanguageCastIssuesFromCST(filename, child, issues)
-		}
-		return true
-	})
-}
-
-func containsUnsetKeyword(source []byte) bool {
-	if len(source) < 5 {
-		return false
-	}
-	for _, n := range [...]byte{'n', 'N'} {
-		for offset := 1; offset+3 < len(source); {
-			relative := bytes.IndexByte(source[offset:len(source)-3], n)
-			if relative < 0 {
-				break
-			}
-			i := offset + relative
-			if source[i-1]|32 == 'u' && source[i+1]|32 == 's' &&
-				source[i+2]|32 == 'e' && source[i+3]|32 == 't' {
-				return true
-			}
-			offset = i + 1
-		}
-	}
-	return false
 }
 
 // collectLanguageLabelGotoFromCST records labels / gotos without LowerStmtNode.

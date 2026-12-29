@@ -8,7 +8,7 @@ Scope: complete PHPDoc/type semantics, control-flow and variable/property flow, 
 
 ## Current baseline
 
-- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **146 / 48 / 121 / 58 / 19 / 163 / 30 / 19 / 52** cases across levels 0–8 (656 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
+- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **146 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 52** cases across levels 0–8 (660 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
 - **Shipped capabilities outside this checklist:** local read-only MCP server (`cmd/tusk-mcp`, documented in [docs/mcp.md](docs/mcp.md)), compact `syntax.ParseDocument` API, native contract and constructor-attribute checks, PHPDoc class-constant and `int-mask`/`key-of`/`value-of` types, `@phpstan-*`/`@psalm-*` tag precedence (`@var`/`@param`/`@return`), `@phpstan-import-type`/`@psalm-import-type` and inherited class type aliases, Level 6 inherited PHPDoc method/constructor signature resolution, structured/nullable generic parameter inference slices, and embedded-assignment / short-circuit variable-flow improvements.
 - **Open parser throughput target:** the original four-core, 17,888-file full-file parser performance target remains open and must be rechecked with the original dependency set before closing.
 
@@ -24,9 +24,13 @@ PHPDoc predicates.
 4. [ ] Define testable extension contracts for dynamic returns, assertions, generated members, reflection, service containers, and ORMs. Keep extension behavior isolated, documented, and independently testable.
 5. [ ] Validate the completed semantic slices with focused unit and differential fixtures, relevant reviewed corpora, snapshot/incremental tests, and pinned plus sibling-development PHP Strom tests. Update capability documentation and release-plan evidence to reflect actual support.
 
+A separate PHPStan rule-class track now has exact source-line evidence for
+the stock file-whitespace rule; broader control-flow-dependent classes remain
+open. This does not complete semantic-system or release acceptance.
+
 ## First milestone acceptance
 
-- Structured PHPDoc generic parameters infer templates only from matching, known argument structure; unresolved or incompatible shapes remain conservative and respect declared bounds.
+- Structured PHPDoc generic parameters infer templates only from matching, known argument structure; unresolved or incompatible shapes remain conservative and respect declared bounds. Small non-empty unkeyed scalar list literals also supply a direct iterable value template; mixed/unknown elements and unsupported shapes do not.
 - Clean and mismatching argument/return fixtures cover the supported forms and compare against the reference analyser at the exact rule level.
 - Existing generic, callable, shape, alias, conditional-return, differential, and snapshot tests remain green.
 - Any newly supported diagnostic behavior has a regression fixture and matching rule/capability documentation.

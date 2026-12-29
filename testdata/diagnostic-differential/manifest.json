@@ -1479,38 +1479,38 @@
       "phpstanIdentifiers": []
     },
     {
-      "id": "unset-cast-all-contexts",
-      "capability": "Unset casts across statements, switch conditions/cases, nested switches, closures, and non-cast controls",
-      "file": "unset-cast-all-contexts.php",
+      "id": "file-whitespace-bom",
+      "capability": "stock file whitespace bom",
+      "file": "file-whitespace-bom.php",
       "engineCodes": [
-        "Level0.Language",
-        "Level0.Language",
-        "Level0.Language",
-        "Level0.Language",
-        "Level0.Language",
-        "Level0.Language",
-        "Level0.Language",
-        "Level0.Language",
-        "Level0.Language"
+        "Level0.FileWhitespace"
       ],
       "phpstanIdentifiers": [
-        "cast.unset",
-        "cast.unset",
-        "cast.unset",
-        "cast.unset",
-        "cast.unset",
-        "cast.unset",
-        "cast.unset",
-        "cast.unset",
-        "cast.unset"
+        "whitespace.bom"
+      ],
+      "crosswalkPairs": [
+        {
+          "engineCode": "Level0.FileWhitespace",
+          "phpstanIdentifier": "whitespace.bom"
+        }
       ]
     },
     {
-      "id": "unset-cast-clean",
-      "capability": "Unset casts across statements, switch conditions/cases, nested switches, closures, and non-cast controls",
-      "file": "unset-cast-clean.php",
-      "engineCodes": [],
-      "phpstanIdentifiers": []
+      "id": "file-whitespace-end",
+      "capability": "stock file whitespace end",
+      "file": "file-whitespace-end.php",
+      "engineCodes": [
+        "Level0.FileWhitespace"
+      ],
+      "phpstanIdentifiers": [
+        "whitespace.fileEnd"
+      ],
+      "crosswalkPairs": [
+        {
+          "engineCode": "Level0.FileWhitespace",
+          "phpstanIdentifier": "whitespace.fileEnd"
+        }
+      ]
     }
   ]
 }

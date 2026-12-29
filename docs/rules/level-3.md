@@ -1,13 +1,13 @@
 # PHPStan-compatible rules: level 3
 
-<!-- rule-inventory: level=3 introduced=5 cumulative=26 -->
+<!-- rule-inventory: level=3 introduced=5 cumulative=27 -->
 
 [Back to the README static-analysis section](../../README.md#static-analysis) · [Open the analyser capability matrix](../analyser-capability-matrix.md)
 
 ## Rule inventory
 
 - **Introduced at this level:** 5 registered levelled rules: `A.PROP.TYPE`, `A.RETURN.NEVER`, `A.RETURN.TYPE`, `A.RETURN.VOID`, and `Level3.ThrowType`.
-- **Cumulative registered levelled rules:** 26. The assignment, binary-operation, void-purity, method, and PHPDoc rules from level 2 are cumulative and are not introduced here.
+- **Cumulative registered levelled rules:** 27. The assignment, binary-operation, void-purity, method, and PHPDoc rules from level 2 are cumulative and are not introduced here.
 - **Checked-in differential pack:** 58 cases in `testdata/diagnostic-differential-level3`.
 
 ## Registered rules, one by one
@@ -91,6 +91,11 @@ same list type (including its normalized one-argument `array` form). Null-only
 arguments, unsupported nullable container shapes, and a nullable argument
 against a non-null parameter do not infer a nested binding. Other unions,
 including arms that may bind the same template, stay conservative.
+A short, non-empty list literal of known scalar values also binds the value
+template: `first(['wrong'])` returns a string for a
+`@param non-empty-list<Item>` / `@return Item` signature, so returning it from
+an `int` function is reported. Empty, explicitly keyed, spread, by-reference,
+or partly unknown list literals do not provide this binding.
 For a single observed return whose type conflicts with the declared return type,
 the diagnostic points to the return statement when it starts on a later line.
 This includes native declarations, PHPDoc refinements, and inferred generic

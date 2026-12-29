@@ -42,15 +42,17 @@ registration and semantic changes, and revalidate affected ledger rows.
 
 ```sh
 # Supply the verified official PHAR.
-php tools/phpstan-rule-registry.php /absolute/phpstan.phar > /tmp/registry.json
-cmp /tmp/registry.json testdata/phpstan-rules/registry.json
+go run ./cmd/phpstan-rule-coverage -registry-phar /absolute/phpstan.phar > /tmp/registry.json
+diff -u <(jq -S . testdata/phpstan-rules/registry.json) <(jq -S . /tmp/registry.json)
 go run ./cmd/phpstan-rule-coverage
 go run ./cmd/phpstan-rule-coverage -phpstan-bin /absolute/phpstan
 ```
 
 The optional live proof step checks the pinned version and independently runs
 exact source-location diagnostic evidence against PHPStan. The registry
-generator validates the PHAR digest before loading it. The basic Go command
+generator validates the PHAR digest before loading it. The registry comparison
+normalizes JSON object key order and escaping, without changing list order,
+class counts, settings or values. The basic Go command
 checks the inventory, mappings and expected fixture references without
 downloading external tools. Current historic evidence is not a substitute
 for a fresh proof run.
@@ -70,8 +72,8 @@ automatically give all of those classes coverage credit.
 
 - **Full:** the complete reviewed reference class contract is supported for
   the declared stock profile and supported PHP syntax/version scope.
-  Positive and clean controls must pass by exact file/line and mapped
-  identifier, at every level where the class is active. The reviewer records
+  Positive and clean controls must pass by exact file/line for each mapped
+  identifier at every level where the class is active. The reviewer records
   scope, tests all meaningful rule branches and version/level switches,
   checks preserved diagnostics and complete corpus issue accounting, and
   documents known boundaries. Local evidence is provisional until exact
@@ -90,16 +92,25 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The initial draft records zero fully verified classes, nine partial mappings,
-two confirmed missing classes, and 319 unreviewed at level 10. The first
-implementation slice addresses the existing `UnsetCastRule`: PHP 8.x has no supported
-unset cast; the nine-case positive fixture adds previously missed switch
-contexts, and ordinary `unset()` calls, normal casts, strings and comments
-stay silent. The check still uses Tusk's existing mapped language diagnostic. An adversarial
-fixture also establishes the remaining mismatch: PHPStan omits the cast in a
-statement after an unconditional return, while Tusk still emits it.
-This is why the class is **partial**, not full; complete control-flow
-alignment and revalidation are required before promotion.
+The ledger records **1 full / 9 partial / 1 unsupported / 319 unreviewed**
+out of **330** stock classes at level 10. The full class,
+`PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
+to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
+positive fixtures for both identifiers. The
+[48-case class suite](../analyse/testdata/phpstan-file-whitespace.json) checks
+both identifiers and exact lines (including repeated findings on one line)
+at each stock level, a total of 528 combinations, independently of the
+representative ledger controls. Source-backed valid PHP is the rule's scope;
+parse errors and AST-only callers do not count as rule findings.
+
+The existing `UnsetCastRule` mapping remains **partial**. The pinned
+reachable source has nine reference findings; Tusk matches five and omits
+four in switch contexts. Ordinary `unset()` calls, normal casts, strings
+and comments stay silent. A separate adversarial fixture confirms that
+Tusk emits an unset cast after an unconditional return while PHPStan does
+not. The proofs replay deliberately mismatching and negative inputs as
+source data without counting the mismatches as matched expectations. This
+ledger does not change the analyzer's runtime rule behavior.
 
 ## No Tusk-only analysis findings during parity work
 
