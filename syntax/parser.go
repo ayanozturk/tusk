@@ -2025,16 +2025,25 @@ func (p *Parser) parsePropertyHookList() *GreenNode {
 
 // parsePropertyHook covers one get/set hook:
 //
-//	[&] name [( params )] ( ; | => expr ; | { stmts } )
+//	[attributes] [modifiers] [&] name [( params )] ( ; | => expr ; | { stmts } )
 func (p *Parser) parsePropertyHook() *GreenNode {
-	i := p.i
+	var parts []*GreenNode
+	if p.at(token.T_ATTRIBUTE) {
+		parts = append(parts, p.parseAttributeList())
+	}
+	i := p.skipModifierTokens(p.i)
 	if p.typeAt(i) == token.T_AMPERSAND {
 		i++
 	}
 	if p.typeAt(i) != token.T_STRING {
+		if len(parts) != 0 {
+			return p.intern.Node(KindError, parts...)
+		}
 		return nil
 	}
-	var parts []*GreenNode
+	if mods := p.parseModifierList(); mods != nil {
+		parts = append(parts, mods)
+	}
 	if p.at(token.T_AMPERSAND) {
 		parts = append(parts, p.bump())
 	}
@@ -2111,7 +2120,8 @@ func (p *Parser) parseParam() *GreenNode {
 	if p.at(token.T_ATTRIBUTE) {
 		parts = append(parts, p.parseAttributeList())
 	}
-	if mods := p.parseModifierList(); mods != nil {
+	mods := p.parseModifierList()
+	if mods != nil {
 		parts = append(parts, mods)
 	}
 	if p.isTypeStart() {
@@ -2123,7 +2133,8 @@ func (p *Parser) parseParam() *GreenNode {
 	if p.at(token.T_ELLIPSIS) {
 		parts = append(parts, p.bump())
 	}
-	if p.at(token.T_VARIABLE) {
+	hasVariable := p.at(token.T_VARIABLE)
+	if hasVariable {
 		parts = append(parts, p.bump())
 	}
 	if p.at(token.T_ASSIGN) {
@@ -2133,6 +2144,9 @@ func (p *Parser) parseParam() *GreenNode {
 		} else {
 			parts = append(parts, p.parseUntilParamEnd())
 		}
+	}
+	if mods != nil && hasVariable && p.at(token.T_LBRACE) {
+		parts = append(parts, p.parsePropertyHookList())
 	}
 	return p.intern.Node(KindParam, parts...)
 }

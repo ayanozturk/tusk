@@ -8,7 +8,7 @@ Scope: complete PHPDoc/type semantics, control-flow and variable/property flow, 
 
 ## Current baseline
 
-- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **144 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 55** cases across levels 0–8 (661 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
+- **Differential packs:** 9 checked-in packs targeting PHPStan 2.4.1 with **146 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 55** cases across levels 0–8 (663 total); see [docs/analyser-capability-matrix.md](docs/analyser-capability-matrix.md).
 - **Shipped capabilities outside this checklist:** local read-only MCP server (`cmd/tusk-mcp`, documented in [docs/mcp.md](docs/mcp.md)), compact `syntax.ParseDocument` API, native contract and constructor-attribute checks, PHPDoc class-constant and `int-mask`/`key-of`/`value-of` types, `@phpstan-*`/`@psalm-*` tag precedence (`@var`/`@param`/`@return`), `@phpstan-import-type`/`@psalm-import-type` and inherited class type aliases, Level 6 inherited PHPDoc method/constructor signature resolution, structured/nullable generic parameter inference slices, and embedded-assignment / short-circuit variable-flow improvements.
 - **Open parser throughput target:** the original four-core, 17,888-file full-file parser performance target remains open and must be rechecked with the original dependency set before closing.
 
@@ -26,8 +26,9 @@ General predicate overlap remains open.
 5. [ ] Validate the completed semantic slices with focused unit and differential fixtures, relevant reviewed corpora, snapshot/incremental tests, and pinned plus sibling-development PHP Strom tests. Update capability documentation and release-plan evidence to reflect actual support.
 
 A separate PHPStan rule-class track now has exact source-line evidence for
-the stock file-whitespace rule; broader control-flow-dependent classes remain
-open. This does not complete semantic-system or release acceptance.
+the stock file-whitespace rule and the variadic-parameter declaration rule.
+Trait diagnostics still differ in how they are grouped by consuming class.
+Broader control-flow-dependent classes and release acceptance remain open.
 
 ## First milestone acceptance
 

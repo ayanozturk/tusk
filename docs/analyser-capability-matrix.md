@@ -36,7 +36,7 @@ go run ./cmd/diagnostic-diff --fixtures testdata/diagnostic-differential-level7 
 go run ./cmd/diagnostic-diff --fixtures testdata/diagnostic-differential-level8 --phpstan-bin /absolute/path/to/phpstan --json
 ```
 
-Current executable gates: **144 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 52** (levels 0–8). These are case counts from the checked-in manifests. The ordinary Go suite uses engine-only mode so it does not silently download or depend on an external analyser. Ranked next coverage work is in `../roadmap.md`.
+Current executable gates: **146 / 48 / 121 / 60 / 19 / 165 / 30 / 19 / 55** (levels 0–8). These are case counts from the checked-in manifests. The ordinary Go suite uses engine-only mode so it does not silently download or depend on an external analyser. Ranked next coverage work is in `../roadmap.md`.
 
 Fixture differential evidence comes from `cmd/diagnostic-diff` against the checked-in packs above. Corpus diagnostic F1 is a separate workload-scoped metric produced by `cmd/phpstan-compat`; its methodology and reporting format are documented in `docs/phpstan-compatibility-metric.md`. The pack gate counts above remain the executable compatibility evidence; corpus F1 indicates diagnostic alignment on a selected project corpus and must not be treated as a substitute for those counts.
 
@@ -137,6 +137,7 @@ See [Level 0 rules](rules/level-0.md#level0filewhitespace).
 | Disallowed enum magic methods | Partial, differential-gated | `enum-magic-sleep` | `Level0.ClassModel` | `enum.magicMethod`, `return.missing` | Proves `__sleep`; PHPStan also reports a missing return type. Native method redeclaration mixes extra identifiers and stays outside the gate. |
 | Invalid enum backing types | Partial, differential-gated | `enum-float-backing` | `Level0.ClassModel` (twice) | `enum.backingType`, `enum.missingCase` | Proves `: float` plus a valueless case. |
 | Enums implementing Serializable | Partial, differential-gated | `enum-serializable` | `Level0.ClassModel` | `enum.serializable`, `method.abstract` (twice) | PHPStan also reports the two unimplemented `Serializable` methods. |
+| Variadic parameter order | Declaration behavior, differential-gated | `variadic-parameter-order`, `variadic-parameter-order-clean` | `Level0.Language` | `parameter.variadicNotLast` | Matches declaration lines and repeated findings for non-final variadics across PHPStan levels 0–10. Tusk checks each trait declaration once. PHPStan reports its findings in each consuming class's context. |
 | Duplicate literal array keys | Partial, differential-gated | `duplicate-array-key` | `Level0.Language` | `array.duplicateKey` | Proves a string-key duplicate in an array literal. |
 | Undefined goto labels | Partial, differential-gated | `unknown-goto` | `Level0.Language` | `goto.labelUndefined` | Proves `goto missing;` with no matching label. |
 | Incrementing a literal | Partial, differential-gated | `increment-literal` | `Level0.Language` | `phpstan.parse` | Proves a non-writable increment target; PHPStan reports a parse identifier. |

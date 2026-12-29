@@ -1477,6 +1477,46 @@
       "file": "iterable-parameter-array-or-object.php",
       "engineCodes": [],
       "phpstanIdentifiers": []
+    },
+    {
+      "id": "variadic-parameter-order",
+      "capability": "each non-final variadic parameter is rejected across function-like declarations",
+      "file": "variadic-parameter-order.php",
+      "engineCodes": [
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language",
+        "Level0.Language"
+      ],
+      "phpstanIdentifiers": [
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast",
+        "parameter.variadicNotLast"
+      ]
+    },
+    {
+      "id": "variadic-parameter-order-clean",
+      "capability": "trailing variadics, trailing commas, and unpack expressions stay clean",
+      "file": "variadic-parameter-order-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
     }
   ]
 }

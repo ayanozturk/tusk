@@ -7,7 +7,7 @@ import (
 // ensureSharedFileDiagnosticsFromCST is the CST-direct analogue of the
 // []ast.Node-driven walk in ensureSharedFileDiagnostics: it populates the
 // exact same ctx.*Issues fields, using one walkSyntaxConfigured plus one
-// flat syntax.Walk (see syntax_fused_walk.go) instead of separate per-rule
+// flat CST traversal (see syntax_fused_walk.go) instead of separate per-rule
 // traversals. guards/phpDocTypeAliases still need to be derived from nodes
 // (they have no CST-only equivalent), so nodes remains a required parameter
 // here even though issue collection itself no longer walks it.
