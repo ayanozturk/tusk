@@ -103,7 +103,8 @@ For the style checker, omit `analyze` or pass `style`. The equivalent Make targe
 The [diagnostic fixture packs](docs/analyser-capability-matrix.md#evidence-contract)
 track the latest stable PHPStan release across levels 0–8. The scheduled
 comparison checks for new releases daily. Local Go tests stay offline with
-respect to PHPStan. See the [rule guide](docs/rules/README.md) for rule-by-rule
+respect to PHPStan. The [rule-class compatibility ledger](docs/phpstan-rule-coverage.md)
+tracks reviewed PHPStan rule implementations. See the [rule guide](docs/rules/README.md) for rule-by-rule
 coverage and [compatibility-1.0.md](docs/compatibility-1.0.md) for Go API and
 index cache notes.
 

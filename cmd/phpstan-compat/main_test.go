@@ -207,6 +207,15 @@ func TestLoadCrosswalkDefaultGlobFindsCheckedInManifests(t *testing.T) {
 	if crosswalk[0] == nil || !crosswalk[0]["Level0.Symbols"]["class.notFound"] {
 		t.Fatalf("level 0 missing Level0.Symbols -> class.notFound: %#v", crosswalk[0])
 	}
+	for _, identifier := range []string{"whitespace.bom", "whitespace.fileEnd"} {
+		if !crosswalk[0]["Level0.FileWhitespace"][identifier] {
+			t.Fatalf("level 0 missing Level0.FileWhitespace -> %s", identifier)
+		}
+	}
+	if len(crosswalk[0]["Level0.FileWhitespace"]) != 2 {
+		t.Fatalf("unexpected file whitespace mapping: %v", crosswalk[0]["Level0.FileWhitespace"])
+	}
+
 	if crosswalk[5] == nil || !crosswalk[5]["A.ARG.TYPE"]["argument.type"] {
 		t.Fatalf("level 5 missing A.ARG.TYPE -> argument.type: %#v", crosswalk[5])
 	}

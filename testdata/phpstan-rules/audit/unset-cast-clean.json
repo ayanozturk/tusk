@@ -1,0 +1,1 @@
+"<?php\nfunction normalValue(int $value): void\n{\n    $result = (int) $value;\n    unset($result);\n    $text = '(unset) $value';\n    // (unset) $value\n    switch ($value) {\n        case 0:\n            $result = (string) $value;\n            unset($result);\n            break;\n    }\n}\n"

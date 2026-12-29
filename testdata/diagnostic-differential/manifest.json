@@ -1479,6 +1479,40 @@
       "phpstanIdentifiers": []
     },
     {
+      "id": "file-whitespace-bom",
+      "capability": "stock file whitespace bom",
+      "file": "file-whitespace-bom.php",
+      "engineCodes": [
+        "Level0.FileWhitespace"
+      ],
+      "phpstanIdentifiers": [
+        "whitespace.bom"
+      ],
+      "crosswalkPairs": [
+        {
+          "engineCode": "Level0.FileWhitespace",
+          "phpstanIdentifier": "whitespace.bom"
+        }
+      ]
+    },
+    {
+      "id": "file-whitespace-end",
+      "capability": "stock file whitespace end",
+      "file": "file-whitespace-end.php",
+      "engineCodes": [
+        "Level0.FileWhitespace"
+      ],
+      "phpstanIdentifiers": [
+        "whitespace.fileEnd"
+      ],
+      "crosswalkPairs": [
+        {
+          "engineCode": "Level0.FileWhitespace",
+          "phpstanIdentifier": "whitespace.fileEnd"
+        }
+      ]
+    },
+    {
       "id": "variadic-parameter-order",
       "capability": "each non-final variadic parameter is rejected across function-like declarations",
       "file": "variadic-parameter-order.php",
