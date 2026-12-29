@@ -438,6 +438,24 @@
         "return.type",
         "return.type"
       ]
+    },
+    {
+      "id": "literal-list-template-clean",
+      "capability": "Structured template inference from a non-empty list of scalar literals",
+      "file": "literal-list-template-clean.php",
+      "engineCodes": [],
+      "phpstanIdentifiers": []
+    },
+    {
+      "id": "literal-list-template-mismatch",
+      "capability": "Structured template inference from a non-empty list of scalar literals",
+      "file": "literal-list-template-mismatch.php",
+      "engineCodes": [
+        "A.RETURN.TYPE"
+      ],
+      "phpstanIdentifiers": [
+        "return.type"
+      ]
     }
   ]
 }

@@ -1137,10 +1137,56 @@ func inferStructuredCallSiteTemplates(raw string, expr ast.Node, scope *function
 	}
 	actual, ok := genericContextForArgument(expr, scope)
 	if !ok {
-		return
+		actual, ok = literalListCallSiteContext(expr, expected, declared)
+		if !ok {
+			return
+		}
 	}
 
 	inferMatchedCallSiteTemplates(expected, actual, scope, ctx, declared, inferred, 0)
+}
+
+// literalListCallSiteContext recovers a value type only from small non-empty
+// literals with implicit sequential keys and entirely known scalar values.
+// Do not learn from partial values: skipping an unknown item could narrow the
+// template to a type that the argument does not actually guarantee.
+func literalListCallSiteContext(expr ast.Node, expected GenericInstance, declared map[string]string) (GenericInstance, bool) {
+	literal, ok := expr.(*ast.ArrayNode)
+	if !ok || literal == nil || len(literal.Elements) == 0 || len(literal.Elements) > 32 || len(expected.TypeArguments) != 1 {
+		return GenericInstance{}, false
+	}
+	switch genericIterableBaseName(expected.ClassName) {
+	case "array", "non-empty-array", "list", "non-empty-list":
+		// A list with implicit integer keys fits these unary value types.
+	default:
+		return GenericInstance{}, false
+	}
+	if _, ok := declaredTemplateKey(expected.TypeArguments[0], declared); !ok {
+		return GenericInstance{}, false
+	}
+	values := make([]string, 0, len(literal.Elements))
+	for _, element := range literal.Elements {
+		item, ok := element.(*ast.ArrayItemNode)
+		if !ok || item == nil || item.Key != nil || item.Unpack || item.ByRef {
+			return GenericInstance{}, false
+		}
+		switch value := item.Value.(type) {
+		case *ast.StringLiteral:
+			if len(value.Value) > 256 {
+				return GenericInstance{}, false
+			}
+		case *ast.StringNode:
+			if len(value.Value) > 256 {
+				return GenericInstance{}, false
+			}
+		}
+		typ := constantValueLiteralType(item.Value)
+		if typ == "" || typ == "array" {
+			return GenericInstance{}, false
+		}
+		values = append(values, typ)
+	}
+	return GenericInstance{ClassName: "non-empty-list", TypeArguments: []string{strings.Join(values, "|")}}, true
 }
 
 func inferMatchedCallSiteTemplates(expected, actual GenericInstance, scope *functionScope, ctx *AnalysisContext, declared map[string]string, inferred map[string]Type, depth int) {
