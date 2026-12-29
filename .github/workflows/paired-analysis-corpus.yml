@@ -48,9 +48,18 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/paired"
-          mkdir composer symfony
-          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 https://codeload.github.com/composer/composer/tar.gz/c311f1fc455dc3f871a36186787c76c92b76dad6 | tar -xz --strip-components=1 -C composer
-          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 https://codeload.github.com/symfony/symfony/tar.gz/ae256f91a9cacc470fe77eca87aedd81c65ca55e | tar -xz --strip-components=1 -C symfony
+          # Git archives omit export-ignore test fixtures; use exact shallow
+          # tracked checkouts to reproduce the established corpus counts.
+          fetch_corpus() {
+            local project="$1" repo="$2" revision="$3"
+            git init -q "$project"
+            git -C "$project" remote add origin "https://github.com/$repo.git"
+            git -C "$project" fetch --depth=1 origin "$revision"
+            git -C "$project" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$project" rev-parse HEAD)" = "$revision"
+          }
+          fetch_corpus composer composer/composer c311f1fc455dc3f871a36186787c76c92b76dad6
+          fetch_corpus symfony symfony/symfony ae256f91a9cacc470fe77eca87aedd81c65ca55e
       - name: Compare alternating fresh-process samples
         shell: bash
         run: |
