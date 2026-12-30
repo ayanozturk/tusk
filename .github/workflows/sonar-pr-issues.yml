@@ -1,0 +1,23 @@
+name: Sonar PR issue gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sonar-pr-issues:
+    name: Sonar PR issues (exact head)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Test exact-head gate behavior
+        run: python3 -m unittest discover -s tools -p test_sonar_pr_gate.py
+      - name: Require zero unresolved Sonar PR findings
+        run: python3 tools/sonar_pr_gate.py

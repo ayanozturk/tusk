@@ -74,74 +74,91 @@ func attributeProjectionFindings(t *testing.T, projected []projectedTraitAttribu
 }
 
 func TestTraitAttributeMethodSiteProjection(t *testing.T) {
-	for _, f := range traitAttributeProjectionFixtures(t) {
-		t.Run(f.Name, func(t *testing.T) {
-			sources := attributeProjectionSources(t, f.Files)
-			projected, complete := projectTraitAttributeSites(sources, nil)
-			got := attributeProjectionFindings(t, projected, f.Files)
-			sortTraitProjectionFindings(f.Findings)
-			if !complete || !slices.Equal(got, f.Findings) {
-				t.Fatalf("complete=%v: got %#v, want %#v", complete, got, f.Findings)
-			}
-			if f.Name == "cross-file" {
-				for _, selection := range []map[string]bool{{}, {"trait.php": true}, {"classes.php": true}} {
-					if got, ok := projectTraitAttributeSites(sources, selection); !ok || len(got) != 0 {
-						t.Fatalf("unselected source or consumer produced findings: %#v, %v", got, ok)
-					}
-				}
-				both := map[string]bool{"trait.php": true, "classes.php": true}
-				if got, ok := projectTraitAttributeSites(sources, both); !ok || !slices.Equal(got, projected) {
-					t.Fatalf("explicit co-selection differs: %#v, %v", got, ok)
-				}
-			}
-		})
+	for _, fixture := range traitAttributeProjectionFixtures(t) {
+		t.Run(fixture.Name, func(t *testing.T) { assertTraitAttributeProjectionFixture(t, fixture) })
+	}
+}
+
+func assertTraitAttributeProjectionFixture(t *testing.T, fixture traitProjectionFixture) {
+	t.Helper()
+	sources := attributeProjectionSources(t, fixture.Files)
+	projected, complete := projectTraitAttributeSites(sources, nil)
+	got := attributeProjectionFindings(t, projected, fixture.Files)
+	sortTraitProjectionFindings(fixture.Findings)
+	if !complete || !slices.Equal(got, fixture.Findings) {
+		t.Fatalf("complete=%v: got %#v, want %#v", complete, got, fixture.Findings)
+	}
+	if fixture.Name == "cross-file" {
+		assertTraitAttributeCoSelection(t, sources, projected)
+	}
+}
+
+func assertTraitAttributeCoSelection(t *testing.T, sources []traitAttributeProjectionSource, projected []projectedTraitAttributeIssue) {
+	t.Helper()
+	for _, selection := range []map[string]bool{{}, {"trait.php": true}, {"classes.php": true}} {
+		if got, ok := projectTraitAttributeSites(sources, selection); !ok || len(got) != 0 {
+			t.Fatalf("unselected source or consumer produced findings: %#v, %v", got, ok)
+		}
+	}
+	both := map[string]bool{"trait.php": true, "classes.php": true}
+	if got, ok := projectTraitAttributeSites(sources, both); !ok || !slices.Equal(got, projected) {
+		t.Fatalf("explicit co-selection differs: %#v, %v", got, ok)
 	}
 }
 
 func TestTraitAttributeMethodSiteNoCandidateSkipsGraph(t *testing.T) {
-	t.Run("unknown graph not needed", func(t *testing.T) {
-		files := map[string]string{"no-candidate.php": "<?php class A { use Unknown; }"}
-		sources := attributeProjectionSources(t, files)
-		if len(sources[0].declarations) != 1 || len(sources[0].sites) != 0 {
-			t.Fatalf("expected a graph edge, not a diagnostic site: %#v", sources)
-		}
-		if got, complete := projectTraitAttributeSites(sources, nil); got != nil || !complete {
-			t.Fatalf("candidate-free projection should bypass the graph: %#v %v", got, complete)
-		}
-		if n := testing.AllocsPerRun(20, func() { _, _ = projectTraitAttributeSites(sources, nil) }); n != 0 {
-			t.Fatalf("candidate-free projection allocated %.1f objects", n)
-		}
-	})
-	t.Run("duplicate source record is incomplete", func(t *testing.T) {
-		files := map[string]string{"trait.php": "<?php trait Outer { function f() { #[Attribute] trait Inner {} } } class C { use Outer; }"}
-		sources := attributeProjectionSources(t, files)
-		if len(sources[0].sites) != 1 {
-			t.Fatal("expected one source-method site")
-		}
-		sources = append(sources, sources[0])
-		if got, complete := projectTraitAttributeSites(sources, nil); len(got) != 0 || complete {
-			t.Fatalf("duplicate producer must not invent duplicate routes: %#v %v", got, complete)
-		}
-	})
-	t.Run("ordinary and unused trait distinct", func(t *testing.T) {
-		src := []byte("<?php\n#[Attribute]\ntrait Direct {}\ntrait Unused { function f() { #[Attribute] trait Inner {} } }")
-		res := syntax.Parse(src)
-		if len(res.Diagnostics) != 0 {
-			t.Fatal(res.Diagnostics)
-		}
-		var ordinary []AnalysisIssue
-		appendTraitAttributeIssues("direct.php", res, &ordinary)
-		if len(ordinary) != 1 || ordinary[0].Line != 2 {
-			t.Fatalf("unexpected ordinary findings: %#v", ordinary)
-		}
-		source := collectTraitAttributeProjectionSource("direct.php", res)
-		if len(source.sites) != 1 {
-			t.Fatalf("expected one dormant method site: %#v", source.sites)
-		}
-		if got, ok := projectTraitAttributeSites([]traitAttributeProjectionSource{source}, nil); len(got) != 0 || !ok {
-			t.Fatalf("unused trait emitted method sites: %#v, %v", got, ok)
-		}
-	})
+	t.Run("unknown graph not needed", assertTraitAttributeCandidateFreeGraph)
+	t.Run("duplicate source record is incomplete", assertTraitAttributeDuplicateSource)
+	t.Run("ordinary and unused trait distinct", assertTraitAttributeUnusedTrait)
+}
+
+func assertTraitAttributeCandidateFreeGraph(t *testing.T) {
+	t.Helper()
+	files := map[string]string{"no-candidate.php": "<?php class A { use Unknown; }"}
+	sources := attributeProjectionSources(t, files)
+	if len(sources[0].declarations) != 1 || len(sources[0].sites) != 0 {
+		t.Fatalf("expected a graph edge, not a diagnostic site: %#v", sources)
+	}
+	if got, complete := projectTraitAttributeSites(sources, nil); got != nil || !complete {
+		t.Fatalf("candidate-free projection should bypass the graph: %#v %v", got, complete)
+	}
+	if n := testing.AllocsPerRun(20, func() { _, _ = projectTraitAttributeSites(sources, nil) }); n != 0 {
+		t.Fatalf("candidate-free projection allocated %.1f objects", n)
+	}
+}
+
+func assertTraitAttributeDuplicateSource(t *testing.T) {
+	t.Helper()
+	files := map[string]string{"trait.php": "<?php trait Outer { function f() { #[Attribute] trait Inner {} } } class C { use Outer; }"}
+	sources := attributeProjectionSources(t, files)
+	if len(sources[0].sites) != 1 {
+		t.Fatal("expected one source-method site")
+	}
+	sources = append(sources, sources[0])
+	if got, complete := projectTraitAttributeSites(sources, nil); len(got) != 0 || complete {
+		t.Fatalf("duplicate producer must not invent duplicate routes: %#v %v", got, complete)
+	}
+}
+
+func assertTraitAttributeUnusedTrait(t *testing.T) {
+	t.Helper()
+	src := []byte("<?php\n#[Attribute]\ntrait Direct {}\ntrait Unused { function f() { #[Attribute] trait Inner {} } }")
+	res := syntax.Parse(src)
+	if len(res.Diagnostics) != 0 {
+		t.Fatal(res.Diagnostics)
+	}
+	var ordinary []AnalysisIssue
+	appendTraitAttributeIssues("direct.php", res, &ordinary)
+	if len(ordinary) != 1 || ordinary[0].Line != 2 {
+		t.Fatalf("unexpected ordinary findings: %#v", ordinary)
+	}
+	source := collectTraitAttributeProjectionSource("direct.php", res)
+	if len(source.sites) != 1 {
+		t.Fatalf("expected one dormant method site: %#v", source.sites)
+	}
+	if got, ok := projectTraitAttributeSites([]traitAttributeProjectionSource{source}, nil); len(got) != 0 || !ok {
+		t.Fatalf("unused trait emitted method sites: %#v, %v", got, ok)
+	}
 }
 
 func TestPHPStanTraitAttributeMethodSiteReference(t *testing.T) {
