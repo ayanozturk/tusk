@@ -70,6 +70,11 @@ func attributeIssueInContext(issue AnalysisIssue, context traitMethodContext) pr
 // per active origin-method route. Ordinary trait declarations aren't sites;
 // the independent declaration check keeps responsibility for those.
 func projectTraitAttributeSites(sources []traitAttributeProjectionSource, selected map[string]bool) ([]projectedTraitAttributeIssue, bool) {
+	// A single source without candidates is the common clean-file path.
+	// It does not need the grouping helper or graph materialization.
+	if len(sources) == 1 && len(sources[0].sites) == 0 {
+		return nil, true
+	}
 	sites, valid := indexTraitAttributeSites(sources, selected)
 	if !valid {
 		return nil, false
