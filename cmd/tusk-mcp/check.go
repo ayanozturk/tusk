@@ -102,9 +102,7 @@ func collectIssues(in checkInput, src []byte, resolver analyse.SymbolResolver, l
 		if resolver != nil {
 			ac.Resolver = resolver
 		}
-		for _, i := range analyse.RunAnalysisRulesWithContext(name, nodes, ac) {
-			issues = append(issues, i.AsDiagnostic(src, "analysis"))
-		}
+		issues = appendLocalAnalysisDiagnostics(issues, name, src, analyse.RunAnalysisRulesWithContext(name, nodes, ac))
 		if in.Style {
 			defer sharedcache.DeleteCachedLines(src)
 			for _, i := range style.RunSelectedRules(name, src, nodes, []string{"all"}) {
@@ -113,6 +111,18 @@ func collectIssues(in checkInput, src []byte, resolver analyse.SymbolResolver, l
 		}
 	}
 	return issues
+}
+
+// The MCP finding schema describes one source at a time and has no
+// filename field. Never interpret another file's rune positions against
+// the requested source. Genuine duplicate local findings remain distinct.
+func appendLocalAnalysisDiagnostics(dst []diag.Diagnostic, name string, src []byte, values []analyse.AnalysisIssue) []diag.Diagnostic {
+	for _, issue := range values {
+		if issue.Filename == name {
+			dst = append(dst, issue.AsDiagnostic(src, "analysis"))
+		}
+	}
+	return dst
 }
 
 type ruleInput struct {

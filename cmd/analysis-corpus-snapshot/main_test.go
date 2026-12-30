@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -112,4 +113,140 @@ function acceptsInt(int $value): void {}
 	if len(issues) != 1 || !strings.Contains(issues[0], "A.ARG.TYPE|") {
 		t.Fatalf("target analysis did not resolve the declaration from the indexed non-target file: %#v", issues)
 	}
+}
+
+func TestCorpusRowsUsePhysicalSourceAndPreserveMultiplicity(t *testing.T) {
+	selected := map[string]struct{}{"source.php": {}, "consumer.php": {}, "empty.php": {}}
+	ordinary := analyse.AnalysisIssue{Filename: "source.php", Code: "Level0.Language", Line: 2, Column: 1, EndLine: 2, EndColumn: 13, Message: "ordinary"}
+	projected := ordinary
+	projected.Line = 6
+	projected.EndLine = 6
+	projected.Message = "nested attribute | route"
+	excluded := projected
+	excluded.Filename = "index-only.php"
+	consumer := ordinary
+	consumer.Filename = "consumer.php"
+	consumer.Line = 8
+	ownSource, foreignSource := routeCorpusIssueRows("source.php", []analyse.AnalysisIssue{ordinary}, selected)
+	ownConsumer, foreignConsumer := routeCorpusIssueRows("consumer.php", []analyse.AnalysisIssue{projected, consumer, projected, excluded}, selected)
+	emptyOwn, emptyForeign := routeCorpusIssueRows("empty.php", nil, selected)
+	for _, reverse := range []bool{false, true} {
+		results := make(map[string][]string)
+		if reverse {
+			appendCorpusIssueRows(results, "consumer.php", ownConsumer, foreignConsumer)
+			appendCorpusIssueRows(results, "source.php", ownSource, foreignSource)
+		} else {
+			appendCorpusIssueRows(results, "source.php", ownSource, foreignSource)
+			appendCorpusIssueRows(results, "consumer.php", ownConsumer, foreignConsumer)
+		}
+		appendCorpusIssueRows(results, "empty.php", emptyOwn, emptyForeign)
+		finalizeCorpusIssueRows(results, nil)
+		want := map[string][]string{
+			"source.php":   {formatCorpusIssue(ordinary), formatCorpusIssue(projected), formatCorpusIssue(projected)},
+			"consumer.php": {formatCorpusIssue(consumer)},
+			"empty.php":    {},
+		}
+		sort.Strings(want["source.php"])
+		if !reflect.DeepEqual(results, want) {
+			t.Fatalf("reverse=%v got %#v, want %#v", reverse, results, want)
+		}
+		finalizeCorpusIssueRows(results, map[string]struct{}{"source.php": {}})
+		delete(want, "source.php")
+		if !reflect.DeepEqual(results, want) {
+			t.Fatalf("failed physical source retained contributions: got %#v, want %#v", results, want)
+		}
+	}
+}
+
+func TestCorpusIssueWireEncoding(t *testing.T) {
+	for _, issue := range []analyse.AnalysisIssue{
+		{Code: "A.X", Line: 1, Column: 3, EndLine: 1000000000, EndColumn: -2, Message: "x|µ\nline"},
+		{Code: "", Message: ""},
+		{Code: "Long", Line: -2147483648, Column: 2147483647, EndLine: 0, EndColumn: 1, Message: strings.Repeat("x", 4096)},
+	} {
+		want := fmt.Sprintf("%s|%d|%d|%d|%d|%s", issue.Code, issue.Line, issue.Column, issue.EndLine, issue.EndColumn, issue.Message)
+		if got := formatCorpusIssue(issue); got != want {
+			t.Fatalf("wire encoding differs: got %q want %q", got, want)
+		}
+	}
+}
+
+func TestCorpusMultisetDiff(t *testing.T) {
+	for _, tc := range []struct{ a, b, want []string }{
+		{[]string{"a", "a", "b", "c", "c"}, []string{"a", "c", "d"}, []string{"a", "b", "c"}},
+		{[]string{"a", "a"}, []string{"a"}, []string{"a"}},
+		{[]string{"a"}, []string{"a", "a"}, nil},
+		{nil, []string{"a"}, nil},
+		{[]string{"a", "b"}, nil, []string{"a", "b"}},
+		{[]string{"a", "a", "b"}, []string{"a", "a", "b"}, nil},
+	} {
+		if got := multisetDiff(tc.a, tc.b); !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("multisetDiff(%v, %v)=%#v, want %#v", tc.a, tc.b, got, tc.want)
+		}
+	}
+	if got := diffSnapshots(&snapshot{Issues: map[string][]string{"p": {"a", "a"}}}, &snapshot{Issues: map[string][]string{"p": {"a"}}}, 0); got != 1 {
+		t.Fatalf("duplicate-only difference was not detected: %d", got)
+	}
+}
+
+var corpusIssueStringSink string
+var corpusIssueRowsSink []string
+
+func BenchmarkCorpusIssueEncoding(b *testing.B) {
+	issue := analyse.AnalysisIssue{Code: "Level0.Language", Line: 225, Column: 11, EndLine: 226, EndColumn: 24, Message: "Trait cannot be declared as an attribute class."}
+	b.Run("fmt-control", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			corpusIssueStringSink = fmt.Sprintf("%s|%d|%d|%d|%d|%s", issue.Code, issue.Line, issue.Column, issue.EndLine, issue.EndColumn, issue.Message)
+		}
+	})
+	b.Run("builder", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			corpusIssueStringSink = formatCorpusIssue(issue)
+		}
+	})
+}
+
+func BenchmarkCorpusMultisetDiff(b *testing.B) {
+	a, c := make([]string, 0, 2000), make([]string, 0, 2000)
+	for i := 0; i < 1000; i++ {
+		row := fmt.Sprintf("row-%04d", i)
+		a = append(a, row, row)
+		switch i {
+		case 100:
+			c = append(c, row)
+		case 900:
+			c = append(c, row, row, row)
+		default:
+			c = append(c, row, row)
+		}
+	}
+	if got := multisetDiff(a, c); !reflect.DeepEqual(got, []string{"row-0100"}) {
+		b.Fatalf("invalid duplicate-only benchmark input: %#v", got)
+	}
+	b.Run("count-map-control", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			counts := make(map[string]int, len(c))
+			for _, row := range c {
+				counts[row]++
+			}
+			var out []string
+			for _, row := range a {
+				if counts[row] == 0 {
+					out = append(out, row)
+				} else {
+					counts[row]--
+				}
+			}
+			corpusIssueRowsSink = out
+		}
+	})
+	b.Run("linear-merge", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			corpusIssueRowsSink = multisetDiff(a, c)
+		}
+	})
 }

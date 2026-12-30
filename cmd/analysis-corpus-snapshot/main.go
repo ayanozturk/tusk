@@ -1,10 +1,10 @@
-// analysis-corpus-snapshot is the issue-set parity guardrail for the
+// analysis-corpus-snapshot is the issue-multiset parity guardrail for the
 // production analysis registry and its CST-direct migrations (see AGENTS.md).
 //
 // It runs the full analysis-rule registry (via analyse.RunAnalysisRulesWithContext,
 // exactly as command/analyze.go does for real projects) over every PHP file
-// under --root and records the resulting issue set per file. The harness
-// indexes the corpus once, then parses and analyzes one target file at a time;
+// under --root and records the resulting issue multiset per physical source file.
+// The harness indexes the corpus once, then parses and analyzes one target file at a time;
 // each registry run receives the same lowered AST and caller-owned ParseResult
 // so CST rules reuse that file's parse. Compare with --baseline after an
 // analysis refactor to prove the exact same issues are produced, file for
@@ -29,6 +29,7 @@ import (
 	"runtime"
 	"runtime/pprof"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -202,7 +203,22 @@ func buildSnapshot(root string, files []string, workers, level, analysisOffset, 
 		})
 	}
 	results := make(map[string][]string, len(targets))
+	selected := make(map[string]struct{}, len(targets))
+	for _, target := range targets {
+		selected[target] = struct{}{}
+	}
+	// A source may be selected during indexing but disappear or become
+	// unparseable on the analysis pass. Drop its routed diagnostics.
+	var failedTargets map[string]struct{}
 	var resultsMu sync.Mutex
+	markFailed := func(path string) {
+		resultsMu.Lock()
+		defer resultsMu.Unlock()
+		if failedTargets == nil {
+			failedTargets = make(map[string]struct{})
+		}
+		failedTargets[path] = struct{}{}
+	}
 	targetJobs := make(chan string)
 	var runWg sync.WaitGroup
 	runWg.Add(workers)
@@ -215,6 +231,7 @@ func buildSnapshot(root string, files []string, workers, level, analysisOffset, 
 					mu.Lock()
 					parseErrors = append(parseErrors, fmt.Sprintf("%s: read on analysis pass: %v", path, err))
 					mu.Unlock()
+					markFailed(path)
 					continue
 				}
 				nodes, res := syntax.ParseAndLower(content)
@@ -226,6 +243,7 @@ func buildSnapshot(root string, files []string, workers, level, analysisOffset, 
 					mu.Lock()
 					parseErrors = append(parseErrors, fmt.Sprintf("%s: %d parse diagnostic(s) on analysis pass", path, diagCount))
 					mu.Unlock()
+					markFailed(path)
 					continue
 				}
 				ctx := snap.AnalysisContextForFile(path, nodes)
@@ -236,13 +254,9 @@ func buildSnapshot(root string, files []string, workers, level, analysisOffset, 
 				ctx.Content = content
 				ctx.Parsed = res
 				issues := analyse.RunAnalysisRulesWithContext(path, nodes, ctx)
-				codes := make([]string, len(issues))
-				for i, issue := range issues {
-					codes[i] = fmt.Sprintf("%s|%d|%d|%d|%d|%s", issue.Code, issue.Line, issue.Column, issue.EndLine, issue.EndColumn, issue.Message)
-				}
-				sort.Strings(codes)
+				own, foreign := routeCorpusIssueRows(path, issues, selected)
 				resultsMu.Lock()
-				results[path] = codes
+				appendCorpusIssueRows(results, path, own, foreign)
 				resultsMu.Unlock()
 			}
 		}()
@@ -252,6 +266,7 @@ func buildSnapshot(root string, files []string, workers, level, analysisOffset, 
 	}
 	close(targetJobs)
 	runWg.Wait()
+	finalizeCorpusIssueRows(results, failedTargets)
 	if analysisProfileTimer != nil && !analysisProfileTimer.Stop() {
 		<-analysisProfileDone
 	}
@@ -271,6 +286,70 @@ func buildSnapshot(root string, files []string, workers, level, analysisOffset, 
 		ParseErrors:   parseErrors,
 		Issues:        results,
 	}, nil
+}
+
+// A consumer can report an issue at a different selected source file.
+// Retain every occurrence, even when two separate routes have identical
+// physical coordinates. Ignore index-only/unselected sources.
+type routedCorpusIssue struct {
+	filename string
+	row      string
+}
+
+func routeCorpusIssueRows(path string, issues []analyse.AnalysisIssue, selected map[string]struct{}) ([]string, []routedCorpusIssue) {
+	own := make([]string, 0, len(issues))
+	var foreign []routedCorpusIssue
+	for _, issue := range issues {
+		if issue.Filename == path {
+			own = append(own, formatCorpusIssue(issue))
+			continue
+		}
+		if _, ok := selected[issue.Filename]; ok {
+			foreign = append(foreign, routedCorpusIssue{filename: issue.Filename, row: formatCorpusIssue(issue)})
+		}
+	}
+	return own, foreign
+}
+
+// Caller serializes writes. Rows from another consumer must survive this
+// source's own analysis regardless of which worker finishes first.
+func appendCorpusIssueRows(results map[string][]string, path string, own []string, foreign []routedCorpusIssue) {
+	if existing, ok := results[path]; ok {
+		results[path] = append(existing, own...)
+	} else {
+		results[path] = own
+	}
+	for _, issue := range foreign {
+		results[issue.filename] = append(results[issue.filename], issue.row)
+	}
+}
+
+// A failed physical source must not retain contributions from other
+// workers. Sort only after all worker contributions have arrived.
+func finalizeCorpusIssueRows(results map[string][]string, failedTargets map[string]struct{}) {
+	for path := range failedTargets {
+		delete(results, path)
+	}
+	for _, rows := range results {
+		sort.Strings(rows)
+	}
+}
+
+// Keep the snapshot wire format unchanged without fmt's per-field boxing
+// and reflection. A Builder owns the result, and a fixed scratch buffer
+// supplies the decimal coordinates without intermediate strings.
+func formatCorpusIssue(issue analyse.AnalysisIssue) string {
+	var b strings.Builder
+	b.Grow(len(issue.Code) + len(issue.Message) + 25)
+	b.WriteString(issue.Code)
+	var scratch [24]byte
+	for _, coordinate := range [...]int{issue.Line, issue.Column, issue.EndLine, issue.EndColumn} {
+		b.WriteByte('|')
+		b.Write(strconv.AppendInt(scratch[:0], int64(coordinate), 10))
+	}
+	b.WriteByte('|')
+	b.WriteString(issue.Message)
+	return b.String()
 }
 
 func writeHeapProfile(path string) error {
@@ -346,10 +425,10 @@ func diffSnapshots(base, current *snapshot, maxExamples int) int {
 		}
 		examples++
 		fmt.Printf("--- %s\n", path)
-		for _, removed := range setDiff(baseIssues, curIssues) {
+		for _, removed := range multisetDiff(baseIssues, curIssues) {
 			fmt.Printf("  -%s\n", removed)
 		}
-		for _, added := range setDiff(curIssues, baseIssues) {
+		for _, added := range multisetDiff(curIssues, baseIssues) {
 			fmt.Printf("  +%s\n", added)
 		}
 	}
@@ -368,17 +447,23 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
-// setDiff returns the sorted elements of a not present in b.
-func setDiff(a, b []string) []string {
-	inB := make(map[string]bool, len(b))
-	for _, v := range b {
-		inB[v] = true
-	}
+// multisetDiff returns the sorted surplus occurrences in a compared with b.
+// Snapshot rows are already sorted, so a linear merge is sufficient. It must
+// not collapse equal messages from distinct consuming routes.
+func multisetDiff(a, b []string) []string {
 	var out []string
-	for _, v := range a {
-		if !inB[v] {
-			out = append(out, v)
+	i, j := 0, 0
+	for i < len(a) && j < len(b) {
+		switch {
+		case a[i] < b[j]:
+			out = append(out, a[i])
+			i++
+		case a[i] > b[j]:
+			j++
+		default:
+			i++
+			j++
 		}
 	}
-	return out
+	return append(out, a[i:]...)
 }

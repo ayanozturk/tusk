@@ -40,6 +40,23 @@ func TestAnalyzeResultDiagnosticsUseSharedByteSpansAndStableOrdering(t *testing.
 	}
 }
 
+// The CLI's shared byte adapter already routes by physical filename. Keep
+// this contract explicit before any cross-file projection is enabled.
+func TestAnalyzeResultDiagnosticsPreservePhysicalSourceAndDuplicates(t *testing.T) {
+	source := analyse.AnalysisIssue{Filename: "source.php", Line: 2, Column: 2, EndLine: 2, EndColumn: 3, Code: "Level0.Language", Message: "nested diagnostic"}
+	consumer := source
+	consumer.Filename = "consumer.php"
+	result := AnalyzeResult{Issues: []analyse.AnalysisIssue{source, consumer, source}}
+	got := result.Diagnostics(map[string][]byte{
+		"source.php":   []byte("<?php\n$🙂 = 1;\n"),
+		"consumer.php": []byte("<?php\n$x = 1;\n"),
+	})
+	if len(got) != 3 || got[0].Filename != "consumer.php" || got[0].Span != (diag.ByteSpan{Start: 7, End: 8}) ||
+		got[1].Filename != "source.php" || got[1].Span != (diag.ByteSpan{Start: 7, End: 11}) || got[1] != got[2] {
+		t.Fatalf("physical source byte span or duplicate diagnostic lost: %#v", got)
+	}
+}
+
 func TestAnalyzeFilesUsesOneProjectSnapshotDeterministically(t *testing.T) {
 	dir := t.TempDir()
 	declaration := filepath.Join(dir, "Service.php")
