@@ -173,3 +173,12 @@ through `Level0.Language`; use `unset($value)` to remove the variable. The
 [rule-class ledger](../phpstan-rule-coverage.md) shows missed switch
 contexts and an extra finding after an unconditional return. The class is
 not yet fully compatible.
+
+### Strict types declarations (PHPStan rule-class coverage)
+
+`Level0.Language` reports the stock PHPStan identifiers
+`declareStrictTypes.value` and `declareStrictTypes.notFirst` for selected
+direct declarations. Integer values must be 0 or 1; a valid declaration
+must be the first statement. Simple named-function and method body declarations also respect direct
+returns. Complex expressions, trait expansion and unproven control-flow
+remain outside the supported subset.

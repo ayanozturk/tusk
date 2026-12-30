@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **1 full / 10 partial / 1 unsupported / 318 unreviewed**
+The ledger records **1 full / 11 partial / 1 unsupported / 317 unreviewed**
 out of **330** stock classes at level 10. The full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -155,3 +155,12 @@ baseline/candidate toolchain, workloads and worker count, recording wall time
 and allocations (and peak RSS for process-level workloads). Profile distinct
 hot paths and accept optimisations only with equivalent outputs and repeatable
 evidence; inconclusive/noisy comparisons do not establish speedups.
+
+`PHPStan\\Rules\\Keywords\\DeclareStrictTypesRule` is **partial**.
+The candidate checks direct declarations in files, namespaces, named
+function bodies and concrete methods, with simple scalar values, integer
+addition and straight-line ordering. Positive and clean evidence covers both
+identifiers, including suppression after a nested return. Trait use can
+duplicate PHPStan findings per consuming class while an unused trait stays
+silent; the candidate does not yet expand traits. Other expression values
+and broader control flow remain unimplemented.
