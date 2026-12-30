@@ -33,12 +33,12 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: go build ./...
 
-  # Both previous macos-latest matrix entries used the same Apple Silicon
-  # runner image. Compile both architectures on one native macOS runner while
-  # preserving the original required check names and individual build outcomes.
+  # Keep the original required names for the Darwin targets. Use the distinct
+  # macOS 26 Intel host pool, not the capacity-constrained macos-latest ARM64
+  # host pool. The original jobs only compiled targets; neither executed them.
   macos_native_build:
     name: cross-platform-build (macos-latest, arm64)
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 30
     outputs:
       arm64: ${{ steps.build_arm64.outcome }}
@@ -52,21 +52,50 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Build all packages for Darwin ARM64
+      - name: Verify the native macOS 26 Intel host
+        id: verify_host
+        shell: bash
+        run: |
+          sw_vers
+          test "$(uname -s)" = Darwin
+          test "$(uname -m)" = x86_64
+          [[ "$(sw_vers -productVersion)" == 26.* ]]
+          test "$(go env GOHOSTOS)" = darwin
+          test "$(go env GOHOSTARCH)" = amd64
+      - name: Build all packages for Darwin ARM64 (Intel-hosted cross-build)
         id: build_arm64
         env:
           GOWORK: "off"
           GOARCH: arm64
-        run: go build ./...
-      - name: Build all packages for Darwin AMD64
+          # Preserve the original native ARM64 lane's effective cgo setting.
+          CGO_ENABLED: "1"
+          CC: clang
+        shell: bash
+        run: |
+          test "$(go env GOOS)" = darwin
+          test "$(go env GOARCH)" = arm64
+          test "$(go env CGO_ENABLED)" = 1
+          # Prove the native Apple compiler/SDK can emit an ARM64 object.
+          printf '#include <stddef.h>\nsize_t tusk_arch_probe(void) { return sizeof(void *); }\n' |
+            xcrun --sdk macosx clang -arch arm64 -isysroot "$(xcrun --sdk macosx --show-sdk-path)" -x c -c -o "$RUNNER_TEMP/tusk-arm64-probe.o" -
+          test "$(xcrun lipo -archs "$RUNNER_TEMP/tusk-arm64-probe.o")" = arm64
+          go build ./...
+      - name: Build all packages for Darwin AMD64 (Intel-hosted native build)
         id: build_amd64
-        # The explicit status check allows this build after an ARM64 failure,
-        # but never treats that failure as success or builds after setup fails.
-        if: ${{ !cancelled() && steps.setup_go.outcome == 'success' }}
+        # Run after an ARM64 failure, but never after unsuccessful setup or
+        # host verification, and never treat either target failure as success.
+        if: ${{ !cancelled() && steps.setup_go.outcome == 'success' && steps.verify_host.outcome == 'success' }}
         env:
           GOWORK: "off"
           GOARCH: amd64
-        run: go build ./...
+          # Preserve the original Apple Silicon host's AMD64 cross-build mode.
+          CGO_ENABLED: "0"
+        shell: bash
+        run: |
+          test "$(go env GOOS)" = darwin
+          test "$(go env GOARCH)" = amd64
+          test "$(go env CGO_ENABLED)" = 0
+          go build ./...
 
   macos_amd64_verification:
     name: cross-platform-build (macos-latest, amd64)
@@ -75,16 +104,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Verify actual native macOS compilation outcomes
+      - name: Verify actual macOS 26 Intel-hosted Darwin target compilation outcomes
         env:
           NATIVE_RESULT: ${{ needs.macos_native_build.result }}
           ARM64_RESULT: ${{ needs.macos_native_build.outputs.arm64 }}
           AMD64_RESULT: ${{ needs.macos_native_build.outputs.amd64 }}
         shell: bash
         run: |
-          printf 'Native macOS job: %s\nDarwin ARM64 build: %s\nDarwin AMD64 build: %s\n' "$NATIVE_RESULT" "$ARM64_RESULT" "$AMD64_RESULT"
+          printf 'Native macOS 26 Intel host job: %s\nDarwin ARM64 build: %s\nDarwin AMD64 build: %s\n' "$NATIVE_RESULT" "$ARM64_RESULT" "$AMD64_RESULT"
           if [[ "$NATIVE_RESULT" != success || "$ARM64_RESULT" != success || "$AMD64_RESULT" != success ]]; then
-            echo 'Native macOS build did not complete both Go targets successfully.' >&2
+            echo 'Native macOS 26 Intel host did not complete both Go targets successfully.' >&2
             exit 1
           fi
 
