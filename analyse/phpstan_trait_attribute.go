@@ -88,8 +88,9 @@ func (c *traitAttributeCheck) walk(g *syntax.GreenNode, offset int, namespace st
 				issue.Line, issue.Column = startPos.Line, startPos.Column
 				*c.issues = append(*c.issues, issue)
 			}
-			// A trait method can itself contain a named declaration.
-			c.walk(child, start, namespace, aliases)
+			// The reference analyses declarations nested in a trait method
+			// in its consuming class contexts. Do not report unsupported
+			// nested declarations without those contexts.
 		default:
 			if !child.IsToken() {
 				c.walk(child, start, namespace, aliases)

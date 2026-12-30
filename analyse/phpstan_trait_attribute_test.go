@@ -27,6 +27,8 @@ func TestPHPStanTraitAttributeRule(t *testing.T) {
 		{"aliases", []int{4, 9}},
 		{"clean-simple", nil},
 		{"clean", nil},
+		{"nested-unused-trait", nil},
+		{"nested-used-trait", nil}, // audited, unsupported consumer contexts
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
