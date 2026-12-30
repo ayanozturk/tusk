@@ -1,0 +1,1 @@
+"<?php\nnamespace N;\n#[Tag]\ntrait BeforeImport {}\nuse Attribute as Tag;\n#[Tag]\ntrait AfterImport {}\n"

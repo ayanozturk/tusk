@@ -1,0 +1,1 @@
+"<?php\n#[Attribute]\ntrait A {}\n#[\\Attribute, \\Attribute]\ntrait B {}\n#[Attribute]\nclass C {}\n"

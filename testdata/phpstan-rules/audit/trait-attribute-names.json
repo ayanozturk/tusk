@@ -1,0 +1,1 @@
+"<?php\nnamespace N;\nuse Attribute as Marker;\nuse Other\\Attribute as OtherMarker;\n#[Marker]\ntrait Correct {}\n#[\\Attribute]\ntrait Qualified {}\n#[aTtRiBuTe]\ntrait Local {}\n#[OtherMarker]\ntrait Other {}\n"

@@ -1,0 +1,1 @@
+"<?php\nswitch (1) {\ncase 1:\n   #[Attribute]\n   trait SwitchTrait {}\n}\n"

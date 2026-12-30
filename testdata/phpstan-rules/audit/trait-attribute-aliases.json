@@ -1,0 +1,1 @@
+"<?php\nnamespace N;\nuse \\Attribute as marker;\n#[MARKER]\ntrait One {}\nuse Vendor\\{Other as O, Attribute as A};\n#[A]\ntrait NotBuiltin {}\n#[\\attribute]\ntrait Lowercase {}\n"

@@ -17,12 +17,14 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       BASE: ${{ github.event.pull_request.base.sha }}
       HEAD: ${{ github.event.pull_request.head.sha }}
       GOWORK: 'off'
       GOMAXPROCS: '1'
+      GOGC: '100'
+      PAIR_COUNT: '7'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -66,31 +68,36 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/paired"
           mkdir reports
+          PAIR_CPU=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          export PAIR_CPU
+          echo "Paired runs: $PAIR_COUNT, fixed CPU: $PAIR_CPU, GOMAXPROCS=$GOMAXPROCS, GOGC=$GOGC"
           for corpus in composer symfony; do
-            for pair in 0 1 2; do
+            for ((pair=0; pair<PAIR_COUNT; pair++)); do
               order="base candidate"
               if (( pair % 2 )); then order="candidate base"; fi
               for binary in $order; do
                 name="$corpus-$pair-$binary"
                 /usr/bin/time -f '%e %U %S %M' -o "reports/$name.time" \
-                  "./$binary" --workers 1 --root "$PWD/$corpus" --output "reports/$name.json"
+                  taskset --cpu-list "$PAIR_CPU" "./$binary" --workers 1 --root "$PWD/$corpus" --output "reports/$name.json"
               done
             done
             for binary in base candidate; do
-              "./$binary" --workers 1 --root "$PWD/$corpus" --output "reports/$corpus-profile-$binary.json" --memprofile-after "reports/$corpus-$binary.heap"
+              GODEBUG=gctrace=1 taskset --cpu-list "$PAIR_CPU" "./$binary" --workers 1 --root "$PWD/$corpus" --output "reports/$corpus-profile-$binary.json" --memprofile-after "reports/$corpus-$binary.heap" 2> "reports/$corpus-$binary.gc.txt"
               go tool pprof -top -sample_index=alloc_space "./$binary" "reports/$corpus-$binary.heap" > "reports/$corpus-$binary.alloc.txt"
+              go tool pprof -top -sample_index=inuse_space "./$binary" "reports/$corpus-$binary.heap" > "reports/$corpus-$binary.live.txt"
             done
           done
           python3 - <<'PY'
           import json, os, statistics
           from pathlib import Path
           out = Path("reports")
-          result = {"base": os.environ["BASE"], "head": os.environ["HEAD"], "corpora": {}}
+          pairs = int(os.environ["PAIR_COUNT"])
+          result = {"base": os.environ["BASE"], "head": os.environ["HEAD"], "pairs": pairs, "fixed_cpu": int(os.environ["PAIR_CPU"]), "corpora": {}}
           for corpus, expected_files in (("composer", 532), ("symfony", 10026)):
               data = {}
               for variant in ("base", "candidate"):
                   snapshots, times = [], []
-                  for pair in range(3):
+                  for pair in range(pairs):
                       prefix = out / f"{corpus}-{pair}-{variant}"
                       snap = json.loads(prefix.with_suffix(".json").read_text())
                       filtered = (snap["totalFiles"], sorted(snap.get("parseErrors") or []), snap.get("issues") or {})

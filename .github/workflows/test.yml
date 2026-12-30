@@ -47,6 +47,10 @@ jobs:
         env:
           GOWORK: "off"
         run: go test ./...
+      - name: Benchmark the trait attribute diagnostic path
+        env:
+          GOWORK: "off"
+        run: go test ./analyse -run '^$' -bench '^BenchmarkTraitAttributeDiagnosticPath$' -benchmem -benchtime=200ms -count=3
       - name: Vet
         env:
           GOWORK: "off"

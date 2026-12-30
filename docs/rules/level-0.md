@@ -182,3 +182,7 @@ direct declarations. Integer values must be 0 or 1; a valid declaration
 must be the first statement. Simple named-function and method body declarations also respect direct
 returns. Complex expressions, trait expansion and unproven control-flow
 remain outside the supported subset.
+
+### Attribute classes on traits
+
+A trait cannot be an Attribute class. The stock `attribute.trait` diagnostic reports one finding for a trait with a resolved, case-insensitive built-in `Attribute` attribute; grouping or duplicate entries do not multiply findings. Ordinary trait declarations are checked independently of consumers and executable reachability; namespace-local names and aliases are resolved first. Declarations nested inside trait methods require consumer-context expansion and remain unimplemented.

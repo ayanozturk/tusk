@@ -1,0 +1,1 @@
+"<?php\nnamespace A;\nuse Attribute as Tag;\n#[Tag]\ntrait First {}\nnamespace B;\n#[Tag]\ntrait NotImported {}\n#[\\Attribute]\ntrait Second {}\nuse Other\\Attribute as Attribute;\n#[Attribute]\ntrait Shadowed {}\n"
