@@ -149,9 +149,7 @@ func runFusedConfiguredCSTWalk(root *syntax.RedNode, rootFt FileTypeContext, o f
 					}
 				}
 			case syntax.KindInterfaceDecl:
-				if iface := syntax.LowerInterfaceDeclNode(n, res.File); iface != nil {
-					appendClassModelOnNode(o.filename, iface, ft, ctx, o.level0)
-				}
+				appendInterfaceClassModelFromCST(o.filename, n, ft, ctx, o.level0)
 			case syntax.KindEnumDecl:
 				if enm := syntax.LowerEnumDeclNode(n, res.File); enm != nil {
 					appendClassModelOnNode(o.filename, enm, ft, ctx, o.level0)

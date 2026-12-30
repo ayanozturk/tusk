@@ -59,14 +59,7 @@ func appendClassModelOnNode(filename string, node ast.Node, ft FileTypeContext, 
 		checkReadonlyPropertyInitialization(filename, className, n, issues)
 	case *ast.InterfaceNode:
 		interfaceName := ft.resolveClassLike(n.Name)
-		for _, parent := range n.Extends {
-			parentName := ft.resolveClassLike(parent)
-			if resolved, ok := resolveClassView(ctx.Resolver, parentName); !ok {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Interface %s extends unknown interface %s.", interfaceName, parentName)))
-			} else if resolved.Kind != "interface" {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Interface %s extends %s %s.", interfaceName, resolved.Kind, resolved.Name)))
-			}
-		}
+		appendInterfaceParentIssues(filename, interfaceName, n, ft, ctx, issues)
 		checkInterfaceMemberLegality(filename, interfaceName, n, issues)
 	case *ast.TraitUseNode:
 		for _, trait := range n.Traits {
@@ -152,18 +145,42 @@ func checkConsistentConstructorLegality(filename, className string, class *ast.C
 	checkRequiredMethodSignature(filename, pos, className, required, implemented, ctx, issues)
 }
 
+func appendInterfaceParentIssues(filename, interfaceName string, iface *ast.InterfaceNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	for _, parent := range iface.Extends {
+		parentName := ft.resolveClassLike(parent)
+		if resolved, ok := resolveClassView(ctx.Resolver, parentName); !ok {
+			*issues = append(*issues, issueSpan(filename, iface, level0ClassModelCode, fmt.Sprintf("Interface %s extends unknown interface %s.", interfaceName, parentName)))
+		} else if resolved.Kind != "interface" {
+			*issues = append(*issues, issueSpan(filename, iface, level0ClassModelCode, fmt.Sprintf("Interface %s extends %s %s.", interfaceName, resolved.Kind, resolved.Name)))
+		}
+	}
+}
+
+func interfaceMethodVisibilityMessage(owner, method string) string {
+	return "Method " + owner + "::" + method + "() cannot use non-public visibility in interface."
+}
+
 func checkInterfaceMemberLegality(filename, interfaceName string, iface *ast.InterfaceNode, issues *[]AnalysisIssue) {
 	for _, member := range iface.Members {
 		switch n := member.(type) {
 		case *ast.InterfaceMethodNode:
 			if v := n.Modifiers.Visibility(); v != "" && v != "public" {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Interface method %s::%s() must be public.", interfaceName, n.Name)))
+				finding := issueSpan(filename, n, level0ClassModelCode, interfaceMethodVisibilityMessage(interfaceName, n.Name))
+				if len(n.Attributes) > 0 {
+					pos := n.Attributes[0].GetPos()
+					finding.Line, finding.Column = pos.Line, pos.Column
+				}
+				*issues = append(*issues, finding)
 			}
 		case *ast.ConstantNode:
-			if v := n.Modifiers.Visibility(); v != "" && v != "public" {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Interface constant %s::%s must be public.", interfaceName, n.Name)))
-			}
+			appendInterfaceConstantVisibility(filename, interfaceName, n, issues)
 		}
+	}
+}
+
+func appendInterfaceConstantVisibility(filename, interfaceName string, constant *ast.ConstantNode, issues *[]AnalysisIssue) {
+	if v := constant.Modifiers.Visibility(); v != "" && v != "public" {
+		*issues = append(*issues, issueSpan(filename, constant, level0ClassModelCode, fmt.Sprintf("Interface constant %s::%s must be public.", interfaceName, constant.Name)))
 	}
 }
 

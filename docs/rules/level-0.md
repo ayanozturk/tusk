@@ -99,6 +99,23 @@ class InitializedInFinally
 }
 ```
 
+#### Interface method visibility
+
+Interface methods form a public contract. A private or protected declaration,
+including an attributed method, reports at the start of that declaration.
+
+```php
+<?php
+interface Reader {
+    protected function read(): string;
+}
+```
+
+Declare the method as public, or omit visibility to use the public default.
+The source-backed check covers named interfaces in file and namespace
+declaration lists; nested executable and trait-consumer declarations are
+not covered by this check.
+
 #### Required method signatures
 
 `Level0.ClassModel` checks native contracts on required interface and

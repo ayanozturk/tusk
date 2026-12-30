@@ -905,6 +905,68 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Methods\\MethodVisibilityInInterfaceRule",
+      "status": "partial",
+      "boundary": "Exact private and protected method messages, physical declaration lines and attribute group start, with public/default visibility, concrete class and trait controls at stock levels 0–10. Declarations nested in executable statements or projected trait method contexts remain deferred.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "interface-private-method",
+          "engineCode": "Level0.ClassModel",
+          "identifier": "method.visibility"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/interface-method-visibility.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot use non-public visibility in interface.",
+          "identifier": "method.visibility",
+          "lines": [
+            6,
+            7,
+            8,
+            13,
+            18,
+            22
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-method-visibility-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot use non-public visibility in interface.",
+          "identifier": "method.visibility",
+          "lines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

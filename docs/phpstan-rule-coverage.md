@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **1 full / 12 partial / 1 unsupported / 316 unreviewed**
+The ledger records **1 full / 13 partial / 1 unsupported / 315 unreviewed**
 out of **330** stock classes at level 10. The full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -117,6 +117,12 @@ The positive and clean declaration fixtures match exact lines and
 multiplicity across stock levels 0–10. Trait controls at levels 0 and 10
 verify the boundary: Tusk reports once on the definition; PHPStan reports
 nothing for an unused trait and once per consuming class otherwise.
+
+The partial interface method-visibility mapping uses exact private and
+protected messages and physical declaration lines, including multiline
+attribute groups. Public/default visibility, classes and actual trait
+methods remain clean for this rule. Nested interface declarations under
+executable statements and projected trait method contexts are not claimed.
 
 ## No Tusk-only analysis findings during parity work
 
