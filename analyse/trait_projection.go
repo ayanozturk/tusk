@@ -92,59 +92,81 @@ func collectTraitProjectionSource(filename string, res *syntax.ParseResult, site
 	if sites != nil && (!hasTrait || bytes.Index(res.File.Source, []byte("#[")) == -1) {
 		sites = nil
 	}
-	var decls []traitProjectionDecl
-	var walk func(*syntax.GreenNode, int, string, map[string]string)
-	walk = func(g *syntax.GreenNode, offset int, namespace string, aliases map[string]string) {
-		for _, child := range g.Children() {
-			if child == nil {
-				continue
-			}
-			start := offset
-			offset += child.Width()
-			switch child.Kind() {
-			case syntax.KindNamespaceDecl:
-				n := syntax.RedNode{File: res.File, Green: child, Offset: start}
-				name := syntaxNamespaceDeclName(&n)
-				bracketed := false
-				n.ForEachChildDesc(func(part *syntax.GreenNode, partOff int) bool {
-					if part.Kind() == syntax.KindStatementList {
-						walk(part, partOff, name, nil)
-						bracketed = true
-						return false
-					}
-					return true
-				})
-				if !bracketed {
-					namespace, aliases = name, nil
-				}
-			case syntax.KindUseDecl:
-				if aliases == nil {
-					aliases = make(map[string]string)
-				}
-				n := syntax.RedNode{File: res.File, Green: child, Offset: start}
-				syntax.AppendTypedUseAliases(&n, aliases, nil, nil)
-			case syntax.KindTraitDecl, syntax.KindClassDecl, syntax.KindEnumDecl, syntax.KindAnonymousClass:
-				// Do not allocate method metadata for the overwhelmingly
-				// common unrelated class. Only traits and classes with
-				// direct use groups contribute to the projection.
-				if child.Kind() == syntax.KindTraitDecl || hasDirectTraitProjectionUse(child) {
-					n := syntax.RedNode{File: res.File, Green: child, Offset: start}
-					decls = append(decls, readTraitProjectionDecl(filename, &n, namespace, aliases, sites))
-				}
-				// A trait body's nested declarations are contextual, not
-				// independent root consumers. That projection remains separate.
-				if child.Kind() != syntax.KindTraitDecl {
-					walk(child, start, namespace, aliases)
-				}
-			default:
-				if !child.IsToken() {
-					walk(child, start, namespace, aliases)
-				}
+	collector := traitProjectionCollector{filename: filename, file: res.File, sites: sites}
+	collector.walk(res.File.Green, 0, "", nil)
+	return collector.declarations
+}
+
+// Collector state is shared through nested namespace and class walks, while
+// the current import scope is passed by value and changes only in its list.
+type traitProjectionCollector struct {
+	filename     string
+	file         *syntax.File
+	sites        *[]traitAttributeMethodSite
+	declarations []traitProjectionDecl
+}
+
+func (c *traitProjectionCollector) walk(g *syntax.GreenNode, offset int, namespace string, aliases map[string]string) {
+	for _, child := range g.Children() {
+		if child == nil {
+			continue
+		}
+		start := offset
+		offset += child.Width()
+		switch child.Kind() {
+		case syntax.KindNamespaceDecl:
+			namespace, aliases = c.walkNamespace(child, start, namespace, aliases)
+		case syntax.KindUseDecl:
+			aliases = c.readImport(child, start, aliases)
+		case syntax.KindTraitDecl, syntax.KindClassDecl, syntax.KindEnumDecl, syntax.KindAnonymousClass:
+			c.walkClassLike(child, start, namespace, aliases)
+		default:
+			if !child.IsToken() {
+				c.walk(child, start, namespace, aliases)
 			}
 		}
 	}
-	walk(res.File.Green, 0, "", nil)
-	return decls
+}
+
+func (c *traitProjectionCollector) walkNamespace(g *syntax.GreenNode, offset int, namespace string, aliases map[string]string) (string, map[string]string) {
+	n := syntax.RedNode{File: c.file, Green: g, Offset: offset}
+	name := syntaxNamespaceDeclName(&n)
+	bracketed := false
+	n.ForEachChildDesc(func(part *syntax.GreenNode, partOffset int) bool {
+		if part.Kind() != syntax.KindStatementList {
+			return true
+		}
+		c.walk(part, partOffset, name, nil)
+		bracketed = true
+		return false
+	})
+	if bracketed {
+		return namespace, aliases
+	}
+	return name, nil
+}
+
+func (c *traitProjectionCollector) readImport(g *syntax.GreenNode, offset int, aliases map[string]string) map[string]string {
+	if aliases == nil {
+		aliases = make(map[string]string)
+	}
+	n := syntax.RedNode{File: c.file, Green: g, Offset: offset}
+	syntax.AppendTypedUseAliases(&n, aliases, nil, nil)
+	return aliases
+}
+
+func (c *traitProjectionCollector) walkClassLike(g *syntax.GreenNode, offset int, namespace string, aliases map[string]string) {
+	isTrait := g.Kind() == syntax.KindTraitDecl
+	// Unrelated classes contribute no method or use metadata.
+	if isTrait || hasDirectTraitProjectionUse(g) {
+		n := syntax.RedNode{File: c.file, Green: g, Offset: offset}
+		c.declarations = append(c.declarations, readTraitProjectionDecl(c.filename, &n, namespace, aliases, c.sites))
+	}
+	// Nested declarations in trait bodies belong to consuming contexts,
+	// rather than becoming independently collected root consumers.
+	if !isTrait {
+		c.walk(g, offset, namespace, aliases)
+	}
 }
 
 func hasDirectTraitProjectionUse(g *syntax.GreenNode) bool {
@@ -174,55 +196,84 @@ func readTraitProjectionDecl(filename string, n *syntax.RedNode, namespace strin
 			return true
 		}
 		members := syntax.RedNode{File: n.File, Green: g, Offset: offset}
-		members.ForEachChildDesc(func(member *syntax.GreenNode, memberOff int) bool {
-			m := syntax.RedNode{File: n.File, Green: member, Offset: memberOff}
-			switch member.Kind() {
-			case syntax.KindFunctionDecl, syntax.KindMethodDecl:
-				var body syntaxChildRef
-				method := traitProjectionMethod{Owner: decl.Name, Declaration: projectionLocation(filename, &m)}
-				m.ForEachChildDesc(func(part *syntax.GreenNode, partOff int) bool {
-					if method.Name == "" && syntax.IsNameKind(part.Kind()) {
-						p := syntax.RedNode{File: n.File, Green: part, Offset: partOff}
-						method.Name = indexKey(syntax.NameText(&p))
-					}
-					if part.Kind() == syntax.KindStatementList {
-						method.HasBody = true
-						body = syntaxChildRef{green: part, offset: partOff}
-					}
-					return true
-				})
-				if method.Name != "" {
-					decl.Methods = append(decl.Methods, method)
-					if sites != nil && decl.Kind == syntax.KindTraitDecl && method.HasBody {
-						appendTraitAttributeMethodSites(sites, filename, n.File, method.Declaration.Start.Offset, body, namespace, aliases)
-					}
-				}
-			case syntax.KindUseTraitClause:
-				use := syntax.LowerTraitUseClauseNode(&m, n.File)
-				if use == nil {
-					return true
-				}
-				group := traitProjectionUse{Declaration: projectionLocation(filename, &m)}
-				for _, name := range use.Traits {
-					group.Traits = append(group.Traits, indexKey(resolveClassLikeInContext(namespace, aliases, name)))
-				}
-				for _, a := range use.Adaptations {
-					adapt := traitProjectionAdaptation{Method: indexKey(a.Method), Alias: indexKey(a.As)}
-					if a.Trait != "" {
-						adapt.Trait = indexKey(resolveClassLikeInContext(namespace, aliases, a.Trait))
-					}
-					for _, other := range a.InsteadOf {
-						adapt.InsteadOf = append(adapt.InsteadOf, indexKey(resolveClassLikeInContext(namespace, aliases, other)))
-					}
-					group.Adaptations = append(group.Adaptations, adapt)
-				}
-				decl.Uses = append(decl.Uses, group)
-			}
-			return true
-		})
+		readTraitProjectionMembers(filename, &members, namespace, aliases, sites, &decl)
 		return false
 	})
 	return decl
+}
+
+func readTraitProjectionMembers(filename string, members *syntax.RedNode, namespace string, aliases map[string]string, sites *[]traitAttributeMethodSite, decl *traitProjectionDecl) {
+	reader := traitProjectionMethodReader{filename: filename, file: members.File, namespace: namespace, aliases: aliases, sites: sites}
+	members.ForEachChildDesc(func(g *syntax.GreenNode, offset int) bool {
+		n := syntax.RedNode{File: members.File, Green: g, Offset: offset}
+		switch g.Kind() {
+		case syntax.KindFunctionDecl, syntax.KindMethodDecl:
+			method, body := readTraitProjectionMethod(filename, &n, decl.Name)
+			reader.append(decl, method, body)
+		case syntax.KindUseTraitClause:
+			if group, ok := readTraitProjectionUse(filename, &n, namespace, aliases); ok {
+				decl.Uses = append(decl.Uses, group)
+			}
+		}
+		return true
+	})
+}
+
+func readTraitProjectionMethod(filename string, n *syntax.RedNode, owner string) (traitProjectionMethod, syntaxChildRef) {
+	var body syntaxChildRef
+	method := traitProjectionMethod{Owner: owner, Declaration: projectionLocation(filename, n)}
+	n.ForEachChildDesc(func(part *syntax.GreenNode, offset int) bool {
+		if method.Name == "" && syntax.IsNameKind(part.Kind()) {
+			p := syntax.RedNode{File: n.File, Green: part, Offset: offset}
+			method.Name = indexKey(syntax.NameText(&p))
+		}
+		if part.Kind() == syntax.KindStatementList {
+			method.HasBody = true
+			body = syntaxChildRef{green: part, offset: offset}
+		}
+		return true
+	})
+	return method, body
+}
+
+type traitProjectionMethodReader struct {
+	filename  string
+	file      *syntax.File
+	namespace string
+	aliases   map[string]string
+	sites     *[]traitAttributeMethodSite
+}
+
+func (r traitProjectionMethodReader) append(decl *traitProjectionDecl, method traitProjectionMethod, body syntaxChildRef) {
+	if method.Name == "" {
+		return
+	}
+	decl.Methods = append(decl.Methods, method)
+	if r.sites != nil && decl.Kind == syntax.KindTraitDecl && method.HasBody {
+		appendTraitAttributeMethodSites(r.sites, r.filename, r.file, method.Declaration.Start.Offset, body, r.namespace, r.aliases)
+	}
+}
+
+func readTraitProjectionUse(filename string, n *syntax.RedNode, namespace string, aliases map[string]string) (traitProjectionUse, bool) {
+	use := syntax.LowerTraitUseClauseNode(n, n.File)
+	if use == nil {
+		return traitProjectionUse{}, false
+	}
+	group := traitProjectionUse{Declaration: projectionLocation(filename, n)}
+	for _, name := range use.Traits {
+		group.Traits = append(group.Traits, indexKey(resolveClassLikeInContext(namespace, aliases, name)))
+	}
+	for _, a := range use.Adaptations {
+		adapt := traitProjectionAdaptation{Method: indexKey(a.Method), Alias: indexKey(a.As)}
+		if a.Trait != "" {
+			adapt.Trait = indexKey(resolveClassLikeInContext(namespace, aliases, a.Trait))
+		}
+		for _, other := range a.InsteadOf {
+			adapt.InsteadOf = append(adapt.InsteadOf, indexKey(resolveClassLikeInContext(namespace, aliases, other)))
+		}
+		group.Adaptations = append(group.Adaptations, adapt)
+	}
+	return group, true
 }
 
 type projectedTraitSlot struct {

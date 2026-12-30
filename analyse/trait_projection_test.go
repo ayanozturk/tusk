@@ -154,14 +154,16 @@ func TestTraitProjectionUnresolvedGraphsAreConservative(t *testing.T) {
 }
 
 type traitProjectionReferenceReport struct {
-	Errors []string `json:"errors"`
-	Files  map[string]struct {
-		Messages []struct {
-			Line       int    `json:"line"`
-			Identifier string `json:"identifier"`
-			Message    string `json:"message"`
-		} `json:"messages"`
-	} `json:"files"`
+	Errors []string                                `json:"errors"`
+	Files  map[string]traitProjectionReferenceFile `json:"files"`
+}
+type traitProjectionReferenceFile struct {
+	Messages []traitProjectionReferenceMessage `json:"messages"`
+}
+type traitProjectionReferenceMessage struct {
+	Line       int    `json:"line"`
+	Identifier string `json:"identifier"`
+	Message    string `json:"message"`
 }
 
 func traitProjectionReferenceBinary(t *testing.T) string {
@@ -196,31 +198,39 @@ func runTraitProjectionReferenceRule(t *testing.T, binary, config string, paths 
 	}
 	var got []traitProjectionFinding
 	for path, entry := range report.Files {
-		physical, context, present := strings.Cut(path, " (in context of ")
-		for _, message := range entry.Messages {
-			if message.Identifier == "phpstan.parse" {
-				t.Fatalf("reference parse failure %s:%d", path, message.Line)
-			}
-			if message.Identifier != identifier {
-				continue
-			}
-			if wantMessage != "" && message.Message != wantMessage {
-				t.Fatalf("%s:%d: message %q, want %q", path, message.Line, message.Message, wantMessage)
-			}
-			if !present {
-				t.Fatalf("missing reference consumer context: %s", path)
-			}
-			context = strings.TrimSuffix(context, ")")
-			if strings.HasPrefix(context, "class@anonymous/") {
-				context = "class@anonymous/" + filepath.Base(strings.TrimPrefix(context, "class@anonymous/"))
-			} else {
-				context = strings.TrimPrefix(context, "class ")
-			}
-			got = append(got, traitProjectionFinding{File: filepath.Base(physical), Line: message.Line, Consumer: context})
-		}
+		got = appendTraitProjectionReferenceFile(t, got, path, entry, identifier, wantMessage)
 	}
 	sortTraitProjectionFindings(got)
 	return got
+}
+
+func appendTraitProjectionReferenceFile(t *testing.T, got []traitProjectionFinding, path string, entry traitProjectionReferenceFile, identifier, wantMessage string) []traitProjectionFinding {
+	t.Helper()
+	physical, context, present := strings.Cut(path, " (in context of ")
+	for _, message := range entry.Messages {
+		if message.Identifier == "phpstan.parse" {
+			t.Fatalf("reference parse failure %s:%d", path, message.Line)
+		}
+		if message.Identifier != identifier {
+			continue
+		}
+		if wantMessage != "" && message.Message != wantMessage {
+			t.Fatalf("%s:%d: message %q, want %q", path, message.Line, message.Message, wantMessage)
+		}
+		if !present {
+			t.Fatalf("missing reference consumer context: %s", path)
+		}
+		got = append(got, traitProjectionFinding{File: filepath.Base(physical), Line: message.Line, Consumer: normalizeTraitReferenceConsumer(context)})
+	}
+	return got
+}
+
+func normalizeTraitReferenceConsumer(context string) string {
+	context = strings.TrimSuffix(context, ")")
+	if strings.HasPrefix(context, "class@anonymous/") {
+		return "class@anonymous/" + filepath.Base(strings.TrimPrefix(context, "class@anonymous/"))
+	}
+	return strings.TrimPrefix(context, "class ")
 }
 
 const traitProjectionReferenceProfile = "parameters:\n  phpVersion: 80500\n  parallel:\n    maximumNumberOfProcesses: 1\n"
