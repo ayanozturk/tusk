@@ -1,0 +1,1 @@
+"<?php\nnamespace RedefinedAttribute;\n#[\n    \\Deprecated\n]\nfunction attr($repeat, $repeat): void {}\n$f = #[\\Deprecated] function($a, $a) {};\n$g = #[\\Deprecated] fn($x, $x) => $x;\n$h = function (&$v, $v, $v) {};\n"

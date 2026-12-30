@@ -8,14 +8,7 @@ func appendEnumCaseScopeIssues(filename string, res *syntax.ParseResult, issues 
 	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 || !projectionHasSpelling(res.File.Source, "case") {
 		return
 	}
-	walker := declarationScopeWalker{visit: func(g *syntax.GreenNode, offset int, _ syntaxChildRef) {
-		switch g.Kind() {
-		case syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindAnonymousClass:
-			owner := syntax.RedNode{File: res.File, Green: g, Offset: offset}
-			appendOutsideEnumMemberCases(filename, &owner, issues)
-		}
-	}}
-	walker.walk(res.File.Green, 0, syntaxChildRef{}, declarationScope{reachable: true})
+	appendScopedDeclarationChecks(filename, res, true, false, issues)
 }
 
 // The parser retains enum cases even in non-enum member lists. Do not

@@ -1303,6 +1303,158 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Functions\\RedefinedParametersRule",
+      "status": "partial",
+      "boundary": "Exact case-sensitive repeated parameter multiplicity and physical declaration starts for named functions, class/interface methods, directly reachable closures and arrow functions, and property hooks. Includes attributed/multiline signatures, more than eight distinct names, independent named declarations after return or false branch, and unreachable closure negative control. Trait consumers and uncertain expression/control-flow reachability remain partial; do not report a standalone trait finding not emitted by the reference.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-direct.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            3,
+            3,
+            5,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-reachability.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            6,
+            8,
+            10
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-attributes.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            3,
+            7,
+            8,
+            9,
+            9
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-wide.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            3,
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            4,
+            4
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

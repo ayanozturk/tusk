@@ -1,0 +1,1 @@
+"<?php\nnamespace RedefinedReachability;\nfunction outer(): void {\n    return;\n    $f = function($x, $x) {};\n    function inner($a, $a): void {}\n}\nif (false) { function branch($b, $b): void {} }\nclass WithHook {\n    public string $name { set(string $v, string $v) {} }\n}\n"
