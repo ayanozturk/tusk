@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **2 full / 15 partial / 1 unsupported / 312 unreviewed**
+The ledger records **2 full / 16 partial / 1 unsupported / 311 unreviewed**
 out of **330** stock classes at level 10. The first full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -143,6 +143,14 @@ methods. Exact reference and engine controls cover all stock levels, namespace
 forms, a nested class in a named function, and file-level reachability. Invalid
 named class declarations inside class or trait methods cause an internal
 reference error and are outside the supported analyzable input contract.
+
+The partial `PHPStan\\Rules\\EnumCases\\EnumCaseOutsideEnumRule` mapping
+reports enum cases directly declared in ordinary classes, interfaces and
+reachable anonymous classes, including first-attribute source lines. Unit
+and backed enum cases remain clean. Named declarations are analyzed even
+when placed after return; uncertain expression reachability is conservative.
+Used trait cases are reported once per consuming class/enum by the stock
+reference, but engine consumer-context projection is not implemented here.
 
 ## No Tusk-only analysis findings during parity work
 

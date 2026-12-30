@@ -1,0 +1,1 @@
+"<?php\nnamespace CaseTraitAudit;\ntrait Unused { case Unused; }\ntrait Used { case Wrong; }\nclass One { use Used; }\nclass Two { use Used; }\nenum EnumConsumer { use Used; }\n"

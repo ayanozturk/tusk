@@ -83,5 +83,6 @@ func checkClassModelIssuesFromParsed(filename string, res *syntax.ParseResult, c
 		}
 	})
 	appendAbstractPrivateDeclarationIssues(filename, res, &issues)
+	appendEnumCaseScopeIssues(filename, res, &issues)
 	return issues
 }

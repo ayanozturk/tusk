@@ -1,0 +1,1 @@
+"<?php\nnamespace CaseAudit;\nclass Klass { case Wrong; }\ninterface Inter { case Wrong; }\nenum Valid { case Good; }\nenum Backed: string { case Good = 'good'; }\n$anon = new class { case Wrong; };\n"

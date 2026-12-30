@@ -1199,6 +1199,110 @@
           ]
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\EnumCases\\EnumCaseOutsideEnumRule",
+      "status": "partial",
+      "boundary": "Exact direct class/interface/anonymous member cases, nested named classes, reachable anonymous classes and file-level named declarations after return, including attribute-group start and clean unit/backed enum controls. Used trait case findings are reported per consuming class and enum by PHPStan; engine deliberately does not invent standalone trait diagnostics. Complex expression/control-flow reachability and projected trait consumers remain partial.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/enum-case-scope-direct.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Enum case can only be used in enums.",
+          "identifier": "enum.caseOutsideOfEnum",
+          "lines": [
+            3,
+            4,
+            7
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/enum-case-scope-nested.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Enum case can only be used in enums.",
+          "identifier": "enum.caseOutsideOfEnum",
+          "lines": [
+            4,
+            11,
+            14
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/enum-case-scope-attributed.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Enum case can only be used in enums.",
+          "identifier": "enum.caseOutsideOfEnum",
+          "lines": [
+            4,
+            8,
+            11
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/enum-case-scope-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Enum case can only be used in enums.",
+          "identifier": "enum.caseOutsideOfEnum",
+          "lines": [
+            4,
+            4,
+            4
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [
