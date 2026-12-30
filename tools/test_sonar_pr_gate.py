@@ -38,8 +38,9 @@ class SonarGateTest(unittest.TestCase):
     def test_stale_or_missing_analysis(self):
         for payload in (analysis(sha="b" * 40), analysis(base="different"), {"pullRequests": []}, {}):
             with self.subTest(payload=payload):
+                fetch = Mock(return_value=payload)
                 with self.assertRaises(AnalysisPending):
-                    evaluate(Mock(return_value=payload), HEAD)
+                    evaluate(fetch, HEAD)
 
     def test_retry_stale_then_fresh(self):
         fetch = Mock(side_effect=[analysis(sha="b" * 40), analysis(), {"total": 0}, analysis()])
@@ -48,20 +49,23 @@ class SonarGateTest(unittest.TestCase):
         sleep.assert_called_once()
 
     def test_failed_quality_gate(self):
+        fetch = Mock(return_value=analysis(quality="ERROR"))
         with self.assertRaises(AnalysisRejected):
-            evaluate(Mock(return_value=analysis(quality="ERROR")), HEAD)
+            evaluate(fetch, HEAD)
 
     def test_open_optional_issues_fail_even_if_quality_gate_ok(self):
         for status, issue_total in ((analysis(smells=10), 10), (analysis(), 1), (analysis(smells=1), 0)):
             with self.subTest(issue_total=issue_total):
+                fetch = Mock(side_effect=[status, {"total": issue_total}, status])
                 with self.assertRaises(AnalysisRejected):
-                    evaluate(Mock(side_effect=[status, {"total": issue_total}, status]), HEAD)
+                    evaluate(fetch, HEAD)
 
     def test_new_analysis_during_issue_lookup_is_not_accepted(self):
         for after in (analysis(sha="b" * 40), analysis(date="new date")):
             with self.subTest(after=after):
+                fetch = Mock(side_effect=[analysis(), {"total": 0}, after])
                 with self.assertRaises(AnalysisPending):
-                    evaluate(Mock(side_effect=[analysis(), {"total": 0}, after]), HEAD)
+                    evaluate(fetch, HEAD)
 
     def test_unavailable_api_exhausts_bounded_attempts(self):
         fetch = Mock(side_effect=AnalysisPending("API unavailable"))
@@ -79,8 +83,9 @@ class SonarGateTest(unittest.TestCase):
     def test_missing_or_invalid_issue_totals_fail_closed(self):
         for response in ({}, {"total": None}, {"total": False}, {"total": -1}):
             with self.subTest(response=response):
+                fetch = Mock(side_effect=[analysis(), response])
                 with self.assertRaises(AnalysisPending):
-                    evaluate(Mock(side_effect=[analysis(), response]), HEAD)
+                    evaluate(fetch, HEAD)
 
     def test_validate_event_metadata(self):
         event = {
