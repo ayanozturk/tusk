@@ -170,7 +170,7 @@ class Derived extends Base {
 			{Message: "Cannot override final method Base::bar().", Line: 6, Column: 12},
 		},
 		"finalPrivateConstantConflict": {
-			{Message: "Private constant Foo::X cannot be final.", Line: 3, Column: 25},
+			{Message: "Private constant Foo::X() cannot be final as it is never overridden by other classes.", Line: 3, Column: 5},
 		},
 		"finalConstantOverride": {
 			{Message: "Cannot override final constant Base::X.", Line: 6, Column: 11},

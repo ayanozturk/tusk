@@ -186,6 +186,16 @@ at each offending name, including typed and multi-constant declarations.
 Using `Type::class` as a value remains valid. Consumer-scoped trait
 diagnostics are not yet covered.
 
+#### Final private class constants
+
+A private class constant cannot be overridden, so declaring it final is
+invalid. `Level0.ClassModel` matches
+`PHPStan\Rules\Constants\FinalPrivateConstantRule`
+(`classConstant.finalPrivate`) for named classes, interfaces and enums.
+Each offending constant is reported at the statement's start, including an
+initial attribute group when present. Exact reporting for trait consumers
+and anonymous class display names remains incomplete.
+
 ## Coverage and boundaries
 
 Level 0 provides the baseline symbol, class-model, invocation, and language checks. Coverage includes selected unknown classes, interfaces, functions, methods, properties, constants, attributes, imports, type references, visibility and declaration legality, missing required argument counts, and selected invalid language constructs (including literal `include`/`require` path existence checks, which honor configured `path_mappings` / `AnalysisContext.PathMappings` for container-to-host absolute path prefixes). Function calls resolve a namespace prefix imported through a class-like `use` alias; concrete trait methods can satisfy inherited interface methods. Readonly instance properties must be initialized on every constructor path: direct assignments, complete if/else branches, promoted properties, unconditional `finally` assignments, and complete try/catch branches are covered. Conditional initialization in `finally` remains a diagnostic. Extra positional arguments are enabled at level 1. `Level0.PropertyCallableType` reports native `callable` property types, including nullable, union, and promoted declarations, while PHPDoc callable annotations and native `Closure` types remain valid.

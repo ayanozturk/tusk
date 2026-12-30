@@ -1851,7 +1851,7 @@ class Child extends Base {
 	if !hasIssueContaining(issues, level0ClassModelCode, "Cannot override final constant Base::LOCKED") {
 		t.Fatalf("expected final constant override issue, got %#v", issues)
 	}
-	if !hasIssueContaining(issues, level0ClassModelCode, "Private constant Base::SECRET cannot be final") {
+	if !hasIssueContaining(issues, level0ClassModelCode, "Private constant Base::SECRET() cannot be final") {
 		t.Fatalf("expected private final constant issue, got %#v", issues)
 	}
 }

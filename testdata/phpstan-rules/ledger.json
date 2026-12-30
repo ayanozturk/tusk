@@ -1045,6 +1045,83 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Constants\\FinalPrivateConstantRule",
+      "status": "partial",
+      "boundary": "Exact named class/interface/enum messages, declaration or first attribute line and per-name multiplicity at stock levels 0–10, with final protected/public and nonfinal private controls. PHPStan's consumer-scoped trait findings and anonymous parent/name/source-path formatting remain outside this audited implementation.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-final-private.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot be final as it is never overridden by other classes.",
+          "identifier": "classConstant.finalPrivate",
+          "lines": [
+            4,
+            4,
+            9,
+            12,
+            13
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-final-private-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot be final as it is never overridden by other classes.",
+          "identifier": "classConstant.finalPrivate",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-final-private-used-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot be final as it is never overridden by other classes.",
+          "identifier": "classConstant.finalPrivate",
+          "lines": [
+            3,
+            3
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

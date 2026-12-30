@@ -16,6 +16,10 @@ func appendDuplicateClassIssues(filename string, ctx *AnalysisContext, issues *[
 }
 
 func appendClassModelOnNode(filename string, node ast.Node, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	appendClassModelOnNodeWithConstantCoverage(filename, node, ft, ctx, false, issues)
+}
+
+func appendClassModelOnNodeWithConstantCoverage(filename string, node ast.Node, ft FileTypeContext, ctx *AnalysisContext, directClassConstants bool, issues *[]AnalysisIssue) {
 	if ctx == nil || ctx.Resolver == nil {
 		return
 	}
@@ -54,7 +58,7 @@ func appendClassModelOnNode(filename string, node ast.Node, ft FileTypeContext, 
 		}
 		checkClassMethodLegality(filename, className, n, ctx, issues)
 		checkConsistentConstructorLegality(filename, className, n, ctx, issues)
-		checkClassConstantLegality(filename, className, n, ctx, issues)
+		checkClassConstantLegality(filename, className, n, ctx, directClassConstants, issues)
 		checkReadonlyClassProperties(filename, className, n, ctx, issues)
 		checkReadonlyPropertyInitialization(filename, className, n, issues)
 	case *ast.InterfaceNode:
@@ -110,17 +114,30 @@ func checkClassMethodLegality(filename, className string, class *ast.ClassNode, 
 	}
 }
 
-func checkClassConstantLegality(filename, className string, class *ast.ClassNode, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+func checkClassConstantLegality(filename, className string, class *ast.ClassNode, ctx *AnalysisContext, directClassConstants bool, issues *[]AnalysisIssue) {
+	if len(class.Constants) == 0 {
+		return
+	}
+	// Resolve the class once, rather than doing the same lookup for each
+	// constant in a root class. Use the indexed declaration, not the AST
+	// header, so duplicate-name and external resolver behavior is preserved.
+	indexed, ok := resolveClassView(ctx.Resolver, className)
+	canOverride := ok && len(indexed.Extends) != 0
+	if directClassConstants && !canOverride {
+		return
+	}
 	for _, constNode := range class.Constants {
 		constant, ok := constNode.(*ast.ConstantNode)
 		if !ok {
 			continue
 		}
-		if hasModifier(constant.Modifiers, "final") && constant.Modifiers.Visibility() == "private" {
-			*issues = append(*issues, issueSpan(filename, constant, level0ClassModelCode, fmt.Sprintf("Private constant %s::%s cannot be final.", className, constant.Name)))
+		if !directClassConstants && hasModifier(constant.Modifiers, "final") && constant.Modifiers.Visibility() == "private" {
+			*issues = append(*issues, issueSpan(filename, constant, level0ClassModelCode, finalPrivateConstantMessage(className, constant.Name)))
 		}
-		if parentConstant, ok := finalConstantInAncestors(ctx.Resolver, className, constant.Name); ok {
-			*issues = append(*issues, issueSpan(filename, constant, level0ClassModelCode, fmt.Sprintf("Cannot override final constant %s::%s.", parentConstant.DeclaringClass, parentConstant.Name)))
+		if canOverride {
+			if parentConstant, ok := finalConstantInAncestors(ctx.Resolver, className, constant.Name); ok {
+				*issues = append(*issues, issueSpan(filename, constant, level0ClassModelCode, fmt.Sprintf("Cannot override final constant %s::%s.", parentConstant.DeclaringClass, parentConstant.Name)))
+			}
 		}
 	}
 }
