@@ -1,0 +1,35 @@
+name: Trait method projection oracle
+
+on:
+  pull_request:
+    paths:
+      - 'analyse/trait_projection*.go'
+      - 'analyse/testdata/phpstan-trait-projection.json'
+      - 'syntax/**'
+      - '.github/workflows/trait-projection.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  projection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Verify pinned PHPStan executable
+        run: |
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 https://github.com/phpstan/phpstan/releases/download/2.4.1/phpstan.phar -o "$RUNNER_TEMP/phpstan"
+          printf '%s  %s\n' 'cffaef13a39181cf196706da6540a9a987430306716044860cb04677d5406690' "$RUNNER_TEMP/phpstan" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/phpstan"
+          "$RUNNER_TEMP/phpstan" --version
+      - name: Exact source projection and reference oracle
+        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestTraitMethodProjectionAgainstStockFixtures|TestTraitProjectionUnresolvedGraphsAreConservative|TestPHPStanTraitProjectionReference)$' -count=1
+      - name: Focused projection benchmarks
+        run: go test ./analyse -run '^$' -bench '^BenchmarkTraitProjection$' -benchmem -benchtime=300ms -count=3
