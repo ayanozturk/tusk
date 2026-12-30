@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -239,6 +241,7 @@ func verifyLive(root, bin string, ld ledger, out io.Writer) error {
 		return fmt.Errorf("expected PHPStan %s: %s", ld.Version, version)
 	}
 	r := proofRun{root: root, bin: bin, cache: make(map[referenceKey]map[string][]int)}
+	defer r.close()
 	verified := 0
 	for _, item := range ld.Entries {
 		for _, p := range item.Proofs {
@@ -266,6 +269,7 @@ type referenceKey struct {
 type proofRun struct {
 	root, bin string
 	cache     map[referenceKey]map[string][]int
+	sources   map[string]proofMaterialization
 }
 
 func (r *proofRun) referenceLines(path string, level int, identifier string) ([]int, error) {
@@ -283,13 +287,12 @@ func (r *proofRun) referenceLines(path string, level int, identifier string) ([]
 }
 
 func (r *proofRun) verifyProof(class string, p proof) error {
-	// Intentionally invalid production constructs (e.g. unreachable code)
-	// are stored as source data and materialised only for this verification.
-	path, cleanup, err := proofSource(r.root, p.File)
+	// Each proof still independently checks its engine and reference results.
+	// Identifiers on the same immutable source can share the reference analysis.
+	path, err := r.proofPath(p.File)
 	if err != nil {
 		return err
 	}
-	defer cleanup()
 	for _, level := range p.Levels {
 		if err := r.verifyProofAtLevel(class, path, p, level); err != nil {
 			return err
@@ -298,26 +301,85 @@ func (r *proofRun) verifyProof(class string, p proof) error {
 	return nil
 }
 
-func proofSource(root, file string) (string, func(), error) {
-	path := filepath.Join(root, file)
-	if filepath.Ext(path) != ".json" {
-		return path, func() {}, nil
+type proofMaterialization struct {
+	path                    string
+	sourceHash, contentHash [sha256.Size]byte
+	cleanup                 func()
+}
+
+// A JSON proof's temporary path lives for exactly one verification run. Hash
+// both checked-in bytes and decoded PHP bytes, so a repeated mapping cannot
+// accidentally compare a stale reference after either source is modified.
+func (r *proofRun) proofPath(file string) (string, error) {
+	sourcePath := filepath.Join(r.root, file)
+	raw, err := os.ReadFile(sourcePath)
+	if err != nil {
+		return "", err
+	}
+	sourceHash := sha256.Sum256(raw)
+	if cached, ok := r.sources[file]; ok {
+		return cached.verify(sourcePath, sourceHash)
+	}
+	entry, err := newProofMaterialization(sourcePath, raw, sourceHash)
+	if err != nil {
+		return "", err
+	}
+	if r.sources == nil {
+		r.sources = make(map[string]proofMaterialization)
+	}
+	r.sources[file] = entry
+	return entry.path, nil
+}
+
+func (p proofMaterialization) verify(sourcePath string, sourceHash [sha256.Size]byte) (string, error) {
+	if p.sourceHash != sourceHash {
+		return "", fmt.Errorf("proof source changed during verification: %s", sourcePath)
+	}
+	if p.path == sourcePath {
+		return p.path, nil
+	}
+	content, err := os.ReadFile(p.path)
+	if err != nil {
+		return "", err
+	}
+	if p.contentHash != sha256.Sum256(content) {
+		return "", fmt.Errorf("materialized proof changed during verification: %s", sourcePath)
+	}
+	return p.path, nil
+}
+
+func newProofMaterialization(sourcePath string, raw []byte, sourceHash [sha256.Size]byte) (proofMaterialization, error) {
+	entry := proofMaterialization{path: sourcePath, sourceHash: sourceHash, contentHash: sourceHash}
+	if filepath.Ext(sourcePath) != ".json" {
+		return entry, nil
 	}
 	var source string
-	if err := readJSON(path, &source); err != nil {
-		return "", nil, err
+	if err := json.Unmarshal(raw, &source); err != nil {
+		return proofMaterialization{}, fmt.Errorf("%s: %w", sourcePath, err)
 	}
 	dir, err := os.MkdirTemp("", "tusk-rule-proof-")
 	if err != nil {
-		return "", nil, err
+		return proofMaterialization{}, err
 	}
-	cleanup := func() { _ = os.RemoveAll(dir) }
-	php := filepath.Join(dir, strings.TrimSuffix(filepath.Base(file), ".json")+".php")
-	if err := os.WriteFile(php, []byte(source), 0600); err != nil {
-		cleanup()
-		return "", nil, err
+	entry.cleanup = func() { _ = os.RemoveAll(dir) }
+	entry.path = filepath.Join(dir, strings.TrimSuffix(filepath.Base(sourcePath), ".json")+".php")
+	content := []byte(source)
+	entry.contentHash = sha256.Sum256(content)
+	if err := os.WriteFile(entry.path, content, 0600); err != nil {
+		entry.cleanup()
+		return proofMaterialization{}, err
 	}
-	return php, cleanup, nil
+	return entry, nil
+}
+
+func (r *proofRun) close() {
+	for _, entry := range r.sources {
+		if entry.cleanup != nil {
+			entry.cleanup()
+		}
+	}
+	clear(r.sources)
+	clear(r.cache)
 }
 
 func (r *proofRun) verifyProofAtLevel(class, path string, p proof, level int) error {
