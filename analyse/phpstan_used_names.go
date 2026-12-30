@@ -135,19 +135,27 @@ func (c *usedNamesCheck) importClause(clause *syntax.GreenNode, offset int, pref
 		}
 		if child.Kind() == syntax.KindUseGroup {
 			groupPrefix := strings.Trim(c.nameText(name), `\`)
-			for _, item := range child.Children() {
-				if item == nil {
-					continue
-				}
-				if item.Kind() == syntax.KindUseClause {
-					c.importClause(item, childOffset, groupPrefix, occupied)
-				}
-				childOffset += item.Width()
-			}
+			c.importGroup(child, childOffset, groupPrefix, occupied)
 			return
 		}
 		childOffset += child.Width()
 	}
+	c.recordImport(clause, offset, name, alias, prefix, occupied)
+}
+
+func (c *usedNamesCheck) importGroup(group *syntax.GreenNode, offset int, prefix string, occupied map[string]struct{}) {
+	for _, item := range group.Children() {
+		if item == nil {
+			continue
+		}
+		if item.Kind() == syntax.KindUseClause {
+			c.importClause(item, offset, prefix, occupied)
+		}
+		offset += item.Width()
+	}
+}
+
+func (c *usedNamesCheck) recordImport(clause *syntax.GreenNode, offset int, name, alias syntaxChildRef, prefix string, occupied map[string]struct{}) {
 	spelling := strings.TrimPrefix(c.nameText(name), `\`)
 	if spelling == "" {
 		return
