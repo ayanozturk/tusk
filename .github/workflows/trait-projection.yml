@@ -5,6 +5,8 @@ on:
     paths:
       - 'analyse/trait_projection*.go'
       - 'analyse/testdata/phpstan-trait-projection.json'
+      - 'analyse/testdata/phpstan-trait-attribute-projection.json'
+      - 'analyse/phpstan_trait_attribute.go'
       - 'syntax/**'
       - '.github/workflows/trait-projection.yml'
 
@@ -31,9 +33,9 @@ jobs:
           chmod +x "$RUNNER_TEMP/phpstan"
           "$RUNNER_TEMP/phpstan" --version
       - name: Exact source projection and reference oracle
-        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestTraitMethodProjectionAgainstStockFixtures|TestTraitProjectionUnresolvedGraphsAreConservative|TestTraitProjectionSparseMetadata|TestTraitProjectionRouteStable|TestPHPStanTraitProjectionReference|TestPHPStanTraitProjectionSelectedFilesReference)$' -count=1
+        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestTraitMethodProjectionAgainstStockFixtures|TestTraitProjectionUnresolvedGraphsAreConservative|TestTraitProjectionSparseMetadata|TestTraitProjectionRouteStable|TestPHPStanTraitProjectionReference|TestPHPStanTraitProjectionSelectedFilesReference|TestTraitAttributeMethodSiteProjection|TestTraitAttributeMethodSiteNoCandidateSkipsGraph|TestPHPStanTraitAttributeMethodSiteReference)$' -count=1
       - name: Focused projection benchmarks
-        run: go test ./analyse -run '^$' -bench '^BenchmarkTraitProjection$' -benchmem -benchtime=300ms -count=3
+        run: go test ./analyse -run '^$' -bench '^BenchmarkTrait(Projection|AttributeSiteProjection)$' -benchmem -benchtime=300ms -count=3
       - name: Paired graph allocation and time against verified prior
         env:
           GOMAXPROCS: '1'
@@ -78,4 +80,39 @@ jobs:
               print(name, "raw [ns/op, B/op, allocs/op]", json.dumps(samples))
               print(name, "medians", {v: [statistics.median(row[i] for row in records) for i in range(3)] for v, records in samples.items()})
               print(name, "paired ns change %", statistics.median((n[0]/o[0]-1)*100 for o,n in zip(samples["old"],samples["new"])))
+          PYBENCH
+
+      - name: Paired indexed site join against equivalent linear control
+        env:
+          GOMAXPROCS: '1'
+          GOGC: '100'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          cd "$RUNNER_TEMP"
+          for pair in 0 1 2 3 4 5 6; do
+            order="linear-control indexed"
+            if (( pair % 2 )); then order="indexed linear-control"; fi
+            for variant in $order; do
+              taskset --cpu-list "$cpu" ./projection-new -test.run '^$' -test.bench "^BenchmarkTraitAttributeSiteProjection$/^${variant}$" -test.benchmem -test.benchtime=250ms -test.count=1 | tee "projection-bench/site-$pair-$variant.txt"
+            done
+          done
+          python3 - <<'PYBENCH'
+          import pathlib, re, statistics
+          results = {}
+          pattern = re.compile(r'\s([\d.]+) ns/op\s+(\d+) B/op\s+(\d+) allocs/op')
+          for variant in ("linear-control", "indexed"):
+              samples = []
+              for pair in range(7):
+                  text = pathlib.Path(f"projection-bench/site-{pair}-{variant}.txt").read_text()
+                  result = pattern.search(text)
+                  if result is None:
+                      raise SystemExit(f"missing site benchmark: {pair}, {variant}")
+                  samples.append(tuple(map(float, result.groups())))
+              results[variant] = samples
+              print(variant, "raw", samples, "medians", list(map(statistics.median, zip(*samples))))
+          print("paired ns change %", statistics.median(
+              (b[0]/a[0]-1)*100 for a,b in zip(results["linear-control"], results["indexed"])))
           PYBENCH
