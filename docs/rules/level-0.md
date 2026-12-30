@@ -277,3 +277,10 @@ priority order at each physical declared property, including multi-property
 statements and attributes. Interfaces require abstract hooked properties
 without non-public read visibility, readonly, static, explicit abstract, final
 or final/concrete hooks. Valid getter/setter signatures remain accepted.
+
+### Duplicate named class-like declarations
+
+`Level0.ClassModel` checks directly declared methods, properties, constants
+and enum cases, including constructor-promoted property collisions and
+physical duplicate-item attribution. Anonymous class naming and the separate
+trait consumer rule remain unsupported.

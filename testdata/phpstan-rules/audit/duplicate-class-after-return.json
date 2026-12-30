@@ -1,0 +1,1 @@
+"<?php\nnamespace DuplicateClassLater;\nreturn;\nclass Later { public function run():void {} public function RUN():void {} }\n"

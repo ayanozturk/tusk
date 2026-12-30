@@ -81,7 +81,7 @@ func collectFusedFlatCSTDiagnostics(filename string, res *syntax.ParseResult, pa
 	appendUndefinedGotoIssuesFromCST(filename, labels, gotos, &out.language)
 	appendDeclareStrictTypesIssues(filename, res, &out.language)
 	appendTraitAttributeIssues(filename, res, &out.language)
-	appendAbstractPrivateDeclarationIssues(filename, res, &out.language)
+	appendNamedDeclarationIssues(filename, res, &out.language)
 	appendScopedDeclarationIssues(filename, res, &out.language)
 	return out
 }

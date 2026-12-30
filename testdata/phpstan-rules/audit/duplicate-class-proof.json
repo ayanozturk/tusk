@@ -1,0 +1,1 @@
+"<?php\nclass DirectDuplicateClass {\n const A=1,A=2;\n public int $x,$x;\n public function go():void {} public function GO():void {}\n}\n"

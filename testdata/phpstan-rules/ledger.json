@@ -1827,6 +1827,276 @@
           ]
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Classes\\DuplicateDeclarationRule",
+      "status": "partial",
+      "boundary": "Stock PHPStan 2.4.1 PHP 8.5. Named class/interface/enum declarations: case-sensitive constant/case and property spaces, ASCII-insensitive methods, repeated occurrence physical item/attribute start, explicit properties before constructor promotions, namespace and independent named declarations after return. Anonymous display path/conditional reachability remains unimplemented and exact anonymous reference gap retained. Invalid duplicate hooked interface properties causing reference internal errors are excluded. Trait consumers correspond to a different rule class and are not reported unconditionally.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-class-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare constant DirectDuplicateClass::",
+          "identifier": "class.duplicateConstant",
+          "lines": [
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-class-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare property DirectDuplicateClass::",
+          "identifier": "class.duplicateProperty",
+          "lines": [
+            4
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-class-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare method DirectDuplicateClass::",
+          "identifier": "class.duplicateMethod",
+          "lines": [
+            5
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-interface-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare constant DirectDuplicateInterface::",
+          "identifier": "interface.duplicateConstant",
+          "lines": [
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-interface-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare property DirectDuplicateInterface::",
+          "identifier": "interface.duplicateProperty",
+          "lines": [
+            4
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-interface-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare method DirectDuplicateInterface::",
+          "identifier": "interface.duplicateMethod",
+          "lines": [
+            5
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-enum-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare constant DirectDuplicateEnum::",
+          "identifier": "enum.duplicateConstant",
+          "lines": [
+            4
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-enum-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare method DirectDuplicateEnum::",
+          "identifier": "enum.duplicateMethod",
+          "lines": [
+            5
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-enum-proof.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare enum case DirectDuplicateEnum::",
+          "identifier": "enum.duplicateEnumCase",
+          "lines": [
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-class-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare method ",
+          "identifier": "class.duplicateMethod",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-class-after-return.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare method DuplicateClassLater\\Later::",
+          "identifier": "class.duplicateMethod",
+          "lines": [
+            4
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/duplicate-class-anonymous.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Cannot redeclare method ",
+          "identifier": "class.duplicateMethod",
+          "lines": [
+            2
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [
