@@ -1,0 +1,1 @@
+"<?php\nnamespace RedefinedClean;\nfunction unique($a, $A, $b = null, ...$rest): void {}\n$ordinary = function ($a, $b) use ($c) {};\n$arrow = fn($a, $b) => $a;\nclass Model {\n    public string $name { set(string $value) {} }\n}\n"

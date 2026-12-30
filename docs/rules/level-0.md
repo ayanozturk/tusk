@@ -196,6 +196,53 @@ Each offending constant is reported at the statement's start, including an
 initial attribute group when present. Exact reporting for trait consumers
 and anonymous class display names remains incomplete.
 
+#### Abstract private methods
+
+`Level0.ClassModel` reports explicitly abstract private methods in abstract
+classes and interfaces (`method.abstractPrivate`). Such a method cannot be
+implemented by a child class. The finding starts at the declaration or first
+attribute group. Private abstract trait methods are intentionally allowed by
+this stock rule; an implicit private interface method is checked by the
+separate interface visibility rule.
+
+```php
+<?php
+abstract class Reader {
+    abstract private function read(): void;
+}
+// Use protected or public visibility for the abstract method.
+```
+
+#### Enum cases outside enums
+
+`Level0.ClassModel` reports a `case` declared as a class, interface or
+reachable anonymous-class member (`enum.caseOutsideOfEnum`). A case is an
+enum member, not an ordinary class or interface member. Unit and backed enums
+remain valid; switch cases are unrelated. Trait consumer contexts and
+unproven expression reachability remain outside this partial mapping.
+
+```php
+<?php
+class Invalid { case Wrong; }
+enum Valid { case Correct; }
+```
+
+#### Redefined parameters
+
+`Level0.Language` reports each repeated parameter name in a function-like
+declaration (`parameter.duplicate`). Parameter names are case-sensitive, and
+a duplicate definition makes it unclear which argument binds to the name.
+The check reports physical declaration starts, including attributes, and
+supports named functions, methods, directly reachable closures/arrow
+functions and property hooks. Trait consumer contexts and unproven expression
+reachability remain partial.
+
+```php
+<?php
+function invalid(int $value, int $value): void {}
+function valid(int $first, int $second): void {}
+```
+
 ## Coverage and boundaries
 
 Level 0 provides the baseline symbol, class-model, invocation, and language checks. Coverage includes selected unknown classes, interfaces, functions, methods, properties, constants, attributes, imports, type references, visibility and declaration legality, missing required argument counts, and selected invalid language constructs (including literal `include`/`require` path existence checks, which honor configured `path_mappings` / `AnalysisContext.PathMappings` for container-to-host absolute path prefixes). Function calls resolve a namespace prefix imported through a class-like `use` alias; concrete trait methods can satisfy inherited interface methods. Readonly instance properties must be initialized on every constructor path: direct assignments, complete if/else branches, promoted properties, unconditional `finally` assignments, and complete try/catch branches are covered. Conditional initialization in `finally` remains a diagnostic. Extra positional arguments are enabled at level 1. `Level0.PropertyCallableType` reports native `callable` property types, including nullable, union, and promoted declarations, while PHPDoc callable annotations and native `Closure` types remain valid.

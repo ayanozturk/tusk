@@ -16,16 +16,16 @@ func appendDuplicateClassIssues(filename string, ctx *AnalysisContext, issues *[
 }
 
 func appendClassModelOnNode(filename string, node ast.Node, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
-	appendClassModelOnNodeWithConstantCoverage(filename, node, ft, ctx, false, issues)
+	appendClassModelOnNodeWithConstantCoverage(filename, node, ft, ctx, false, false, issues)
 }
 
-func appendClassModelOnNodeWithConstantCoverage(filename string, node ast.Node, ft FileTypeContext, ctx *AnalysisContext, directClassConstants bool, issues *[]AnalysisIssue) {
+func appendClassModelOnNodeWithConstantCoverage(filename string, node ast.Node, ft FileTypeContext, ctx *AnalysisContext, directClassConstants, directAbstractPrivate bool, issues *[]AnalysisIssue) {
 	if ctx == nil || ctx.Resolver == nil {
 		return
 	}
 	switch n := node.(type) {
 	case *ast.ClassNode:
-		appendClassDeclarationIssues(filename, n, ft, ctx, directClassConstants, issues)
+		appendClassDeclarationIssues(filename, n, ft, ctx, directClassConstants, directAbstractPrivate, issues)
 	case *ast.InterfaceNode:
 		interfaceName := ft.resolveClassLike(n.Name)
 		appendInterfaceParentIssues(filename, interfaceName, n, ft, ctx, issues)
@@ -38,14 +38,14 @@ func appendClassModelOnNodeWithConstantCoverage(filename string, node ast.Node, 
 	}
 }
 
-func appendClassDeclarationIssues(filename string, n *ast.ClassNode, ft FileTypeContext, ctx *AnalysisContext, directClassConstants bool, issues *[]AnalysisIssue) {
+func appendClassDeclarationIssues(filename string, n *ast.ClassNode, ft FileTypeContext, ctx *AnalysisContext, directClassConstants, directAbstractPrivate bool, issues *[]AnalysisIssue) {
 	className := ft.resolveClassLike(n.Name)
 	if n.Modifiers.HasName("final") && n.Modifiers.HasName("abstract") {
 		*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s cannot be both final and abstract.", className)))
 	}
 	appendClassParentIssues(filename, className, n, ft, ctx, issues)
 	appendClassImplementsIssues(filename, className, n, ft, ctx, issues)
-	checkClassMethodLegality(filename, className, n, ctx, issues)
+	checkClassMethodLegality(filename, className, n, ctx, directAbstractPrivate, issues)
 	checkConsistentConstructorLegality(filename, className, n, ctx, issues)
 	checkClassConstantLegality(filename, className, n, ctx, directClassConstants, issues)
 	checkReadonlyClassProperties(filename, className, n, ctx, issues)
@@ -100,7 +100,7 @@ func appendTraitUseIssues(filename string, n *ast.TraitUseNode, ft FileTypeConte
 	}
 }
 
-func checkClassMethodLegality(filename, className string, class *ast.ClassNode, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+func checkClassMethodLegality(filename, className string, class *ast.ClassNode, ctx *AnalysisContext, directAbstractPrivate bool, issues *[]AnalysisIssue) {
 	isAbstractClass := class.Modifiers.HasName("abstract")
 	for _, methodNode := range class.Methods {
 		method, ok := methodNode.(*ast.FunctionNode)
@@ -111,15 +111,7 @@ func checkClassMethodLegality(filename, className string, class *ast.ClassNode, 
 			*issues = append(*issues, issueSpan(filename, method, level0ClassModelCode, fmt.Sprintf("Constructor %s::__construct() cannot have a return type.", className)))
 		}
 		if hasModifier(method.Modifiers, "abstract") {
-			if !isAbstractClass {
-				*issues = append(*issues, issueSpan(filename, method, level0ClassModelCode, fmt.Sprintf("Class %s has abstract method %s() but is not abstract.", className, method.Name)))
-			}
-			if hasModifier(method.Modifiers, "private") {
-				*issues = append(*issues, issueSpan(filename, method, level0ClassModelCode, fmt.Sprintf("Abstract method %s::%s() cannot be private.", className, method.Name)))
-			}
-			if hasModifier(method.Modifiers, "final") {
-				*issues = append(*issues, issueSpan(filename, method, level0ClassModelCode, fmt.Sprintf("Abstract method %s::%s() cannot be final.", className, method.Name)))
-			}
+			appendAbstractClassMethodLegality(filename, className, method, isAbstractClass, directAbstractPrivate, issues)
 			continue
 		}
 		if class.Extends == "" {
@@ -131,6 +123,17 @@ func checkClassMethodLegality(filename, className string, class *ast.ClassNode, 
 	}
 	if !isAbstractClass && (class.Extends != "" || len(class.Implements) != 0) {
 		checkRequiredMethodImplementations(filename, className, class.GetPos(), ctx, issues)
+	}
+}
+
+func appendAbstractClassMethodLegality(filename, owner string, method *ast.FunctionNode, isAbstractClass, directAbstractPrivate bool, issues *[]AnalysisIssue) {
+	if !isAbstractClass {
+		*issues = append(*issues, issueSpan(filename, method, level0ClassModelCode, fmt.Sprintf("Class %s has abstract method %s() but is not abstract.", owner, method.Name)))
+	} else if !directAbstractPrivate && method.Modifiers.Visibility() == "private" {
+		*issues = append(*issues, attributedMethodIssue(filename, method, method.Attributes, abstractPrivateMethodMessage(owner, method.Name)))
+	}
+	if hasModifier(method.Modifiers, "final") {
+		*issues = append(*issues, issueSpan(filename, method, level0ClassModelCode, fmt.Sprintf("Abstract method %s::%s() cannot be final.", owner, method.Name)))
 	}
 }
 
@@ -201,18 +204,35 @@ func checkInterfaceMemberLegality(filename, interfaceName string, iface *ast.Int
 	for _, member := range iface.Members {
 		switch n := member.(type) {
 		case *ast.InterfaceMethodNode:
-			if v := n.Modifiers.Visibility(); v != "" && v != "public" {
-				finding := issueSpan(filename, n, level0ClassModelCode, interfaceMethodVisibilityMessage(interfaceName, n.Name))
-				if len(n.Attributes) > 0 {
-					pos := n.Attributes[0].GetPos()
-					finding.Line, finding.Column = pos.Line, pos.Column
-				}
-				*issues = append(*issues, finding)
-			}
+			appendInterfaceMethodLegality(filename, interfaceName, n, issues)
 		case *ast.ConstantNode:
 			appendInterfaceConstantVisibility(filename, interfaceName, n, issues)
 		}
 	}
+}
+
+func appendInterfaceMethodLegality(filename, owner string, n *ast.InterfaceMethodNode, issues *[]AnalysisIssue) {
+	visibility := n.Modifiers.Visibility()
+	if visibility == "" || visibility == "public" {
+		return
+	}
+	finding := attributedMethodIssue(filename, n, n.Attributes, interfaceMethodVisibilityMessage(owner, n.Name))
+	*issues = append(*issues, finding)
+	// A declaration with no explicit abstract modifier is not considered
+	// abstract by this rule, even in an interface.
+	if visibility == "private" && n.Modifiers.HasName("abstract") {
+		finding.Message = abstractPrivateMethodMessage(owner, n.Name)
+		*issues = append(*issues, finding)
+	}
+}
+
+func attributedMethodIssue(filename string, method ast.Node, attributes []ast.Node, message string) AnalysisIssue {
+	finding := issueSpan(filename, method, level0ClassModelCode, message)
+	if len(attributes) > 0 {
+		pos := attributes[0].GetPos()
+		finding.Line, finding.Column = pos.Line, pos.Column
+	}
+	return finding
 }
 
 func appendInterfaceConstantVisibility(filename, interfaceName string, constant *ast.ConstantNode, issues *[]AnalysisIssue) {

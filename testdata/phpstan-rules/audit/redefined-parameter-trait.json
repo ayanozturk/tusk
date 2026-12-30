@@ -1,0 +1,1 @@
+"<?php\nnamespace RedefinedTraitAudit;\ntrait Unused { function dup($x, $x) {} }\ntrait Used { function dup($x, $x) {} }\nclass One { use Used; }\nclass Two { use Used; }\n"

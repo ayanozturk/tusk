@@ -1122,6 +1122,339 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Methods\\AbstractPrivateMethodRule",
+      "status": "full",
+      "boundary": "Stock PHPStan 2.4.1 PHP 8.5 profile, source-backed declarations for which the reference completes. Exact physical declaration lines and messages at levels 0–10: named abstract classes and explicit abstract-private interface methods, attributes, modifier order/case, bracketed/global namespaces, a class declared in a named function and a file-level declaration after return. Non-abstract classes, implicit-private interface methods, non-private and concrete methods, standalone/consumed traits and ordinary anonymous classes are clean for this identifier. Invalid named class declarations inside a class or trait method cause an internal reference error rather than a rule finding and are outside the analyzable reference scope.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/abstract-private-method-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "() cannot be abstract.",
+          "identifier": "method.abstractPrivate",
+          "lines": [
+            4,
+            5,
+            7,
+            16,
+            17,
+            24,
+            28
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/abstract-private-method-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "() cannot be abstract.",
+          "identifier": "method.abstractPrivate",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/abstract-private-method-unreachable.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "() cannot be abstract.",
+          "identifier": "method.abstractPrivate",
+          "lines": [
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\EnumCases\\EnumCaseOutsideEnumRule",
+      "status": "partial",
+      "boundary": "Exact direct class/interface/anonymous member cases, nested named classes, reachable anonymous classes and file-level named declarations after return, including attribute-group start and clean unit/backed enum controls. Used trait case findings are reported per consuming class and enum by PHPStan; engine deliberately does not invent standalone trait diagnostics. Complex expression/control-flow reachability and projected trait consumers remain partial.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/enum-case-scope-direct.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Enum case can only be used in enums.",
+          "identifier": "enum.caseOutsideOfEnum",
+          "lines": [
+            3,
+            4,
+            7
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/enum-case-scope-nested.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Enum case can only be used in enums.",
+          "identifier": "enum.caseOutsideOfEnum",
+          "lines": [
+            4,
+            11,
+            14
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/enum-case-scope-attributed.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Enum case can only be used in enums.",
+          "identifier": "enum.caseOutsideOfEnum",
+          "lines": [
+            4,
+            8,
+            11
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/enum-case-scope-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Enum case can only be used in enums.",
+          "identifier": "enum.caseOutsideOfEnum",
+          "lines": [
+            4,
+            4,
+            4
+          ],
+          "engineLines": []
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Functions\\RedefinedParametersRule",
+      "status": "partial",
+      "boundary": "Exact case-sensitive repeated parameter multiplicity and physical declaration starts for named functions, class/interface methods, directly reachable closures and arrow functions, and property hooks. Includes attributed/multiline signatures, more than eight distinct names, independent named declarations after return or false branch, and unreachable closure negative control. Trait consumers and uncertain expression/control-flow reachability remain partial; do not report a standalone trait finding not emitted by the reference.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-direct.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            3,
+            3,
+            5,
+            9,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-reachability.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            6,
+            8,
+            10
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-attributes.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            3,
+            7,
+            8,
+            9,
+            9
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-wide.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            3,
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/redefined-parameter-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Redefinition of parameter $",
+          "identifier": "parameter.duplicate",
+          "lines": [
+            4,
+            4
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

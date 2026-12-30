@@ -1,0 +1,1 @@
+"<?php\nnamespace CaseAttribute;\nclass Klass {\n    #[\n        \\Deprecated\n    ]\n    case First;\n    case Second = 1;\n}\ninterface Contract {\n    #[\\Deprecated]\n    case Wrong;\n}\nenum Valid {\n    #[\\Deprecated]\n    case Fine;\n}\n"
