@@ -1,0 +1,1 @@
+"<?php\nenum DirectDuplicateEnum {\n case A; case A;\n const A=1;\n public function go():void {} public function GO():void {}\n}\n"

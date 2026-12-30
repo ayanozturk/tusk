@@ -14,42 +14,88 @@ func hasRepeatedParameterCandidate(source []byte) bool {
 	return first >= 0 && bytes.IndexByte(source[first+1:], '$') >= 0
 }
 
+type declarationChecks struct {
+	cases, parameters, properties, abstractPrivate, duplicates, captures bool
+}
+
 func appendRedefinedParameterIssues(filename string, res *syntax.ParseResult, issues *[]AnalysisIssue) {
-	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 || !hasRepeatedParameterCandidate(res.File.Source) {
+	if !validDeclarationSource(res) || !hasRepeatedParameterCandidate(res.File.Source) {
 		return
 	}
-	appendScopedDeclarationChecks(filename, res, false, true, issues)
+	appendScopedDeclarationChecks(filename, res, declarationChecks{parameters: true}, issues)
 }
 
-// Both declaration checks share the traversal in production; avoid walking
-// an entire source twice when it contains enum cases and parameter lists.
+func validDeclarationSource(res *syntax.ParseResult) bool {
+	return res != nil && res.File != nil && res.File.Green != nil && len(res.Diagnostics) == 0
+}
+
+// One scoped traversal preserves both independent named declarations and
+// directly reachable expression declarations. The prior separate named
+// namespace walk is no longer repeated on the production path.
 func appendScopedDeclarationIssues(filename string, res *syntax.ParseResult, issues *[]AnalysisIssue) {
-	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 {
+	if !validDeclarationSource(res) {
 		return
 	}
-	cases := projectionHasSpelling(res.File.Source, "case")
-	parameters := hasRepeatedParameterCandidate(res.File.Source)
-	if cases || parameters {
-		appendScopedDeclarationChecks(filename, res, cases, parameters, issues)
+	source := res.File.Source
+	isInterface := projectionHasSpelling(source, "interface")
+	flags := declarationChecks{
+		cases:           projectionHasSpelling(source, "case"),
+		parameters:      hasRepeatedParameterCandidate(source),
+		properties:      isInterface && bytes.IndexByte(source, '$') >= 0,
+		abstractPrivate: projectionHasSpelling(source, "abstract") && projectionHasSpelling(source, "private"),
+		duplicates:      isInterface || projectionHasSpelling(source, "class") || projectionHasSpelling(source, "enum"),
+		captures:        projectionHasSpelling(source, "function") && projectionHasSpelling(source, "use") && bytes.IndexByte(source, '$') >= 0,
+	}
+	if flags != (declarationChecks{}) {
+		appendScopedDeclarationChecks(filename, res, flags, issues)
 	}
 }
 
-func appendScopedDeclarationChecks(filename string, res *syntax.ParseResult, cases, parameters bool, issues *[]AnalysisIssue) {
-	walker := declarationScopeWalker{visit: func(g *syntax.GreenNode, offset int, attribute syntaxChildRef) {
-		switch g.Kind() {
-		case syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindAnonymousClass:
-			if cases {
-				owner := syntax.RedNode{File: res.File, Green: g, Offset: offset}
-				appendOutsideEnumMemberCases(filename, &owner, issues)
-			}
-		case syntax.KindFunctionDecl, syntax.KindMethodDecl, syntax.KindClosureExpr, syntax.KindArrowFunctionExpr, syntax.KindPropertyHook:
-			if parameters {
-				decl := syntax.RedNode{File: res.File, Green: g, Offset: offset}
-				appendRedefinedParameterDeclaration(filename, &decl, attribute, issues)
-			}
-		}
-	}}
+type scopedDeclarationCheck struct {
+	filename string
+	file     *syntax.File
+	flags    declarationChecks
+	issues   *[]AnalysisIssue
+}
+
+func appendScopedDeclarationChecks(filename string, res *syntax.ParseResult, flags declarationChecks, issues *[]AnalysisIssue) {
+	c := scopedDeclarationCheck{filename, res.File, flags, issues}
+	walker := declarationScopeWalker{file: res.File, trackNamespace: flags.abstractPrivate || flags.duplicates, visit: c.visit}
 	walker.walk(res.File.Green, 0, syntaxChildRef{}, declarationScope{reachable: true})
+}
+func (c scopedDeclarationCheck) visit(g *syntax.GreenNode, offset int, attribute syntaxChildRef, scope declarationScope) {
+	decl := syntax.RedNode{File: c.file, Green: g, Offset: offset}
+	switch g.Kind() {
+	case syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindAnonymousClass, syntax.KindEnumDecl:
+		c.classLike(&decl, scope.namespace)
+	case syntax.KindFunctionDecl, syntax.KindMethodDecl, syntax.KindClosureExpr, syntax.KindArrowFunctionExpr, syntax.KindPropertyHook:
+		c.functionLike(&decl, attribute)
+	}
+}
+func (c scopedDeclarationCheck) classLike(decl *syntax.RedNode, namespace string) {
+	if c.flags.cases && decl.Kind() != syntax.KindEnumDecl {
+		appendOutsideEnumMemberCases(c.filename, decl, c.issues)
+	}
+	if c.flags.properties && decl.Kind() == syntax.KindInterfaceDecl {
+		appendInterfacePropertyIssues(c.filename, decl, c.issues)
+	}
+	if decl.Kind() == syntax.KindAnonymousClass {
+		return
+	}
+	if c.flags.abstractPrivate {
+		appendAbstractPrivateClassMethods(c.filename, decl, FileTypeContext{Namespace: namespace}, c.issues)
+	}
+	if c.flags.duplicates {
+		appendDuplicateNamedMembers(c.filename, decl, namespace, c.issues)
+	}
+}
+func (c scopedDeclarationCheck) functionLike(decl *syntax.RedNode, attribute syntaxChildRef) {
+	if c.flags.parameters {
+		appendRedefinedParameterDeclaration(c.filename, decl, attribute, c.issues)
+	}
+	if c.flags.captures && decl.Kind() == syntax.KindClosureExpr {
+		appendInvalidClosureCaptures(c.filename, decl, c.issues)
+	}
 }
 
 // Most signatures have only a handful of arguments. Keep their distinct names

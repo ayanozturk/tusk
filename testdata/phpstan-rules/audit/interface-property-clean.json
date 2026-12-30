@@ -1,0 +1,1 @@
+"<?php\nnamespace InterfacePropertyClean;\ninterface Contract {\n    public int $good { get; set; }\n    public private(set) int $asymm { get; set; }\n    public int $read { get; }\n    public function read(): int;\n}\nclass Ordinary { private int $plain; }\ntrait Other { public int $plain; }\n"

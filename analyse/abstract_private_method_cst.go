@@ -79,24 +79,27 @@ func classDeclarationIsAbstract(g *syntax.GreenNode) bool {
 // function or control-flow body. The stock declaration rule visits them,
 // including file-level declarations after return. A conservative spelling
 // prefilter leaves files without both modifiers on the zero-work path.
-func appendAbstractPrivateDeclarationIssues(filename string, res *syntax.ParseResult, issues *[]AnalysisIssue) {
+func appendNamedDeclarationIssues(filename string, res *syntax.ParseResult, issues *[]AnalysisIssue) {
 	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 {
 		return
 	}
-	if !projectionHasSpelling(res.File.Source, "abstract") || !projectionHasSpelling(res.File.Source, "private") {
+	abstractPrivate := projectionHasSpelling(res.File.Source, "abstract") && projectionHasSpelling(res.File.Source, "private")
+	duplicates := projectionHasSpelling(res.File.Source, "class") || projectionHasSpelling(res.File.Source, "interface") || projectionHasSpelling(res.File.Source, "enum")
+	if !abstractPrivate && !duplicates {
 		return
 	}
-	check := abstractPrivateDeclarationCheck{filename: filename, file: res.File, issues: issues}
+	check := namedDeclarationCheck{filename: filename, file: res.File, issues: issues, abstractPrivate: abstractPrivate, duplicates: duplicates}
 	check.walk(res.File.Green, 0, "")
 }
 
-type abstractPrivateDeclarationCheck struct {
-	filename string
-	file     *syntax.File
-	issues   *[]AnalysisIssue
+type namedDeclarationCheck struct {
+	filename                    string
+	file                        *syntax.File
+	issues                      *[]AnalysisIssue
+	abstractPrivate, duplicates bool
 }
 
-func (c abstractPrivateDeclarationCheck) walk(g *syntax.GreenNode, offset int, namespace string) {
+func (c namedDeclarationCheck) walk(g *syntax.GreenNode, offset int, namespace string) {
 	for _, child := range g.Children() {
 		if child == nil {
 			continue
@@ -106,10 +109,9 @@ func (c abstractPrivateDeclarationCheck) walk(g *syntax.GreenNode, offset int, n
 		switch child.Kind() {
 		case syntax.KindNamespaceDecl:
 			namespace = c.walkNamespace(child, start, namespace)
-		case syntax.KindClassDecl, syntax.KindInterfaceDecl:
-			owner := syntax.RedNode{File: c.file, Green: child, Offset: start}
-			appendAbstractPrivateClassMethods(c.filename, &owner, FileTypeContext{Namespace: namespace}, c.issues)
-		case syntax.KindTraitDecl, syntax.KindEnumDecl, syntax.KindAnonymousClass:
+		case syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindEnumDecl:
+			c.checkNamedMemberDeclarations(child, start, namespace)
+		case syntax.KindTraitDecl, syntax.KindAnonymousClass:
 			// Traits are excluded by the rule. Named class declarations
 			// nested inside class/trait methods are not analyzable by the
 			// pinned reference; do not manufacture extra findings.
@@ -121,7 +123,7 @@ func (c abstractPrivateDeclarationCheck) walk(g *syntax.GreenNode, offset int, n
 	}
 }
 
-func (c abstractPrivateDeclarationCheck) walkNamespace(g *syntax.GreenNode, offset int, namespace string) string {
+func (c namedDeclarationCheck) walkNamespace(g *syntax.GreenNode, offset int, namespace string) string {
 	decl := syntax.RedNode{File: c.file, Green: g, Offset: offset}
 	name := syntaxNamespaceDeclName(&decl)
 	for _, child := range g.Children() {
@@ -174,4 +176,14 @@ func appendAbstractPrivateMemberIssues(filename string, owner *syntax.RedNode, n
 
 func isAbstractPrivateMethod(member *syntax.GreenNode) bool {
 	return (member.Kind() == syntax.KindFunctionDecl || member.Kind() == syntax.KindMethodDecl) && readMethodDeclarationAccess(member).abstractPrivate()
+}
+
+func (c namedDeclarationCheck) checkNamedMemberDeclarations(g *syntax.GreenNode, start int, namespace string) {
+	owner := syntax.RedNode{File: c.file, Green: g, Offset: start}
+	if c.abstractPrivate {
+		appendAbstractPrivateClassMethods(c.filename, &owner, FileTypeContext{Namespace: namespace}, c.issues)
+	}
+	if c.duplicates {
+		appendDuplicateNamedMembers(c.filename, &owner, namespace, c.issues)
+	}
 }

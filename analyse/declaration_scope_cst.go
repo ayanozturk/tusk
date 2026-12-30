@@ -10,12 +10,15 @@ import (
 // directly reachable, simple statement paths; uncertain control flow is not
 // diagnosed. Trait consumer expansion is intentionally outside this slice.
 type declarationScopeWalker struct {
-	visit func(g *syntax.GreenNode, offset int, attribute syntaxChildRef)
+	file           *syntax.File
+	trackNamespace bool
+	visit          func(g *syntax.GreenNode, offset int, attribute syntaxChildRef, scope declarationScope)
 }
 
 type declarationScope struct {
 	reachable bool
 	inClass   bool
+	namespace string
 }
 
 func (w declarationScopeWalker) walk(g *syntax.GreenNode, offset int, attribute syntaxChildRef, scope declarationScope) {
@@ -28,22 +31,25 @@ func (w declarationScopeWalker) walk(g *syntax.GreenNode, offset int, attribute 
 		if scope.inClass {
 			return
 		}
-		w.visit(g, offset, attribute)
-		w.children(g, offset, declarationScope{reachable: true, inClass: true})
+		w.visit(g, offset, attribute, scope)
+		scope.reachable, scope.inClass = true, true
+		w.children(g, offset, scope)
 	case syntax.KindFunctionDecl, syntax.KindMethodDecl, syntax.KindPropertyHook:
-		w.visit(g, offset, attribute)
+		w.visit(g, offset, attribute, scope)
 		scope.reachable = true
 		w.children(g, offset, scope)
 	case syntax.KindAnonymousClass, syntax.KindClosureExpr, syntax.KindArrowFunctionExpr:
 		if !scope.reachable {
 			return
 		}
-		w.visit(g, offset, attribute)
+		w.visit(g, offset, attribute, scope)
 		if g.Kind() == syntax.KindAnonymousClass {
 			scope.inClass = true
 		}
 		w.children(g, offset, scope)
-	case syntax.KindFile, syntax.KindNamespaceDecl, syntax.KindStatementList:
+	case syntax.KindNamespaceDecl:
+		w.namespace(g, offset, scope)
+	case syntax.KindFile, syntax.KindStatementList:
 		w.statements(g, offset, scope)
 	default:
 		scope.reachable = scope.reachable && declarationExpressionContainer(g)
@@ -72,7 +78,11 @@ func (w declarationScopeWalker) statements(g *syntax.GreenNode, offset int, scop
 			continue
 		}
 		if !child.IsToken() && child.Kind() != syntax.KindAttributeList {
-			w.walk(child, offset, attribute, scope)
+			if child.Kind() == syntax.KindNamespaceDecl {
+				scope.namespace = w.namespace(child, offset, scope)
+			} else {
+				w.walk(child, offset, attribute, scope)
+			}
 			if declarationScopeBoundary(child) {
 				scope.reachable = false
 			}
@@ -138,4 +148,27 @@ func simpleDeclarationChildren(g *syntax.GreenNode) bool {
 		}
 	}
 	return true
+}
+
+// Semicolon namespaces affect following independent declarations; bracketed
+// namespaces replace the current name only within their body.
+func (w declarationScopeWalker) namespace(g *syntax.GreenNode, offset int, scope declarationScope) string {
+	name := scope.namespace
+	if w.trackNamespace {
+		n := syntax.RedNode{File: w.file, Green: g, Offset: offset}
+		name = syntaxNamespaceDeclName(&n)
+	}
+	for _, child := range g.Children() {
+		if child == nil {
+			continue
+		}
+		if child.Kind() == syntax.KindStatementList {
+			inner := scope
+			inner.namespace = name
+			w.walk(child, offset, syntaxChildRef{}, inner)
+			return scope.namespace
+		}
+		offset += child.Width()
+	}
+	return name
 }

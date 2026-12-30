@@ -1,0 +1,1 @@
+"<?php\n$x = new class { public function work():void {} public function WORK():void {} };\n"

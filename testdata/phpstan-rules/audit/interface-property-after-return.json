@@ -1,0 +1,1 @@
+"<?php\nnamespace InterfacePropertyLater;\nreturn;\ninterface Later { public int $plain; }\n"

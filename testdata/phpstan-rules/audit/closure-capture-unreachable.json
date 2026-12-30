@@ -1,0 +1,1 @@
+"<?php\nnamespace ClosureCaptureLater;\nfunction clean():void { return; $a = function($x) use($x):void {}; }\nfunction returned():callable { return function($x) use($x):void {}; }\n"
