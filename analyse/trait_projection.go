@@ -2,7 +2,6 @@ package analyse
 
 import (
 	"bytes"
-	"fmt"
 	"strconv"
 
 	"github.com/ayanozturk/tusk/syntax"
@@ -241,42 +240,72 @@ func projectTraitMethodContexts(decls []traitProjectionDecl, selected map[string
 			traits[key] = decl
 		}
 	}
-	var out []traitMethodContext
+	consumerCount := 0
+	for i := range decls {
+		decl := &decls[i]
+		if decl.Kind != syntax.KindTraitDecl && len(decl.Uses) != 0 && (selected == nil || selected[decl.Declaration.File]) {
+			consumerCount++
+		}
+	}
+	if consumerCount == 0 {
+		return nil, true
+	}
+	out := make([]traitMethodContext, 0, consumerCount)
+	// A path is emptied on every return, including unresolved branches.
+	// Reuse it for each root consumer instead of allocating a fresh map.
+	path := make(map[string]bool)
 	complete := true
 	for i := range decls {
 		decl := &decls[i]
 		if decl.Kind == syntax.KindTraitDecl || len(decl.Uses) == 0 || (selected != nil && !selected[decl.Declaration.File]) {
 			continue
 		}
-		slots, ok := expandTraitProjection(decl, traits, make(map[string]bool))
+		slots, ok := expandTraitProjection(decl, traits, path)
 		complete = complete && ok
 		// A source method can occupy original and aliased slots; one route
 		// is analysed once. Distinct diamond routes remain distinct.
-		seen := make(map[struct {
+		type methodRoute struct {
 			File   string
 			Offset int
 			Route  string
-		}]bool)
+		}
+		var seen map[methodRoute]bool
+		if len(slots) > 1 {
+			seen = make(map[methodRoute]bool, len(slots))
+		}
 		for _, slot := range slots {
 			if slot.Route == "" {
 				continue // own class method, not trait expansion
 			}
-			k := struct {
-				File   string
-				Offset int
-				Route  string
-			}{slot.Source.Declaration.File, slot.Source.Declaration.Start.Offset, slot.Route}
-			if seen[k] {
-				continue
+			if seen != nil {
+				k := methodRoute{slot.Source.Declaration.File, slot.Source.Declaration.Start.Offset, slot.Route}
+				if seen[k] {
+					continue
+				}
+				seen[k] = true
 			}
-			seen[k] = true
 			out = append(out, traitMethodContext{Source: slot.Source, Consumer: decl.Name, ConsumerSite: decl.Declaration, Route: slot.Route})
 		}
+	}
+	if len(out) == 0 {
+		return nil, complete
 	}
 	return out, complete
 }
 
 func expandTraitProjection(decl *traitProjectionDecl, traits map[string]*traitProjectionDecl, path map[string]bool) ([]projectedTraitSlot, bool) {
+	// Leaf declarations have no trait edges or conflict resolution. Return
+	// one exactly sized source slot slice without scratch maps.
+	if len(decl.Uses) == 0 {
+		if len(decl.Methods) == 0 {
+			return nil, true
+		}
+		slots := make([]projectedTraitSlot, len(decl.Methods))
+		for i, method := range decl.Methods {
+			slots[i] = projectedTraitSlot{Source: method, Slot: method.Name}
+		}
+		return slots, true
+	}
 	if decl.Kind == syntax.KindTraitDecl {
 		key := indexKey(decl.Name)
 		if path[key] {
@@ -291,38 +320,53 @@ func expandTraitProjection(decl *traitProjectionDecl, traits map[string]*traitPr
 		imported, ok := projectTraitUseGroup(group, traits, path)
 		complete = complete && ok
 		if ok {
-			slots = append(slots, imported...)
+			if len(slots) == 0 {
+				slots = imported // exclusively owned by this expansion
+			} else {
+				slots = append(slots, imported...)
+			}
 		}
-	}
-	own := make(map[string]bool, len(decl.Methods))
-	for _, method := range decl.Methods {
-		own[method.Name] = true
 	}
 	// Own methods replace imported names, not aliases under distinct names.
-	active := slots[:0]
-	for _, slot := range slots {
-		if !own[slot.Slot] {
-			active = append(active, slot)
+	if len(slots) != 0 && len(decl.Methods) != 0 {
+		own := make(map[string]bool, len(decl.Methods))
+		for _, method := range decl.Methods {
+			own[method.Name] = true
 		}
+		active := slots[:0]
+		for _, slot := range slots {
+			if !own[slot.Slot] {
+				active = append(active, slot)
+			}
+		}
+		slots = active
 	}
 	// Conflicting methods of different origins without an explicit winner
 	// have no proven method-body projection. Same-origin diamond paths
-	// deliberately survive.
-	origins := make(map[string]SourceLocation)
-	conflict := make(map[string]bool)
-	for _, slot := range active {
-		loc, exists := origins[slot.Slot]
-		if exists && loc != slot.Source.Declaration {
-			conflict[slot.Slot] = true
-			complete = false
-		} else if !exists {
-			origins[slot.Slot] = slot.Source.Declaration
+	// deliberately survive. A single active slot cannot conflict.
+	if len(slots) > 1 {
+		origins := make(map[string]SourceLocation)
+		var conflict map[string]bool
+		for _, slot := range slots {
+			loc, exists := origins[slot.Slot]
+			if exists && loc != slot.Source.Declaration {
+				if conflict == nil {
+					conflict = make(map[string]bool)
+				}
+				conflict[slot.Slot] = true
+				complete = false
+			} else if !exists {
+				origins[slot.Slot] = slot.Source.Declaration
+			}
 		}
-	}
-	slots = slots[:0]
-	for _, slot := range active {
-		if !conflict[slot.Slot] {
-			slots = append(slots, slot)
+		if len(conflict) != 0 {
+			active := slots[:0]
+			for _, slot := range slots {
+				if !conflict[slot.Slot] {
+					active = append(active, slot)
+				}
+			}
+			slots = active
 		}
 	}
 	for _, method := range decl.Methods {
@@ -342,12 +386,23 @@ func projectTraitUseGroup(group traitProjectionUse, traits map[string]*traitProj
 		if !ok {
 			return nil, false
 		}
-		route := fmt.Sprintf("%s:%d/%d>", group.Declaration.File, group.Declaration.Start.Offset, ordinal)
-		for _, slot := range slots {
-			slot.Through = name
-			slot.Route = route + slot.Route
-			candidates = append(candidates, slot)
+		route := traitProjectionRoute(group.Declaration, ordinal)
+		for i := range slots {
+			slots[i].Through = name
+			if slots[i].Route == "" {
+				slots[i].Route = route
+			} else {
+				slots[i].Route = route + slots[i].Route
+			}
 		}
+		if len(candidates) == 0 {
+			candidates = slots // fresh, never shared across contexts
+		} else {
+			candidates = append(candidates, slots...)
+		}
+	}
+	if len(group.Adaptations) == 0 {
+		return candidates, true
 	}
 	// Precedence filters originals. Qualified aliases can subsequently
 	// restore a losing implementation from the unfiltered candidates.
@@ -404,4 +459,17 @@ func projectTraitUseGroup(group traitProjectionUse, traits map[string]*traitProj
 		}
 	}
 	return active, true
+}
+
+// Format the identical stable route without fmt's per-component boxing and
+// string allocations. Most source paths fit the stack scratch buffer.
+func traitProjectionRoute(location SourceLocation, ordinal int) string {
+	var scratch [96]byte
+	b := append(scratch[:0], location.File...)
+	b = append(b, ':')
+	b = strconv.AppendInt(b, int64(location.Start.Offset), 10)
+	b = append(b, '/')
+	b = strconv.AppendInt(b, int64(ordinal), 10)
+	b = append(b, '>')
+	return string(b)
 }

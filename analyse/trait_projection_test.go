@@ -248,6 +248,21 @@ func TestTraitProjectionSparseMetadata(t *testing.T) {
 	}
 }
 
+func TestTraitProjectionRouteStable(t *testing.T) {
+	for _, file := range []string{"short.php", strings.Repeat("long/", 30) + "trait.php"} {
+		for _, offset := range []int{0, 123, 987654321} {
+			loc := SourceLocation{File: file}
+			loc.Start.Offset = offset
+			for _, ordinal := range []int{0, 17, 1234} {
+				want := fmt.Sprintf("%s:%d/%d>", file, offset, ordinal)
+				if got := traitProjectionRoute(loc, ordinal); got != want {
+					t.Fatalf("route got %q, want %q", got, want)
+				}
+			}
+		}
+	}
+}
+
 func BenchmarkTraitProjection(b *testing.B) {
 	b.Run("no-trait-source", func(b *testing.B) {
 		var source strings.Builder

@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **1 full / 11 partial / 1 unsupported / 317 unreviewed**
+The ledger records **1 full / 12 partial / 1 unsupported / 316 unreviewed**
 out of **330** stock classes at level 10. The full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -164,3 +164,5 @@ identifiers, including suppression after a nested return. Trait use can
 duplicate PHPStan findings per consuming class while an unused trait stays
 silent; the candidate does not yet expand traits. Other expression values
 and broader control flow remain unimplemented.
+
+`PHPStan\\Rules\\Classes\\TraitAttributeClassRule` is partial. An ordinary trait declaration with resolved built-in `Attribute` emits one `attribute.trait` finding even with repeated entries, independently of trait consumption or executable reachability. Controls include alias scope, import order, qualified and relative names, nested ordinary declarations and negative cases. PHPStan also parses invalid nested class declarations in a trait method and emits once per consuming class; Tusk omits that unimplemented consumer context. No new Tusk-specific rule is registered.

@@ -18,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
@@ -30,6 +31,51 @@ jobs:
           chmod +x "$RUNNER_TEMP/phpstan"
           "$RUNNER_TEMP/phpstan" --version
       - name: Exact source projection and reference oracle
-        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestTraitMethodProjectionAgainstStockFixtures|TestTraitProjectionUnresolvedGraphsAreConservative|TestTraitProjectionSparseMetadata|TestPHPStanTraitProjectionReference)$' -count=1
+        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestTraitMethodProjectionAgainstStockFixtures|TestTraitProjectionUnresolvedGraphsAreConservative|TestTraitProjectionSparseMetadata|TestTraitProjectionRouteStable|TestPHPStanTraitProjectionReference)$' -count=1
       - name: Focused projection benchmarks
         run: go test ./analyse -run '^$' -bench '^BenchmarkTraitProjection$' -benchmem -benchtime=300ms -count=3
+      - name: Paired graph allocation and time against verified prior
+        env:
+          GOMAXPROCS: '1'
+          GOGC: '100'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          prior=7c60785deb9ab5fbe77a8e47b355df8e88584606
+          git fetch --depth=1 origin "$prior"
+          git worktree add --detach "$RUNNER_TEMP/projection-prior" "$prior"
+          test "$(git -C "$RUNNER_TEMP/projection-prior" rev-parse HEAD)" = "$prior"
+          go test -c -o "$RUNNER_TEMP/projection-new" ./analyse
+          (cd "$RUNNER_TEMP/projection-prior" && go test -c -o "$RUNNER_TEMP/projection-old" ./analyse)
+          cpu=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          echo "Same runner, fixed CPU $cpu, default GOGC $GOGC, GOMAXPROCS $GOMAXPROCS"
+          cd "$RUNNER_TEMP"
+          mkdir -p projection-bench
+          for pair in 0 1 2 3 4 5 6; do
+            order="old new"
+            if (( pair % 2 )); then order="new old"; fi
+            for variant in $order; do
+              taskset --cpu-list "$cpu" "./projection-$variant" -test.run '^$' -test.bench '^BenchmarkTraitProjection$' -test.benchmem -test.benchtime=300ms -test.count=1 | tee "projection-bench/$pair-$variant.txt"
+            done
+          done
+          python3 - <<'PYBENCH'
+          import json, pathlib, re, statistics
+          results = {}
+          pattern = re.compile(r'BenchmarkTraitProjection/(\S+)\s+\d+\s+(\S+) ns/op\s+(\d+) B/op\s+(\d+) allocs/op')
+          for pair in range(7):
+              for variant in ("old", "new"):
+                  text = pathlib.Path(f"projection-bench/{pair}-{variant}.txt").read_text()
+                  found = pattern.findall(text)
+                  if len(found) != 3:
+                      raise SystemExit(f"missing benchmark samples: {pair}, {variant}: {found}")
+                  for name, ns, size, allocations in found:
+                      name = name.rsplit("-", 1)[0] if name.rsplit("-", 1)[-1].isdigit() and name.rsplit("-", 1)[0] in ("no-trait-source", "sparse-source-2000", "fanout-2000") else name
+                      results.setdefault(name, {"old": [], "new": []})[variant].append([float(ns), int(size), int(allocations)])
+          if len(results) != 3:
+              raise SystemExit(f"unexpected benchmark names: {list(results)}")
+          for name, samples in results.items():
+              print(name, "raw [ns/op, B/op, allocs/op]", json.dumps(samples))
+              print(name, "medians", {v: [statistics.median(row[i] for row in records) for i in range(3)] for v, records in samples.items()})
+              print(name, "paired ns change %", statistics.median((n[0]/o[0]-1)*100 for o,n in zip(samples["old"],samples["new"])))
+          PYBENCH

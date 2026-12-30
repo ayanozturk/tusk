@@ -1,0 +1,1 @@
+"<?php\n#[Attribute]\ntrait T {}\nclass C { use T; }\nclass D { use T; }\nfunction f(): void {\n   #[Attribute]\n   trait Nested {}\n}\nreturn;\n#[Attribute]\ntrait AfterReturn {}\n"

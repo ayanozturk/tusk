@@ -1,0 +1,1 @@
+"<?php\nnamespace A {\n    use Attribute as Tag;\n    #[Tag]\n    trait First {}\n}\nnamespace B {\n    #[Tag]\n    trait NotImported {}\n    #[\\Attribute]\n    trait Second {}\n    use Other\\Attribute as Attribute;\n    #[Attribute]\n    trait LocalAlias {}\n}\nnamespace {\n    #[namespace\\Attribute]\n    trait GlobalRelative {}\n}\n"

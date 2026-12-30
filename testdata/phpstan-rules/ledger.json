@@ -690,6 +690,221 @@
           ]
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Classes\\TraitAttributeClassRule",
+      "status": "partial",
+      "boundary": "Checks a trait declaration once when any resolved attribute name is the builtin Attribute class, case-insensitively. Covered plain/grouped attributes, aliases, qualified and relative names, namespace boundaries and sequential import shadowing, unused and multiply-used top-level traits, nested ordinary functions/switch/conditional declarations, and declarations after return. The reference also parses declarations nested in trait methods despite PHP lint rejecting nested class declarations: unused outer trait produces no finding, two consumers give two findings. Candidate deliberately omits these unsupported consumer contexts instead of reporting false positives.",
+      "samples": [],
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-direct.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            2,
+            4
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-names.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            5,
+            7
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-contexts.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            2,
+            7,
+            11
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-conditions.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            2,
+            3
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-groups.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            2,
+            6,
+            8
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-bracketed.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            4,
+            10,
+            17
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-order.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            6
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-switch.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            4
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-unbracketed.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            4,
+            9
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-aliases.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            4,
+            9
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-clean-simple.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-clean.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-nested-unused-trait.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/trait-attribute-nested-used-trait.json",
+          "levels": [
+            0,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Trait cannot be an Attribute class.",
+          "identifier": "attribute.trait",
+          "lines": [
+            4,
+            4
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [
