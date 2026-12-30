@@ -25,58 +25,78 @@ func appendClassModelOnNodeWithConstantCoverage(filename string, node ast.Node, 
 	}
 	switch n := node.(type) {
 	case *ast.ClassNode:
-		className := ft.resolveClassLike(n.Name)
-		if n.Modifiers.HasName("final") && n.Modifiers.HasName("abstract") {
-			*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s cannot be both final and abstract.", className)))
-		}
-		if n.Extends != "" {
-			parentName := ft.resolveClassLike(n.Extends)
-			if parent, ok := resolveClassView(ctx.Resolver, parentName); !ok {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s extends unknown class %s.", className, parentName)))
-			} else if parent.Kind != "class" {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s extends %s %s.", className, parent.Kind, parent.Name)))
-			} else {
-				if parent.Final {
-					*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s extends final class %s.", className, parent.Name)))
-				}
-				classReadonly := n.Modifiers.HasName("readonly")
-				if classReadonly && !parent.Readonly {
-					*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Readonly class %s cannot extend non-readonly class %s.", className, parent.Name)))
-				}
-				if !classReadonly && parent.Readonly {
-					*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Non-readonly class %s cannot extend readonly class %s.", className, parent.Name)))
-				}
-			}
-		}
-		for _, implemented := range n.Implements {
-			ifaceName := ft.resolveClassLike(implemented)
-			if iface, ok := resolveClassView(ctx.Resolver, ifaceName); !ok {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s implements unknown interface %s.", className, ifaceName)))
-			} else if iface.Kind != "interface" {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s implements %s %s.", className, iface.Kind, iface.Name)))
-			}
-		}
-		checkClassMethodLegality(filename, className, n, ctx, issues)
-		checkConsistentConstructorLegality(filename, className, n, ctx, issues)
-		checkClassConstantLegality(filename, className, n, ctx, directClassConstants, issues)
-		checkReadonlyClassProperties(filename, className, n, ctx, issues)
-		checkReadonlyPropertyInitialization(filename, className, n, issues)
+		appendClassDeclarationIssues(filename, n, ft, ctx, directClassConstants, issues)
 	case *ast.InterfaceNode:
 		interfaceName := ft.resolveClassLike(n.Name)
 		appendInterfaceParentIssues(filename, interfaceName, n, ft, ctx, issues)
 		checkInterfaceMemberLegality(filename, interfaceName, n, issues)
 	case *ast.TraitUseNode:
-		for _, trait := range n.Traits {
-			traitName := ft.resolveClassLike(trait)
-			if resolved, ok := resolveClassView(ctx.Resolver, traitName); !ok {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Trait %s not found.", traitName)))
-			} else if resolved.Kind != "trait" {
-				*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("%s %s used as trait.", titleKind(resolved.Kind), resolved.Name)))
-			}
-		}
+		appendTraitUseIssues(filename, n, ft, ctx, issues)
 	case *ast.EnumNode:
 		enumName := ft.resolveClassLike(n.Name)
 		checkEnumLegality(filename, enumName, n, issues)
+	}
+}
+
+func appendClassDeclarationIssues(filename string, n *ast.ClassNode, ft FileTypeContext, ctx *AnalysisContext, directClassConstants bool, issues *[]AnalysisIssue) {
+	className := ft.resolveClassLike(n.Name)
+	if n.Modifiers.HasName("final") && n.Modifiers.HasName("abstract") {
+		*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s cannot be both final and abstract.", className)))
+	}
+	appendClassParentIssues(filename, className, n, ft, ctx, issues)
+	appendClassImplementsIssues(filename, className, n, ft, ctx, issues)
+	checkClassMethodLegality(filename, className, n, ctx, issues)
+	checkConsistentConstructorLegality(filename, className, n, ctx, issues)
+	checkClassConstantLegality(filename, className, n, ctx, directClassConstants, issues)
+	checkReadonlyClassProperties(filename, className, n, ctx, issues)
+	checkReadonlyPropertyInitialization(filename, className, n, issues)
+}
+
+func appendClassParentIssues(filename, className string, n *ast.ClassNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	if n.Extends == "" {
+		return
+	}
+	parentName := ft.resolveClassLike(n.Extends)
+	parent, ok := resolveClassView(ctx.Resolver, parentName)
+	if !ok {
+		*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s extends unknown class %s.", className, parentName)))
+		return
+	}
+	if parent.Kind != "class" {
+		*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s extends %s %s.", className, parent.Kind, parent.Name)))
+		return
+	}
+	if parent.Final {
+		*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s extends final class %s.", className, parent.Name)))
+	}
+	classReadonly := n.Modifiers.HasName("readonly")
+	if classReadonly && !parent.Readonly {
+		*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Readonly class %s cannot extend non-readonly class %s.", className, parent.Name)))
+	}
+	if !classReadonly && parent.Readonly {
+		*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Non-readonly class %s cannot extend readonly class %s.", className, parent.Name)))
+	}
+}
+
+func appendClassImplementsIssues(filename, className string, n *ast.ClassNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	for _, implemented := range n.Implements {
+		ifaceName := ft.resolveClassLike(implemented)
+		if iface, ok := resolveClassView(ctx.Resolver, ifaceName); !ok {
+			*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s implements unknown interface %s.", className, ifaceName)))
+		} else if iface.Kind != "interface" {
+			*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Class %s implements %s %s.", className, iface.Kind, iface.Name)))
+		}
+	}
+}
+
+func appendTraitUseIssues(filename string, n *ast.TraitUseNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	for _, trait := range n.Traits {
+		traitName := ft.resolveClassLike(trait)
+		if resolved, ok := resolveClassView(ctx.Resolver, traitName); !ok {
+			*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("Trait %s not found.", traitName)))
+		} else if resolved.Kind != "trait" {
+			*issues = append(*issues, issueSpan(filename, n, level0ClassModelCode, fmt.Sprintf("%s %s used as trait.", titleKind(resolved.Kind), resolved.Name)))
+		}
 	}
 }
 

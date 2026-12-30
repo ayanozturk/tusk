@@ -40,27 +40,12 @@ func TestReservedClassConstantNameReference(t *testing.T) {
 func BenchmarkReservedClassConstantNameClean(b *testing.B) {
 	src := []byte("<?php class Holder { const First = 0, " + strings.Repeat("Other = ['word' => self::class], ", 64) + "Last = 1; }")
 	parsed := syntax.Parse(src)
-	var decl *syntax.RedNode
-	syntax.Walk(parsed.File.Root, func(n *syntax.RedNode) bool {
-		if n.Kind() == syntax.KindClassConstDecl {
-			decl = &syntax.RedNode{File: n.File, Green: n.Green, Offset: n.Offset}
-			return false
-		}
-		return true
-	})
-	if decl == nil || len(parsed.Diagnostics) != 0 {
-		b.Fatalf("bad fixture: %v", parsed.Diagnostics)
-	}
+	decl := benchmarkDeclarationNode(b, parsed, syntax.KindClassConstDecl)
 	b.Run("Lower", func(b *testing.B) {
 		b.ReportAllocs()
 		var issues []AnalysisIssue
 		for b.Loop() {
-			for _, c := range syntax.LowerClassConstDeclNode(decl, parsed.File) {
-				constant, ok := c.(*ast.ConstantNode)
-				if ok && strings.EqualFold(constant.Name, "class") {
-					issues = append(issues, issueSpan("bench.php", constant, level0ClassModelCode, reservedClassConstantMessage))
-				}
-			}
+			appendLoweredReservedConstantIssues(decl, parsed.File, &issues)
 		}
 		if len(issues) != 0 {
 			b.Fatal(issues)
@@ -76,6 +61,31 @@ func BenchmarkReservedClassConstantNameClean(b *testing.B) {
 			b.Fatal(issues)
 		}
 	})
+}
+
+func benchmarkDeclarationNode(b *testing.B, parsed *syntax.ParseResult, kind syntax.Kind) *syntax.RedNode {
+	b.Helper()
+	var decl *syntax.RedNode
+	syntax.Walk(parsed.File.Root, func(n *syntax.RedNode) bool {
+		if n.Kind() == kind {
+			decl = &syntax.RedNode{File: n.File, Green: n.Green, Offset: n.Offset}
+			return false
+		}
+		return true
+	})
+	if decl == nil || len(parsed.Diagnostics) != 0 {
+		b.Fatalf("bad fixture: %v", parsed.Diagnostics)
+	}
+	return decl
+}
+
+func appendLoweredReservedConstantIssues(decl *syntax.RedNode, file *syntax.File, issues *[]AnalysisIssue) {
+	for _, c := range syntax.LowerClassConstDeclNode(decl, file) {
+		constant, ok := c.(*ast.ConstantNode)
+		if ok && strings.EqualFold(constant.Name, "class") {
+			*issues = append(*issues, issueSpan("bench.php", constant, level0ClassModelCode, reservedClassConstantMessage))
+		}
+	}
 }
 
 var finalPrivateDeclarationCases = []declarationCase{
@@ -105,53 +115,15 @@ func TestFinalPrivateClassConstantReference(t *testing.T) {
 }
 
 func BenchmarkFinalPrivateClassConstantClean(b *testing.B) {
-	var source strings.Builder
-	source.WriteString("<?php class Bench {\n")
-	for i := 0; i < 60; i++ {
-		fmt.Fprintf(&source, "final protected const int C%d = 1 + 2; private const int D%d = 3;\n", i, i)
-	}
-	source.WriteString("}")
-	parsed := syntax.Parse([]byte(source.String()))
-	var decl *syntax.RedNode
-	syntax.Walk(parsed.File.Root, func(n *syntax.RedNode) bool {
-		if n.Kind() == syntax.KindClassDecl {
-			decl = &syntax.RedNode{File: n.File, Green: n.Green, Offset: n.Offset}
-			return false
-		}
-		return true
-	})
-	if decl == nil || len(parsed.Diagnostics) != 0 {
-		b.Fatal(parsed.Diagnostics)
-	}
-	class := syntax.LowerClassLikeContextNode(decl, parsed.File)
-	ctx := &AnalysisContext{Resolver: BuildProjectIndex(map[string][]ast.Node{"bench.php": {class}})}
-	groups := make([]syntax.RedNode, 0, len(class.Constants))
-	syntax.Walk(decl, func(n *syntax.RedNode) bool {
-		if n.Kind() == syntax.KindClassConstDecl {
-			groups = append(groups, syntax.RedNode{File: n.File, Green: n.Green, Offset: n.Offset})
-			return false
-		}
-		return true
-	})
+	decl, class, groups, ctx := benchmarkFinalPrivateConstantFixture(b)
 	b.Run("Before", func(b *testing.B) {
 		b.ReportAllocs()
 		var issues []AnalysisIssue
 		for b.Loop() {
-			// Here lowering/group discovery is deliberately not timed:
-			// they were already available in the analysis pipeline.
 			for i := range groups {
 				appendClassConstantNames("bench.php", &groups[i], syntaxChildRef{}, false, "", &issues)
 			}
-			for _, c := range class.Constants {
-				if item, ok := c.(*ast.ConstantNode); ok {
-					if hasModifier(item.Modifiers, "final") && item.Modifiers.Visibility() == "private" {
-						issues = append(issues, issueSpan("bench.php", item, level0ClassModelCode, finalPrivateConstantMessage("Bench", item.Name)))
-					}
-					if _, ok := finalConstantInAncestors(ctx.Resolver, "Bench", item.Name); ok {
-						b.Fatal("unexpected ancestor")
-					}
-				}
-			}
+			appendBaselineFinalPrivateConstantIssues(b, class, ctx, &issues)
 		}
 		if len(issues) != 0 {
 			b.Fatal(issues)
@@ -168,4 +140,44 @@ func BenchmarkFinalPrivateClassConstantClean(b *testing.B) {
 			b.Fatal(issues)
 		}
 	})
+}
+
+func benchmarkFinalPrivateConstantFixture(b *testing.B) (*syntax.RedNode, *ast.ClassNode, []syntax.RedNode, *AnalysisContext) {
+	b.Helper()
+	var source strings.Builder
+	source.WriteString("<?php class Bench {\n")
+	for i := 0; i < 60; i++ {
+		fmt.Fprintf(&source, "final protected const int C%d = 1 + 2; private const int D%d = 3;\n", i, i)
+	}
+	source.WriteString("}")
+	parsed := syntax.Parse([]byte(source.String()))
+	decl := benchmarkDeclarationNode(b, parsed, syntax.KindClassDecl)
+	class := syntax.LowerClassLikeContextNode(decl, parsed.File)
+	ctx := &AnalysisContext{Resolver: BuildProjectIndex(map[string][]ast.Node{"bench.php": {class}})}
+	groups := make([]syntax.RedNode, 0, len(class.Constants))
+	syntax.Walk(decl, func(n *syntax.RedNode) bool {
+		if n.Kind() == syntax.KindClassConstDecl {
+			groups = append(groups, syntax.RedNode{File: n.File, Green: n.Green, Offset: n.Offset})
+			return false
+		}
+		return true
+	})
+	return decl, class, groups, ctx
+}
+
+// Lowering/group discovery is deliberately not timed: they were already
+// available in the analysis pipeline before the root-class optimisation.
+func appendBaselineFinalPrivateConstantIssues(b *testing.B, class *ast.ClassNode, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	for _, c := range class.Constants {
+		item, ok := c.(*ast.ConstantNode)
+		if !ok {
+			continue
+		}
+		if hasModifier(item.Modifiers, "final") && item.Modifiers.Visibility() == "private" {
+			*issues = append(*issues, issueSpan("bench.php", item, level0ClassModelCode, finalPrivateConstantMessage("Bench", item.Name)))
+		}
+		if _, ok := finalConstantInAncestors(ctx.Resolver, "Bench", item.Name); ok {
+			b.Fatal("unexpected ancestor")
+		}
+	}
 }

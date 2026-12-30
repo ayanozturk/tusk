@@ -10,29 +10,27 @@ import (
 // don't need AST signatures for this class-model check. Type-reference checks
 // still lower the signatures independently through their existing memo path.
 func appendInterfaceClassModelFromCST(filename string, n *syntax.RedNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
-	var name, members syntaxChildRef
-	off := n.Offset
-	for _, g := range n.Green.Children() {
-		if g == nil {
-			continue
-		}
-		switch {
-		case syntax.IsNameKind(g.Kind()) && name.green == nil:
-			name = syntaxChildRef{green: g, offset: off}
-		case g.Kind() == syntax.KindMemberList:
-			members = syntaxChildRef{green: g, offset: off}
-		case g.Kind() == syntax.KindExtendsClause:
-			// The pre-existing inheritance check also needs the exact
-			// AST header span. Preserve it for interfaces with parents.
-			if decl := syntax.LowerInterfaceDeclNode(n, n.File); decl != nil {
-				appendInterfaceParentIssues(filename, ft.resolveClassLike(decl.Name), decl, ft, ctx, issues)
-			}
-		}
-		off += g.Width()
-	}
+	name, members := classLikeNameAndMembers(n)
+	appendInterfaceCSTParentIssues(filename, n, ft, ctx, issues)
 	if name.green == nil || members.green == nil {
 		return
 	}
+	appendInterfaceCSTMemberIssues(filename, n, name, members, ft, issues)
+}
+
+func appendInterfaceCSTParentIssues(filename string, n *syntax.RedNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+	for _, child := range n.Green.Children() {
+		if child == nil || child.Kind() != syntax.KindExtendsClause {
+			continue
+		}
+		// The existing inheritance check needs the AST header span.
+		if decl := syntax.LowerInterfaceDeclNode(n, n.File); decl != nil {
+			appendInterfaceParentIssues(filename, ft.resolveClassLike(decl.Name), decl, ft, ctx, issues)
+		}
+	}
+}
+
+func appendInterfaceCSTMemberIssues(filename string, n *syntax.RedNode, name, members syntaxChildRef, ft FileTypeContext, issues *[]AnalysisIssue) {
 	owner := ""
 	var attribute syntaxChildRef
 	offset := members.offset
@@ -40,39 +38,34 @@ func appendInterfaceClassModelFromCST(filename string, n *syntax.RedNode, ft Fil
 		if member == nil {
 			continue
 		}
-		start := offset
-		offset += member.Width()
-		switch member.Kind() {
-		case syntax.KindAttributeList:
-			if attribute.green == nil {
-				attribute = syntaxChildRef{green: member, offset: start}
+		if isInterfaceVisibilityMember(member.Kind()) && hasNonPublicDeclarationVisibility(member) {
+			if owner == "" {
+				owner = constantOwnerDisplayName(n, name, ft)
 			}
-			continue
-		case syntax.KindFunctionDecl, syntax.KindMethodDecl, syntax.KindClassConstDecl:
-			if hasNonPublicDeclarationVisibility(member) {
-				if owner == "" {
-					id := syntax.RedNode{File: n.File, Green: name.green, Offset: name.offset}
-					owner = ft.resolveClassLike(syntax.NameText(&id))
-				}
-				decl := syntax.RedNode{File: n.File, Green: member, Offset: start}
-				if member.Kind() == syntax.KindClassConstDecl {
-					for _, c := range syntax.LowerClassConstDeclNode(&decl, n.File) {
-						if constant, ok := c.(*ast.ConstantNode); ok {
-							appendInterfaceConstantVisibility(filename, owner, constant, issues)
-						}
-					}
-				} else if method := interfaceMethodName(&decl); method != "" {
-					finding := issueSpanRed(filename, &decl, level0ClassModelCode, interfaceMethodVisibilityMessage(owner, method))
-					if attribute.green != nil {
-						head := syntax.RedNode{File: n.File, Green: attribute.green, Offset: attribute.offset}
-						pos := head.Pos()
-						finding.Line, finding.Column = pos.Line, pos.Column
-					}
-					*issues = append(*issues, finding)
-				}
+			decl := syntax.RedNode{File: n.File, Green: member, Offset: offset}
+			appendInterfaceCSTMemberIssue(filename, owner, &decl, attribute, issues)
+		}
+		attribute = nextDeclarationAttribute(attribute, member, offset)
+		offset += member.Width()
+	}
+}
+
+func isInterfaceVisibilityMember(kind syntax.Kind) bool {
+	return kind == syntax.KindFunctionDecl || kind == syntax.KindMethodDecl || kind == syntax.KindClassConstDecl
+}
+
+func appendInterfaceCSTMemberIssue(filename, owner string, decl *syntax.RedNode, attribute syntaxChildRef, issues *[]AnalysisIssue) {
+	if decl.Kind() == syntax.KindClassConstDecl {
+		for _, item := range syntax.LowerClassConstDeclNode(decl, decl.File) {
+			if constant, ok := item.(*ast.ConstantNode); ok {
+				appendInterfaceConstantVisibility(filename, owner, constant, issues)
 			}
 		}
-		attribute = syntaxChildRef{}
+		return
+	}
+	if method := interfaceMethodName(decl); method != "" {
+		finding := declarationIssueSpan(filename, decl, attribute, interfaceMethodVisibilityMessage(owner, method))
+		*issues = append(*issues, finding)
 	}
 }
 
@@ -85,26 +78,28 @@ func hasNonPublicDeclarationVisibility(g *syntax.GreenNode) bool {
 			return false
 		}
 		modifiers := child.Children()
-		for i := 0; i < len(modifiers); i++ {
-			modifier := modifiers[i]
-			if modifier == nil {
-				continue
-			}
-			kind := modifier.TokenType()
-			if kind != token.T_PRIVATE && kind != token.T_PROTECTED && kind != token.T_PUBLIC {
-				continue
-			}
-			// Read visibility is distinct from the asymmetric setter
-			// modifier, even in recovered declarations.
-			if i+3 < len(modifiers) && modifiers[i+1].TokenType() == token.T_LPAREN && modifiers[i+3].TokenType() == token.T_RPAREN {
-				if t, ok := modifiers[i+2].Token(); ok && t.Literal == "set" {
-					i += 3
-					continue
-				}
-			}
-			return kind != token.T_PUBLIC
+		// Single visibility tokens dominate ordinary public signatures.
+		if len(modifiers) == 1 && modifiers[0] != nil {
+			kind := modifiers[0].TokenType()
+			return kind == token.T_PRIVATE || kind == token.T_PROTECTED
 		}
+		return hasNonPublicReadVisibility(modifiers)
+	}
+	return false
+}
 
+func hasNonPublicReadVisibility(modifiers []*syntax.GreenNode) bool {
+	for i := 0; i < len(modifiers); i++ {
+		modifier := modifiers[i]
+		if modifier == nil || !isVisibilityModifier(modifier.TokenType()) {
+			continue
+		}
+		// Read visibility is distinct from an asymmetric setter modifier.
+		if len(modifiers) > 3 && isSetterVisibility(modifiers, i) {
+			i += 3
+			continue
+		}
+		return modifier.TokenType() != token.T_PUBLIC
 	}
 	return false
 }

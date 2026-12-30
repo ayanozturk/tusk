@@ -58,32 +58,58 @@ func testDeclarationEngine(t *testing.T, cases []declarationCase, match func(Ana
 	t.Helper()
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			source := declarationFixture(t, tc.name)
-			nodes, parsed := syntax.ParseCompactForAnalysis([]byte(source))
-			if len(parsed.Diagnostics) != 0 || syntax.Print(parsed.File.Root) != source {
-				t.Fatalf("parse or lossless identity failed: %v", parsed.Diagnostics)
-			}
-			filename := tc.name + ".php"
-			for level := 0; level <= 10; level++ {
-				ctx := &AnalysisContext{Content: []byte(source), Parsed: parsed, AnalysisLevel: &level}
-				var got []declarationFinding
-				for _, issue := range RunAnalysisRulesWithContext(filename, nodes, ctx) {
-					if match(issue) {
-						if issue.Filename != filename || issue.Column < 1 || issue.EndLine < issue.Line {
-							t.Errorf("bad physical diagnostic span: %+v", issue)
-						}
-						got = append(got, declarationFinding{Line: issue.Line, Message: issue.Message})
-					}
-				}
-				equalDeclarationFindings(t, level, got, tc.want)
-			}
+			testDeclarationEngineCase(t, tc, match)
 		})
 	}
+}
+
+func testDeclarationEngineCase(t *testing.T, tc declarationCase, match func(AnalysisIssue) bool) {
+	t.Helper()
+	source := declarationFixture(t, tc.name)
+	nodes, parsed := syntax.ParseCompactForAnalysis([]byte(source))
+	if len(parsed.Diagnostics) != 0 || syntax.Print(parsed.File.Root) != source {
+		t.Fatalf("parse or lossless identity failed: %v", parsed.Diagnostics)
+	}
+	filename := tc.name + ".php"
+	for level := 0; level <= 10; level++ {
+		ctx := &AnalysisContext{Content: []byte(source), Parsed: parsed, AnalysisLevel: &level}
+		issues := RunAnalysisRulesWithContext(filename, nodes, ctx)
+		got := declarationEngineFindings(t, filename, issues, match)
+		equalDeclarationFindings(t, level, got, tc.want)
+	}
+}
+
+func declarationEngineFindings(t *testing.T, filename string, issues []AnalysisIssue, match func(AnalysisIssue) bool) []declarationFinding {
+	t.Helper()
+	var got []declarationFinding
+	for _, issue := range issues {
+		if !match(issue) {
+			continue
+		}
+		if issue.Filename != filename || issue.Column < 1 || issue.EndLine < issue.Line {
+			t.Errorf("bad physical diagnostic span: %+v", issue)
+		}
+		got = append(got, declarationFinding{Line: issue.Line, Message: issue.Message})
+	}
+	return got
 }
 
 // The external oracle remains opt-in for local Go runs and uses the stock
 // pinned registry with only the audited identifier selected from its output.
 func testDeclarationReference(t *testing.T, identifier string, cases []declarationCase) {
+	t.Helper()
+	binary := declarationReferenceBinary(t)
+	config, paths := prepareDeclarationReference(t, cases)
+	for level := 0; level <= 10; level++ {
+		report := runDeclarationReference(t, binary, config, paths, level)
+		for i, tc := range cases {
+			got := declarationReferenceFindings(t, report, paths[i], identifier, level, tc.name)
+			equalDeclarationFindings(t, level, got, tc.want)
+		}
+	}
+}
+
+func declarationReferenceBinary(t *testing.T) string {
 	t.Helper()
 	binary := os.Getenv("TUSK_PHPSTAN_BIN")
 	if binary == "" {
@@ -93,6 +119,11 @@ func testDeclarationReference(t *testing.T, identifier string, cases []declarati
 	if err != nil || strings.TrimSpace(string(version)) != "PHPStan - PHP Static Analysis Tool 2.4.1" {
 		t.Fatalf("unexpected reference version %q: %v", version, err)
 	}
+	return binary
+}
+
+func prepareDeclarationReference(t *testing.T, cases []declarationCase) (string, []string) {
+	t.Helper()
 	root := t.TempDir()
 	config := filepath.Join(root, "reference.neon")
 	if err := os.WriteFile(config, []byte("parameters:\n  phpVersion: 80500\n  tmpDir: "+filepath.Join(root, "cache")+"\n  parallel:\n    maximumNumberOfProcesses: 1\n"), 0600); err != nil {
@@ -106,47 +137,57 @@ func testDeclarationReference(t *testing.T, identifier string, cases []declarati
 		}
 		paths = append(paths, path)
 	}
-	for level := 0; level <= 10; level++ {
-		args := append([]string{"analyse", "--no-progress", "--no-ansi", "--error-format=json", "--configuration=" + config, fmt.Sprintf("--level=%d", level)}, paths...)
-		out, err := exec.Command(binary, args...).Output()
-		var status *exec.ExitError
-		if err != nil && (!errors.As(err, &status) || status.ExitCode() != 1) {
-			t.Fatalf("level %d: reference failed: %v: %s", level, err, out)
-		}
-		var report struct {
-			Errors []string
-			Files  map[string]struct {
-				Messages []struct {
-					Identifier string
-					declarationFinding
-				}
-			}
-		}
-		if err := json.Unmarshal(out, &report); err != nil || len(report.Errors) != 0 {
-			t.Fatalf("level %d: invalid reference report: %v, %v", level, err, report.Errors)
-		}
-		for i, tc := range cases {
-			var got []declarationFinding
-			for file, group := range report.Files {
-				// The JSON formatter qualifies a physical trait file by
-				// each consuming class. Preserve the number of reports
-				// while matching their physical source file.
-				contextual := strings.HasPrefix(file, paths[i]+" (in context of class ") && strings.HasSuffix(file, ")")
-				if file != paths[i] && !contextual {
-					continue
-				}
-				for _, f := range group.Messages {
-					if f.Identifier == "phpstan.parse" {
-						t.Fatalf("level %d %s: reference parse issue %+v", level, tc.name, f)
-					}
-					if f.Identifier == identifier {
-						got = append(got, f.declarationFinding)
-					}
-				}
-			}
-			equalDeclarationFindings(t, level, got, tc.want)
+	return config, paths
+}
+
+type declarationReferenceReport struct {
+	Errors []string
+	Files  map[string]struct {
+		Messages []struct {
+			Identifier string
+			declarationFinding
 		}
 	}
+}
+
+func runDeclarationReference(t *testing.T, binary, config string, paths []string, level int) declarationReferenceReport {
+	t.Helper()
+	args := append([]string{"analyse", "--no-progress", "--no-ansi", "--error-format=json", "--configuration=" + config, fmt.Sprintf("--level=%d", level)}, paths...)
+	out, err := exec.Command(binary, args...).Output()
+	var status *exec.ExitError
+	if err != nil && (!errors.As(err, &status) || status.ExitCode() != 1) {
+		t.Fatalf("level %d: reference failed: %v: %s", level, err, out)
+	}
+	var report declarationReferenceReport
+	if err := json.Unmarshal(out, &report); err != nil || len(report.Errors) != 0 {
+		t.Fatalf("level %d: invalid reference report: %v, %v", level, err, report.Errors)
+	}
+	return report
+}
+
+func declarationReferenceFindings(t *testing.T, report declarationReferenceReport, path, identifier string, level int, name string) []declarationFinding {
+	t.Helper()
+	var got []declarationFinding
+	for file, group := range report.Files {
+		// The JSON formatter qualifies a physical trait file by each
+		// consuming class. Match the physical file without deduplicating.
+		if !isDeclarationReferenceFile(file, path) {
+			continue
+		}
+		for _, finding := range group.Messages {
+			if finding.Identifier == "phpstan.parse" {
+				t.Fatalf("level %d %s: reference parse issue %+v", level, name, finding)
+			}
+			if finding.Identifier == identifier {
+				got = append(got, finding.declarationFinding)
+			}
+		}
+	}
+	return got
+}
+
+func isDeclarationReferenceFile(file, path string) bool {
+	return file == path || (strings.HasPrefix(file, path+" (in context of class ") && strings.HasSuffix(file, ")"))
 }
 
 var interfaceMethodVisibilityCases = []declarationCase{

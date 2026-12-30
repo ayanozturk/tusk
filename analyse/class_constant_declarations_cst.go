@@ -16,43 +16,61 @@ func finalPrivateConstantMessage(owner, name string) string {
 // are not visited here: a finding inside a trait belongs to its actual
 // consuming contexts, not an unconditional finding at the standalone trait.
 func appendClassConstantDeclarationIssues(filename string, owner *syntax.RedNode, ft FileTypeContext, issues *[]AnalysisIssue) {
+	name, members := classLikeNameAndMembers(owner)
+	if members.green == nil {
+		return
+	}
+	appendClassConstantMemberIssues(filename, owner, name, members, ft, issues)
+}
+
+func classLikeNameAndMembers(owner *syntax.RedNode) (name, members syntaxChildRef) {
 	offset := owner.Offset
-	var ownerName syntaxChildRef
-	displayName := ""
 	for _, child := range owner.Green.Children() {
 		if child == nil {
 			continue
 		}
-		if syntax.IsNameKind(child.Kind()) && ownerName.green == nil {
-			ownerName = syntaxChildRef{green: child, offset: offset}
+		if syntax.IsNameKind(child.Kind()) && name.green == nil {
+			name = syntaxChildRef{green: child, offset: offset}
 		}
 		if child.Kind() == syntax.KindMemberList {
-			var attribute syntaxChildRef
-			for _, member := range child.Children() {
-				if member == nil {
-					continue
-				}
-				if member.Kind() == syntax.KindClassConstDecl {
-					decl := syntax.RedNode{File: owner.File, Green: member, Offset: offset}
-					finalPrivate := owner.Kind() != syntax.KindAnonymousClass && classConstantIsFinalPrivate(member)
-					if finalPrivate && displayName == "" {
-						displayName = constantOwnerDisplayName(owner, ownerName, ft)
-					}
-					appendClassConstantNames(filename, &decl, attribute, finalPrivate, displayName, issues)
-				}
-				if member.Kind() == syntax.KindAttributeList {
-					if attribute.green == nil {
-						attribute = syntaxChildRef{green: member, offset: offset}
-					}
-				} else {
-					attribute = syntaxChildRef{}
-				}
-				offset += member.Width()
-			}
-			return
+			return name, syntaxChildRef{green: child, offset: offset}
 		}
 		offset += child.Width()
 	}
+	return name, members
+}
+
+func appendClassConstantMemberIssues(filename string, owner *syntax.RedNode, name, members syntaxChildRef, ft FileTypeContext, issues *[]AnalysisIssue) {
+	var attribute syntaxChildRef
+	displayName := ""
+	offset := members.offset
+	for _, member := range members.green.Children() {
+		if member == nil {
+			continue
+		}
+		if member.Kind() == syntax.KindClassConstDecl {
+			decl := syntax.RedNode{File: owner.File, Green: member, Offset: offset}
+			finalPrivate := owner.Kind() != syntax.KindAnonymousClass && classConstantIsFinalPrivate(member)
+			if finalPrivate && displayName == "" {
+				displayName = constantOwnerDisplayName(owner, name, ft)
+			}
+			appendClassConstantNames(filename, &decl, attribute, finalPrivate, displayName, issues)
+		}
+		attribute = nextDeclarationAttribute(attribute, member, offset)
+		offset += member.Width()
+	}
+}
+
+// Attributes are siblings of the declaration; retain the first contiguous
+// group until a non-attribute member consumes it.
+func nextDeclarationAttribute(attribute syntaxChildRef, member *syntax.GreenNode, offset int) syntaxChildRef {
+	if member.Kind() != syntax.KindAttributeList {
+		return syntaxChildRef{}
+	}
+	if attribute.green == nil {
+		return syntaxChildRef{green: member, offset: offset}
+	}
+	return attribute
 }
 
 func constantOwnerDisplayName(owner *syntax.RedNode, name syntaxChildRef, ft FileTypeContext) string {
@@ -74,16 +92,13 @@ func classConstantIsFinalPrivate(decl *syntax.GreenNode) bool {
 	var visibility token.TokenType
 	mods := kids[0].Children()
 	for i := 0; i < len(mods); i++ {
-		kind := mods[i].TokenType()
-		switch kind {
+		switch kind := mods[i].TokenType(); kind {
 		case token.T_FINAL:
 			final = true
 		case token.T_PRIVATE, token.T_PROTECTED, token.T_PUBLIC:
-			if i+3 < len(mods) && mods[i+1].TokenType() == token.T_LPAREN && mods[i+3].TokenType() == token.T_RPAREN {
-				if part, ok := mods[i+2].Token(); ok && part.Literal == "set" {
-					i += 3
-					continue
-				}
+			if len(mods) > 3 && isSetterVisibility(mods, i) {
+				i += 3
+				continue
 			}
 			if visibility == 0 {
 				visibility = kind
@@ -93,39 +108,61 @@ func classConstantIsFinalPrivate(decl *syntax.GreenNode) bool {
 	return final && visibility == token.T_PRIVATE
 }
 
+func isVisibilityModifier(kind token.TokenType) bool {
+	return kind == token.T_PRIVATE || kind == token.T_PROTECTED || kind == token.T_PUBLIC
+}
+
+func isSetterVisibility(mods []*syntax.GreenNode, i int) bool {
+	if i+3 >= len(mods) || mods[i+1].TokenType() != token.T_LPAREN || mods[i+3].TokenType() != token.T_RPAREN {
+		return false
+	}
+	part, ok := mods[i+2].Token()
+	return ok && part.Literal == "set"
+}
+
 func appendClassConstantNames(filename string, decl *syntax.RedNode, attribute syntaxChildRef, finalPrivate bool, owner string, issues *[]AnalysisIssue) {
 	offset := decl.Offset
 	children := decl.Green.Children()
+	reportFinalPrivate := finalPrivate && owner != ""
 	var declarationSpan AnalysisIssue
-	if finalPrivate && owner != "" {
-		declarationSpan = issueSpanRed(filename, decl, level0ClassModelCode, "")
-		if attribute.green != nil {
-			head := syntax.RedNode{File: decl.File, Green: attribute.green, Offset: attribute.offset}
-			pos := head.Pos()
-			declarationSpan.Line, declarationSpan.Column = pos.Line, pos.Column
-		}
+	if reportFinalPrivate {
+		declarationSpan = declarationIssueSpan(filename, decl, attribute, "")
 	}
 	for i, child := range children {
 		if child == nil {
 			continue
 		}
-		if child.Kind() == syntax.KindUnqualifiedName && i+1 < len(children) &&
-			children[i+1].TokenType() == token.T_ASSIGN {
+		if child.Kind() == syntax.KindUnqualifiedName && i+1 < len(children) && children[i+1].TokenType() == token.T_ASSIGN {
 			parts := child.Children()
-			// The lexer keeps the original spelling but gives every case
-			// variant the same keyword kind. No decoding or allocation is
-			// required for ordinary names or values.
-			if len(parts) == 1 && parts[0].TokenType() == token.T_CLASS {
-				name := syntax.RedNode{File: decl.File, Green: child, Offset: offset}
-				*issues = append(*issues, issueSpanRed(filename, &name, level0ClassModelCode, reservedClassConstantMessage))
-			}
-			if finalPrivate && owner != "" {
-				name := syntax.RedNode{File: decl.File, Green: child, Offset: offset}
-				finding := declarationSpan
-				finding.Message = finalPrivateConstantMessage(owner, syntax.NameText(&name))
-				*issues = append(*issues, finding)
+			reserved := len(parts) == 1 && parts[0].TokenType() == token.T_CLASS
+			if reserved || reportFinalPrivate {
+				appendClassConstantNameIssue(filename, decl.File, child, offset, reserved, reportFinalPrivate, owner, declarationSpan, issues)
 			}
 		}
 		offset += child.Width()
+	}
+}
+
+func declarationIssueSpan(filename string, decl *syntax.RedNode, attribute syntaxChildRef, message string) AnalysisIssue {
+	finding := issueSpanRed(filename, decl, level0ClassModelCode, message)
+	if attribute.green != nil {
+		head := syntax.RedNode{File: decl.File, Green: attribute.green, Offset: attribute.offset}
+		pos := head.Pos()
+		finding.Line, finding.Column = pos.Line, pos.Column
+	}
+	return finding
+}
+
+// Only actual findings enter this helper. The common declaration path does
+// not build a red view, decode constant names or call the reporting helper.
+func appendClassConstantNameIssue(filename string, file *syntax.File, child *syntax.GreenNode, offset int, reserved, reportFinalPrivate bool, owner string, declarationSpan AnalysisIssue, issues *[]AnalysisIssue) {
+	name := syntax.RedNode{File: file, Green: child, Offset: offset}
+	if reserved {
+		*issues = append(*issues, issueSpanRed(filename, &name, level0ClassModelCode, reservedClassConstantMessage))
+	}
+	if reportFinalPrivate {
+		finding := declarationSpan
+		finding.Message = finalPrivateConstantMessage(owner, syntax.NameText(&name))
+		*issues = append(*issues, finding)
 	}
 }
