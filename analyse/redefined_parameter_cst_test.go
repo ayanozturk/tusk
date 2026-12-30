@@ -68,7 +68,7 @@ func BenchmarkScopedDeclarationFusion(b *testing.B) {
 		b.ReportAllocs()
 		var issues []AnalysisIssue
 		for b.Loop() {
-			appendScopedDeclarationIssues("bench.php", parsed, &issues)
+			appendScopedDeclarationChecks("bench.php", parsed, declarationChecks{cases: true, parameters: true}, &issues)
 		}
 		if len(issues) != 0 {
 			b.Fatal(issues)

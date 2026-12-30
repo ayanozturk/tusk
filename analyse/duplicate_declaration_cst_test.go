@@ -54,6 +54,16 @@ func TestDuplicateNamedDeclarationReference(t *testing.T) {
 			for _, id := range duplicateNamedIdentifiers {
 				got = append(got, declarationReferenceFindings(t, report, paths[i], id, level, tc.name)...)
 			}
+			if tc.name == "duplicate-class-anonymous" {
+				// This deliberately unsupported anonymous finding includes a
+				// runner-dependent relative or absolute file path. Keep its
+				// identifier, physical line, basename and method exact.
+				for j := range got {
+					if strings.HasPrefix(got[j].Message, "Cannot redeclare method class@anonymous/") && strings.HasSuffix(got[j].Message, "duplicate-class-anonymous.php:2::WORK().") {
+						got[j].Message = "Cannot redeclare method class@anonymous/duplicate-class-anonymous.php:2::WORK()."
+					}
+				}
+			}
 			equalDeclarationFindings(t, level, got, tc.want)
 		}
 	}

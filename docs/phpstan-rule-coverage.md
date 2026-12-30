@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **3 full / 18 partial / 1 unsupported / 308 unreviewed**
+The ledger records **3 full / 19 partial / 1 unsupported / 307 unreviewed**
 out of **330** stock classes at level 10. The first full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -174,6 +174,12 @@ collisions and property names are case-sensitive; method names use ASCII
 case folding. Constructor-promoted properties are compared after explicit
 properties. Anonymous class display paths are not yet covered, and the
 separate trait-consumer rule is outside this mapping.
+
+The partial `PHPStan\\Rules\\Functions\\InvalidLexicalVariablesInClosureUseRule`
+mapping reports direct reachable closure captures of `$this`, superglobals
+and names already declared as parameters. By-reference physical start lines
+and repeated occurrences are preserved; ordinary repeated captures are
+clean. Trait consumer projection and complex reachability remain partial.
 
 ## No Tusk-only analysis findings during parity work
 

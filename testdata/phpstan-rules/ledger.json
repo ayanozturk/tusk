@@ -2097,6 +2097,198 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Functions\\InvalidLexicalVariablesInClosureUseRule",
+      "status": "partial",
+      "boundary": "Stock PHPStan 2.4.1 PHP 8.5 direct reachable closure expressions and physical capture starts. Exact $this, nine case-sensitive superglobal names (priority over duplicate parameter), repeated parameter-name capture and by-reference ampersand line. Ordinary repeated captures without a matching parameter are clean. Direct return closure remains reachable; post-return expression is not. Used trait consumer multiplicity and complex control-flow reachability remain partial.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/closure-capture-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Cannot use $this as lexical variable.",
+          "identifier": "closure.useThis",
+          "lines": [
+            9,
+            27
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/closure-capture-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Cannot use $this as lexical variable.",
+          "identifier": "closure.useThis",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/closure-capture-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Cannot use superglobal variable $",
+          "identifier": "closure.useSuperGlobal",
+          "lines": [
+            10,
+            11,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/closure-capture-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Cannot use superglobal variable $",
+          "identifier": "closure.useSuperGlobal",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/closure-capture-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Cannot use lexical variable $",
+          "identifier": "closure.useDuplicate",
+          "lines": [
+            6,
+            7,
+            22,
+            22,
+            27
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/closure-capture-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Cannot use lexical variable $",
+          "identifier": "closure.useDuplicate",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/closure-capture-unreachable.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Cannot use lexical variable $",
+          "identifier": "closure.useDuplicate",
+          "lines": [
+            4
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/closure-capture-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "Cannot use lexical variable $",
+          "identifier": "closure.useDuplicate",
+          "lines": [
+            3,
+            3
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

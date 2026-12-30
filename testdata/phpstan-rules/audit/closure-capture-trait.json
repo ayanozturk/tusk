@@ -1,0 +1,1 @@
+"<?php\nnamespace ClosureCaptureTrait;\ntrait Shared { public function f(): void { $a = function($x) use ($x):void {}; } }\nclass One { use Shared; }\nclass Two { use Shared; }\n"

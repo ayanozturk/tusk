@@ -1,0 +1,1 @@
+"<?php\nnamespace ClosureCaptureClean;\nfunction safe():void {\n $value=1; $Value=2; $_get=3;\n $a=function($value) use(&$Value,$_get):void {};\n $b=static function() use($value,$value):void {};\n $c=fn($value)=>$value;\n}\n"

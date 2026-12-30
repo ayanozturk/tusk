@@ -62,10 +62,10 @@ func BenchmarkInterfacePropertyMemberScan(b *testing.B) {
 		var issues []AnalysisIssue
 		for b.Loop() {
 			issues = issues[:0]
-			decl.ForEachChildDesc(func(g *syntax.GreenNode, offset int) bool {
-				if g.Kind() == syntax.KindPropertyDecl {
-					if message := interfacePropertyViolation(g); message != "" {
-						appendInterfacePropertyItems("bench.php", parsed.File, g, offset, message, &issues)
+			syntax.Walk(decl, func(n *syntax.RedNode) bool {
+				if n.Kind() == syntax.KindPropertyDecl {
+					if message := interfacePropertyViolation(n.Green); message != "" {
+						appendInterfacePropertyItems("bench.php", parsed.File, n.Green, n.Offset, message, &issues)
 					}
 				}
 				return true

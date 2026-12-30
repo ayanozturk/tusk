@@ -172,5 +172,5 @@ func appendInterfacePropertyScopeIssues(filename string, res *syntax.ParseResult
 	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 || !projectionHasSpelling(res.File.Source, "interface") || bytes.IndexByte(res.File.Source, '$') < 0 {
 		return
 	}
-	appendScopedDeclarationChecks(filename, res, false, false, true, issues)
+	appendScopedDeclarationChecks(filename, res, declarationChecks{properties: true}, issues)
 }

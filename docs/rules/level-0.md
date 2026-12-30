@@ -284,3 +284,10 @@ or final/concrete hooks. Valid getter/setter signatures remain accepted.
 and enum cases, including constructor-promoted property collisions and
 physical duplicate-item attribution. Anonymous class naming and the separate
 trait consumer rule remain unsupported.
+
+### Invalid lexical closure captures
+
+`Level0.Language` checks directly reachable closures for forbidden `$this`
+and superglobal capture names and capture names matching parameters.
+By-reference start lines and repeated occurrences are preserved. Trait
+consumer contexts and uncertain executable reachability remain partial.
