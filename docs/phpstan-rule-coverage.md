@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **1 full / 13 partial / 1 unsupported / 315 unreviewed**
+The ledger records **1 full / 14 partial / 1 unsupported / 314 unreviewed**
 out of **330** stock classes at level 10. The full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -123,6 +123,12 @@ protected messages and physical declaration lines, including multiline
 attribute groups. Public/default visibility, classes and actual trait
 methods remain clean for this rule. Nested interface declarations under
 executable statements and projected trait method contexts are not claimed.
+
+The partial reserved class-constant name mapping checks each declaration
+name, effectively case-insensitively, without treating `Type::class` in
+constant values as a declaration. It matches direct classes, interfaces,
+enums and top-level anonymous classes. Used traits can duplicate PHPStan
+findings per consumer, which this direct declaration pass does not implement.
 
 ## No Tusk-only analysis findings during parity work
 

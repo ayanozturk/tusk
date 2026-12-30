@@ -127,12 +127,21 @@ func testDeclarationReference(t *testing.T, identifier string, cases []declarati
 		}
 		for i, tc := range cases {
 			var got []declarationFinding
-			for _, f := range report.Files[paths[i]].Messages {
-				if f.Identifier == "phpstan.parse" {
-					t.Fatalf("level %d %s: reference parse issue %+v", level, tc.name, f)
+			for file, group := range report.Files {
+				// The JSON formatter qualifies a physical trait file by
+				// each consuming class. Preserve the number of reports
+				// while matching their physical source file.
+				contextual := strings.HasPrefix(file, paths[i]+" (in context of class ") && strings.HasSuffix(file, ")")
+				if file != paths[i] && !contextual {
+					continue
 				}
-				if f.Identifier == identifier {
-					got = append(got, f.declarationFinding)
+				for _, f := range group.Messages {
+					if f.Identifier == "phpstan.parse" {
+						t.Fatalf("level %d %s: reference parse issue %+v", level, tc.name, f)
+					}
+					if f.Identifier == identifier {
+						got = append(got, f.declarationFinding)
+					}
 				}
 			}
 			equalDeclarationFindings(t, level, got, tc.want)

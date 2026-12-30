@@ -1940,24 +1940,31 @@ func (p *Parser) parseEnumCase() *GreenNode {
 	return p.intern.Node(KindEnumCase, parts...)
 }
 
+// The reserved class keyword can occur in a class constant declaration
+// syntactically. Preserve its name and original token so semantic analysis
+// can report the declaration rather than recovering away the initializer.
+func (p *Parser) atClassConstantName() bool {
+	return p.at(token.T_STRING) || p.at(token.T_CLASS)
+}
+
 func (p *Parser) parseClassConstDecl() *GreenNode {
 	var parts []*GreenNode
 	if mods := p.parseModifierList(); mods != nil {
 		parts = append(parts, mods)
 	}
 	parts = append(parts, p.expect(token.T_CONST))
-	if p.isTypeStart() && !(p.at(token.T_STRING) && p.typeAt(p.i+1) == token.T_ASSIGN) {
+	if p.isTypeStart() && !(p.atClassConstantName() && p.typeAt(p.i+1) == token.T_ASSIGN) {
 		// Speculative typed const: const Type NAME = ...
 		save := p.i
 		typ := p.parseType()
-		if p.at(token.T_STRING) {
+		if p.atClassConstantName() {
 			parts = append(parts, typ)
 		} else {
 			p.i = save
 		}
 	}
 	for {
-		if p.at(token.T_STRING) {
+		if p.atClassConstantName() {
 			parts = append(parts, p.intern.Node(KindUnqualifiedName, p.bump()))
 		}
 		if p.at(token.T_ASSIGN) {

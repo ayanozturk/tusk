@@ -138,6 +138,9 @@ func runFusedConfiguredCSTWalk(root *syntax.RedNode, rootFt FileTypeContext, o f
 		if runClassModel {
 			switch n.Kind() {
 			case syntax.KindClassDecl, syntax.KindAnonymousClass:
+				if currentFn == nil {
+					appendClassConstantDeclarationIssues(o.filename, n, o.level0)
+				}
 				cls := memoLowerClassLike(ctx, n, res.File)
 				if cls == nil {
 					break
@@ -149,8 +152,10 @@ func runFusedConfiguredCSTWalk(root *syntax.RedNode, rootFt FileTypeContext, o f
 					}
 				}
 			case syntax.KindInterfaceDecl:
+				appendClassConstantDeclarationIssues(o.filename, n, o.level0)
 				appendInterfaceClassModelFromCST(o.filename, n, ft, ctx, o.level0)
 			case syntax.KindEnumDecl:
+				appendClassConstantDeclarationIssues(o.filename, n, o.level0)
 				if enm := syntax.LowerEnumDeclNode(n, res.File); enm != nil {
 					appendClassModelOnNode(o.filename, enm, ft, ctx, o.level0)
 				}

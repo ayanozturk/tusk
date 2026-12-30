@@ -967,6 +967,84 @@
           "lines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Constants\\ClassAsClassConstantRule",
+      "status": "partial",
+      "boundary": "Exact stock diagnostic for direct named classes, interfaces, enums and top-level anonymous classes, including typed and multiline declarations and repeated case-insensitive names. Consumer-scoped trait diagnostics and classes inside executable declarations remain deferred.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-reserved-name.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "it is reserved for class name fetching.",
+          "identifier": "classConstant.class",
+          "lines": [
+            4,
+            5,
+            7,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-reserved-name-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "it is reserved for class name fetching.",
+          "identifier": "classConstant.class",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-reserved-name-used-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "it is reserved for class name fetching.",
+          "identifier": "classConstant.class",
+          "lines": [
+            3,
+            3
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [
