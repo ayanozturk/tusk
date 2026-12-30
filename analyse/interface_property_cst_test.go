@@ -62,14 +62,7 @@ func BenchmarkInterfacePropertyMemberScan(b *testing.B) {
 		var issues []AnalysisIssue
 		for b.Loop() {
 			issues = issues[:0]
-			syntax.Walk(decl, func(n *syntax.RedNode) bool {
-				if n.Kind() == syntax.KindPropertyDecl {
-					if message := interfacePropertyViolation(n.Green); message != "" {
-						appendInterfacePropertyItems("bench.php", parsed.File, n.Green, n.Offset, message, &issues)
-					}
-				}
-				return true
-			})
+			appendRecursiveInterfacePropertyBenchmarkIssues(decl, parsed.File, &issues)
 		}
 		if len(issues) != 1 || issues[0].Message != interfaceNonHookedProperty {
 			b.Fatal(issues)
@@ -85,5 +78,16 @@ func BenchmarkInterfacePropertyMemberScan(b *testing.B) {
 		if len(issues) != 1 || issues[0].Message != interfaceNonHookedProperty {
 			b.Fatal(issues)
 		}
+	})
+}
+
+func appendRecursiveInterfacePropertyBenchmarkIssues(decl *syntax.RedNode, file *syntax.File, issues *[]AnalysisIssue) {
+	syntax.Walk(decl, func(n *syntax.RedNode) bool {
+		if n.Kind() == syntax.KindPropertyDecl {
+			if message := interfacePropertyViolation(n.Green); message != "" {
+				appendInterfacePropertyItems("bench.php", file, n.Green, n.Offset, message, issues)
+			}
+		}
+		return true
 	})
 }

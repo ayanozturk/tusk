@@ -55,16 +55,19 @@ func TestDuplicateNamedDeclarationReference(t *testing.T) {
 				got = append(got, declarationReferenceFindings(t, report, paths[i], id, level, tc.name)...)
 			}
 			if tc.name == "duplicate-class-anonymous" {
-				// This deliberately unsupported anonymous finding includes a
-				// runner-dependent relative or absolute file path. Keep its
-				// identifier, physical line, basename and method exact.
-				for j := range got {
-					if strings.HasPrefix(got[j].Message, "Cannot redeclare method class@anonymous/") && strings.HasSuffix(got[j].Message, "duplicate-class-anonymous.php:2::WORK().") {
-						got[j].Message = "Cannot redeclare method class@anonymous/duplicate-class-anonymous.php:2::WORK()."
-					}
-				}
+				normalizeDuplicateAnonymousReference(got)
 			}
 			equalDeclarationFindings(t, level, got, tc.want)
+		}
+	}
+}
+
+// This deliberately unsupported finding has a runner-dependent file path.
+// Preserve its identifier, physical line, basename and method exactly.
+func normalizeDuplicateAnonymousReference(got []declarationFinding) {
+	for i := range got {
+		if strings.HasPrefix(got[i].Message, "Cannot redeclare method class@anonymous/") && strings.HasSuffix(got[i].Message, "duplicate-class-anonymous.php:2::WORK().") {
+			got[i].Message = "Cannot redeclare method class@anonymous/duplicate-class-anonymous.php:2::WORK()."
 		}
 	}
 }
@@ -83,19 +86,7 @@ func BenchmarkDuplicateNamedMemberScan(b *testing.B) {
 		var issues []AnalysisIssue
 		for b.Loop() {
 			issues = issues[:0]
-			class := syntax.LowerClassLikeContextNode(decl, parsed.File)
-			seen := map[string]bool{}
-			for _, item := range class.Methods {
-				method, ok := item.(*ast.FunctionNode)
-				if !ok {
-					continue
-				}
-				key := asciiFoldMethodName(method.Name)
-				if seen[key] {
-					issues = append(issues, issueSpan("bench.php", method, level0ClassModelCode, "Cannot redeclare method Bench::"+method.Name+"()."))
-				}
-				seen[key] = true
-			}
+			appendLoweredDuplicateBenchmarkMethods(decl, parsed.File, &issues)
 		}
 		if len(issues) != 1 || issues[0].Message != "Cannot redeclare method Bench::read0()." {
 			b.Fatal(issues)
@@ -112,4 +103,20 @@ func BenchmarkDuplicateNamedMemberScan(b *testing.B) {
 			b.Fatal(issues)
 		}
 	})
+}
+
+func appendLoweredDuplicateBenchmarkMethods(decl *syntax.RedNode, file *syntax.File, issues *[]AnalysisIssue) {
+	class := syntax.LowerClassLikeContextNode(decl, file)
+	seen := map[string]bool{}
+	for _, item := range class.Methods {
+		method, ok := item.(*ast.FunctionNode)
+		if !ok {
+			continue
+		}
+		key := asciiFoldMethodName(method.Name)
+		if seen[key] {
+			*issues = append(*issues, issueSpan("bench.php", method, level0ClassModelCode, "Cannot redeclare method Bench::"+method.Name+"()."))
+		}
+		seen[key] = true
+	}
 }
