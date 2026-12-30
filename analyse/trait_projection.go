@@ -219,10 +219,13 @@ type projectedTraitSlot struct {
 	Route   string
 }
 
-// projectTraitMethodContexts resolves active method source contexts for
-// explicitly selected consuming files. A nil selection includes all supplied
-// files. The completeness flag is false for unresolved/ambiguous/cyclic use
-// groups; callers must not treat incomplete results as exhaustive.
+// projectTraitMethodContexts resolves active source-method contexts eligible
+// for diagnostics. All supplied declarations (including scanned dependencies)
+// participate in the graph, but a nonnil analysed set requires BOTH the
+// physical originating source file and the consuming class file to be selected,
+// matching the pinned PHPStan trait-body analysis. A nil set includes all
+// supplied files. The completeness flag is false for unresolved, ambiguous
+// or cyclic use groups; callers must not treat incomplete results as exhaustive.
 func projectTraitMethodContexts(decls []traitProjectionDecl, selected map[string]bool) ([]traitMethodContext, bool) {
 	if len(decls) == 0 {
 		return nil, true
@@ -276,6 +279,9 @@ func projectTraitMethodContexts(decls []traitProjectionDecl, selected map[string
 		for _, slot := range slots {
 			if slot.Route == "" {
 				continue // own class method, not trait expansion
+			}
+			if selected != nil && !selected[slot.Source.Declaration.File] {
+				continue // scanned trait source is not an analysed diagnostic target
 			}
 			if seen != nil {
 				k := methodRoute{slot.Source.Declaration.File, slot.Source.Declaration.Start.Offset, slot.Route}

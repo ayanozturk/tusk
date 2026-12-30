@@ -117,14 +117,19 @@ func TestTraitMethodProjectionAgainstStockFixtures(t *testing.T) {
 				}
 			}
 			if fixture.Name == "cross-file" {
-				// Indexing sources and selecting consumers are separate.
+				// Scanning dependencies resolves the graph, but both
+				// origin and consumer must be analysed to emit a context.
 				onlyTraits, ok := projectTraitMethodContexts(decls, map[string]bool{"trait.php": true})
 				if !ok || len(onlyTraits) != 0 {
 					t.Fatalf("indexed but unselected consumers emitted contexts: %#v", onlyTraits)
 				}
 				onlyConsumers, ok := projectTraitMethodContexts(decls, map[string]bool{"classes.php": true})
-				if !ok || len(onlyConsumers) != len(contexts) {
-					t.Fatalf("cross-file selected consumers lost origins: %#v", onlyConsumers)
+				if !ok || len(onlyConsumers) != 0 {
+					t.Fatalf("scanned but unselected trait source emitted contexts: %#v", onlyConsumers)
+				}
+				both, ok := projectTraitMethodContexts(decls, map[string]bool{"trait.php": true, "classes.php": true})
+				if !ok || !slices.Equal(both, contexts) {
+					t.Fatalf("co-selected source and consumers lost origins: %#v", both)
 				}
 			}
 		})
@@ -158,7 +163,8 @@ type traitProjectionReferenceReport struct {
 	} `json:"files"`
 }
 
-func TestPHPStanTraitProjectionReference(t *testing.T) {
+func traitProjectionReferenceBinary(t *testing.T) string {
+	t.Helper()
 	binary := os.Getenv("TUSK_PHPSTAN_BIN")
 	if binary == "" {
 		t.Skip("set TUSK_PHPSTAN_BIN to the verified PHPStan 2.4.1 executable")
@@ -167,12 +173,56 @@ func TestPHPStanTraitProjectionReference(t *testing.T) {
 	if err != nil || strings.TrimSpace(string(version)) != "PHPStan - PHP Static Analysis Tool 2.4.1" {
 		t.Fatalf("expected PHPStan 2.4.1, got %q (%v)", version, err)
 	}
+	return binary
+}
+
+func runTraitProjectionReference(t *testing.T, binary, config string, paths []string, level int) []traitProjectionFinding {
+	t.Helper()
+	args := []string{"analyse", "--no-progress", "--no-ansi", "--error-format=json", "--configuration=" + config, fmt.Sprintf("--level=%d", level)}
+	out, err := exec.Command(binary, append(args, paths...)...).Output()
+	var status *exec.ExitError
+	if err != nil && (!errors.As(err, &status) || status.ExitCode() != 1) {
+		t.Fatalf("level %d PHPStan failed: %v: %s", level, err, out)
+	}
+	var report traitProjectionReferenceReport
+	if err := json.Unmarshal(out, &report); err != nil || len(report.Errors) != 0 {
+		t.Fatalf("level %d invalid reference report: %v %v: %s", level, err, report.Errors, out)
+	}
+	var got []traitProjectionFinding
+	for path, entry := range report.Files {
+		physical, context, present := strings.Cut(path, " (in context of ")
+		for _, message := range entry.Messages {
+			if message.Identifier == "phpstan.parse" {
+				t.Fatalf("reference parse failure %s:%d", path, message.Line)
+			}
+			if message.Identifier != "declareStrictTypes.notFirst" {
+				continue
+			}
+			if !present {
+				t.Fatalf("missing reference consumer context: %s", path)
+			}
+			context = strings.TrimSuffix(context, ")")
+			if strings.HasPrefix(context, "class@anonymous/") {
+				context = "class@anonymous/" + filepath.Base(strings.TrimPrefix(context, "class@anonymous/"))
+			} else {
+				context = strings.TrimPrefix(context, "class ")
+			}
+			got = append(got, traitProjectionFinding{File: filepath.Base(physical), Line: message.Line, Consumer: context})
+		}
+	}
+	sortTraitProjectionFindings(got)
+	return got
+}
+
+const traitProjectionReferenceProfile = "parameters:\n  phpVersion: 80500\n  parallel:\n    maximumNumberOfProcesses: 1\n"
+
+func TestPHPStanTraitProjectionReference(t *testing.T) {
+	binary := traitProjectionReferenceBinary(t)
 	for _, fixture := range readTraitProjectionFixtures(t) {
 		t.Run(fixture.Name, func(t *testing.T) {
 			dir := t.TempDir()
 			config := filepath.Join(dir, "phpstan.neon")
-			const profile = "parameters:\n  phpVersion: 80500\n  parallel:\n    maximumNumberOfProcesses: 1\n"
-			if err := os.WriteFile(config, []byte(profile+"  tmpDir: "+filepath.Join(dir, "cache")+"\n"), 0600); err != nil {
+			if err := os.WriteFile(config, []byte(traitProjectionReferenceProfile+"  tmpDir: "+filepath.Join(dir, "cache")+"\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			var paths []string
@@ -184,43 +234,83 @@ func TestPHPStanTraitProjectionReference(t *testing.T) {
 				paths = append(paths, path)
 			}
 			slices.Sort(paths)
+			sortTraitProjectionFindings(fixture.Findings)
 			for _, level := range []int{0, 10} {
-				args := []string{"analyse", "--no-progress", "--no-ansi", "--error-format=json", "--configuration=" + config, fmt.Sprintf("--level=%d", level)}
-				out, err := exec.Command(binary, append(args, paths...)...).Output()
-				var status *exec.ExitError
-				if err != nil && (!errors.As(err, &status) || status.ExitCode() != 1) {
-					t.Fatalf("level %d PHPStan failed: %v: %s", level, err, out)
-				}
-				var report traitProjectionReferenceReport
-				if err := json.Unmarshal(out, &report); err != nil || len(report.Errors) != 0 {
-					t.Fatalf("level %d invalid reference report: %v %v: %s", level, err, report.Errors, out)
-				}
-				var got []traitProjectionFinding
-				for path, entry := range report.Files {
-					physical, context, present := strings.Cut(path, " (in context of ")
-					for _, message := range entry.Messages {
-						if message.Identifier == "phpstan.parse" {
-							t.Fatalf("reference parse failure %s:%d", path, message.Line)
-						}
-						if message.Identifier != "declareStrictTypes.notFirst" {
-							continue
-						}
-						if !present {
-							t.Fatalf("missing reference consumer context: %s", path)
-						}
-						context = strings.TrimSuffix(context, ")")
-						if strings.HasPrefix(context, "class@anonymous/") {
-							context = "class@anonymous/" + filepath.Base(strings.TrimPrefix(context, "class@anonymous/"))
-						} else {
-							context = strings.TrimPrefix(context, "class ")
-						}
-						got = append(got, traitProjectionFinding{File: filepath.Base(physical), Line: message.Line, Consumer: context})
-					}
-				}
-				sortTraitProjectionFindings(got)
-				sortTraitProjectionFindings(fixture.Findings)
+				got := runTraitProjectionReference(t, binary, config, paths, level)
 				if !slices.Equal(got, fixture.Findings) {
 					t.Fatalf("level %d reference got %#v, want %#v", level, got, fixture.Findings)
+				}
+			}
+		})
+	}
+}
+
+func TestPHPStanTraitProjectionSelectedFilesReference(t *testing.T) {
+	binary := traitProjectionReferenceBinary(t)
+	var fixture traitProjectionFixture
+	for _, f := range readTraitProjectionFixtures(t) {
+		if f.Name == "cross-file" {
+			fixture = f
+			break
+		}
+	}
+	if len(fixture.Files) != 2 || len(fixture.Findings) != 2 {
+		t.Fatal("missing cross-file selection oracle fixture")
+	}
+	decls := sourceTraitProjection(t, fixture.Files)
+	dir := t.TempDir()
+	for name, source := range fixture.Files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		name     string
+		analysed []string
+		scanned  []string
+		want     []traitProjectionFinding
+	}{
+		{"trait-only", []string{"trait.php"}, []string{"classes.php"}, nil},
+		{"consumer-only", []string{"classes.php"}, []string{"trait.php"}, nil},
+		{"both", []string{"trait.php", "classes.php"}, nil, fixture.Findings},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			selected := make(map[string]bool)
+			var paths []string
+			for _, f := range tc.analysed {
+				selected[f] = true
+				paths = append(paths, filepath.Join(dir, f))
+			}
+			slices.Sort(paths)
+			contexts, complete := projectTraitMethodContexts(decls, selected)
+			if !complete {
+				t.Fatalf("scanned dependency graph lost completeness: %#v", contexts)
+			}
+			var projected []traitProjectionFinding
+			for _, context := range contexts {
+				projected = append(projected, traitProjectionFinding{File: context.Source.Declaration.File, Line: context.Source.Declaration.Start.Line, Consumer: context.Consumer})
+			}
+			sortTraitProjectionFindings(projected)
+			sortTraitProjectionFindings(tc.want)
+			if !slices.Equal(projected, tc.want) {
+				t.Fatalf("selection projection got %#v, want %#v", projected, tc.want)
+			}
+			config := filepath.Join(dir, tc.name+".neon")
+			profile := traitProjectionReferenceProfile + fmt.Sprintf("  tmpDir: %q\n", filepath.Join(dir, "cache-"+tc.name))
+			if len(tc.scanned) > 0 {
+				profile += "  scanFiles:\n"
+				for _, name := range tc.scanned {
+					profile += fmt.Sprintf("    - %q\n", filepath.Join(dir, name))
+				}
+			}
+			if err := os.WriteFile(config, []byte(profile), 0600); err != nil {
+				t.Fatal(err)
+			}
+			for _, level := range []int{0, 10} {
+				got := runTraitProjectionReference(t, binary, config, paths, level)
+				if !slices.Equal(got, tc.want) {
+					t.Fatalf("level %d selected-file reference got %#v, want %#v", level, got, tc.want)
 				}
 			}
 		})

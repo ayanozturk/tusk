@@ -31,7 +31,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/phpstan"
           "$RUNNER_TEMP/phpstan" --version
       - name: Exact source projection and reference oracle
-        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestTraitMethodProjectionAgainstStockFixtures|TestTraitProjectionUnresolvedGraphsAreConservative|TestTraitProjectionSparseMetadata|TestTraitProjectionRouteStable|TestPHPStanTraitProjectionReference)$' -count=1
+        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestTraitMethodProjectionAgainstStockFixtures|TestTraitProjectionUnresolvedGraphsAreConservative|TestTraitProjectionSparseMetadata|TestTraitProjectionRouteStable|TestPHPStanTraitProjectionReference|TestPHPStanTraitProjectionSelectedFilesReference)$' -count=1
       - name: Focused projection benchmarks
         run: go test ./analyse -run '^$' -bench '^BenchmarkTraitProjection$' -benchmem -benchtime=300ms -count=3
       - name: Paired graph allocation and time against verified prior
