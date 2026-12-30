@@ -70,93 +70,141 @@ func attributeIssueInContext(issue AnalysisIssue, context traitMethodContext) pr
 // per active origin-method route. Ordinary trait declarations aren't sites;
 // the independent declaration check keeps responsibility for those.
 func projectTraitAttributeSites(sources []traitAttributeProjectionSource, selected map[string]bool) ([]projectedTraitAttributeIssue, bool) {
-	var first []traitAttributeMethodSite
-	var byMethod map[traitAttributeMethodKey][]traitAttributeMethodSite
+	sites, valid := indexTraitAttributeSites(sources, selected)
+	if !valid {
+		return nil, false
+	}
+	if sites.first == nil {
+		return nil, true
+	}
+	contexts, complete := projectTraitMethodContexts(traitProjectionDeclarations(sources), selected)
+	if sites.byMethod == nil {
+		return projectSingleAttributeSiteGroup(contexts, sites.first), complete
+	}
+	return projectIndexedAttributeSiteGroups(contexts, sites.byMethod), complete
+}
+
+// Keep a lone source group as a slice; allocate the lookup table only when
+// a second distinct source group needs indexing.
+type traitAttributeSiteIndex struct {
+	first    []traitAttributeMethodSite
+	byMethod map[traitAttributeMethodKey][]traitAttributeMethodSite
+}
+
+func (idx *traitAttributeSiteIndex) add(key traitAttributeMethodKey, group []traitAttributeMethodSite) bool {
+	if idx.first == nil {
+		idx.first = group
+		return true
+	}
+	if idx.byMethod == nil {
+		idx.byMethod = map[traitAttributeMethodKey][]traitAttributeMethodSite{idx.first[0].key(): idx.first}
+	}
+	if _, duplicate := idx.byMethod[key]; duplicate {
+		return false
+	}
+	idx.byMethod[key] = group
+	return true
+}
+
+func indexTraitAttributeSites(sources []traitAttributeProjectionSource, selected map[string]bool) (traitAttributeSiteIndex, bool) {
+	var idx traitAttributeSiteIndex
 	for _, source := range sources {
 		for start := 0; start < len(source.sites); {
-			k := source.sites[start].key()
-			end := start + 1
-			for end < len(source.sites) && source.sites[end].key() == k {
-				end++
-			}
+			key, end := nextTraitAttributeSiteGroup(source.sites, start)
 			group := source.sites[start:end:end]
 			start = end
-			if selected != nil && !selected[k.file] {
+			if selected != nil && !selected[key.file] {
 				continue
 			}
-			if first == nil {
-				first = group
-				continue
+			// Duplicate producer records cannot invent consumer routes.
+			if !idx.add(key, group) {
+				return traitAttributeSiteIndex{}, false
 			}
-			if byMethod == nil {
-				byMethod = map[traitAttributeMethodKey][]traitAttributeMethodSite{first[0].key(): first}
-			}
-			if _, duplicate := byMethod[k]; duplicate {
-				// Two contributions for the same origin are ambiguous.
-				// Only separate consumer routes may duplicate a finding.
-				return nil, false
-			}
-			byMethod[k] = group
 		}
 	}
-	if first == nil {
-		return nil, true // No candidate site: don't materialize the graph.
-	}
+	return idx, true
+}
 
-	var declarations []traitProjectionDecl
-	switch len(sources) {
-	case 1:
-		declarations = sources[0].declarations
-	default:
-		count := 0
-		for _, source := range sources {
-			count += len(source.declarations)
-		}
-		declarations = make([]traitProjectionDecl, 0, count)
-		for _, source := range sources {
-			declarations = append(declarations, source.declarations...)
-		}
+func nextTraitAttributeSiteGroup(sites []traitAttributeMethodSite, start int) (traitAttributeMethodKey, int) {
+	key := sites[start].key()
+	end := start + 1
+	for end < len(sites) && sites[end].key() == key {
+		end++
 	}
-	contexts, complete := projectTraitMethodContexts(declarations, selected)
-	// Reserving only matched findings keeps the output slice compact even
-	// when the graph contains many clean routes. For tiny outputs, the
-	// second scan is unnecessary.
-	var out []projectedTraitAttributeIssue
-	if byMethod == nil {
-		key := first[0].key()
-		if len(contexts) >= 128 {
-			matched := 0
-			for _, context := range contexts {
-				if traitAttributeContextKey(context) == key {
-					matched += len(first)
-				}
-			}
-			if matched != 0 {
-				out = make([]projectedTraitAttributeIssue, 0, matched)
-			}
-		}
-		for _, context := range contexts {
-			if traitAttributeContextKey(context) == key {
-				for _, site := range first {
-					out = append(out, attributeIssueInContext(site.issue, context))
-				}
-			}
-		}
-		return out, complete
+	return key, end
+}
+
+func traitProjectionDeclarations(sources []traitAttributeProjectionSource) []traitProjectionDecl {
+	if len(sources) == 1 {
+		return sources[0].declarations
 	}
-	if len(contexts) >= 128 {
-		matched := 0
-		for _, context := range contexts {
-			matched += len(byMethod[traitAttributeContextKey(context)])
-		}
-		if matched != 0 {
-			out = make([]projectedTraitAttributeIssue, 0, matched)
-		}
+	count := 0
+	for _, source := range sources {
+		count += len(source.declarations)
 	}
+	declarations := make([]traitProjectionDecl, 0, count)
+	for _, source := range sources {
+		declarations = append(declarations, source.declarations...)
+	}
+	return declarations
+}
+
+const attributeSiteReservationThreshold = 128
+
+func reserveAttributeProjection(matched int) []projectedTraitAttributeIssue {
+	if matched == 0 {
+		return nil
+	}
+	return make([]projectedTraitAttributeIssue, 0, matched)
+}
+
+func singleAttributeSiteReservation(contexts []traitMethodContext, key traitAttributeMethodKey, groupSize int) []projectedTraitAttributeIssue {
+	if len(contexts) < attributeSiteReservationThreshold {
+		return nil
+	}
+	matched := 0
 	for _, context := range contexts {
-		for _, site := range byMethod[traitAttributeContextKey(context)] {
-			out = append(out, attributeIssueInContext(site.issue, context))
+		if traitAttributeContextKey(context) == key {
+			matched += groupSize
 		}
 	}
-	return out, complete
+	return reserveAttributeProjection(matched)
+}
+
+func projectSingleAttributeSiteGroup(contexts []traitMethodContext, group []traitAttributeMethodSite) []projectedTraitAttributeIssue {
+	key := group[0].key()
+	out := singleAttributeSiteReservation(contexts, key, len(group))
+	for _, context := range contexts {
+		if traitAttributeContextKey(context) != key {
+			continue
+		}
+		out = appendAttributeIssuesInContext(out, group, context)
+	}
+	return out
+}
+
+func indexedAttributeSiteReservation(contexts []traitMethodContext, byMethod map[traitAttributeMethodKey][]traitAttributeMethodSite) []projectedTraitAttributeIssue {
+	if len(contexts) < attributeSiteReservationThreshold {
+		return nil
+	}
+	matched := 0
+	for _, context := range contexts {
+		matched += len(byMethod[traitAttributeContextKey(context)])
+	}
+	return reserveAttributeProjection(matched)
+}
+
+func projectIndexedAttributeSiteGroups(contexts []traitMethodContext, byMethod map[traitAttributeMethodKey][]traitAttributeMethodSite) []projectedTraitAttributeIssue {
+	out := indexedAttributeSiteReservation(contexts, byMethod)
+	for _, context := range contexts {
+		out = appendAttributeIssuesInContext(out, byMethod[traitAttributeContextKey(context)], context)
+	}
+	return out
+}
+
+func appendAttributeIssuesInContext(out []projectedTraitAttributeIssue, sites []traitAttributeMethodSite, context traitMethodContext) []projectedTraitAttributeIssue {
+	for _, site := range sites {
+		out = append(out, attributeIssueInContext(site.issue, context))
+	}
+	return out
 }
