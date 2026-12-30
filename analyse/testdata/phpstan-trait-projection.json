@@ -1,0 +1,146 @@
+[
+  {
+    "name": "inherited",
+    "files": {
+      "inherited.php": "<?php\ntrait T {\n    function f(): void { declare(strict_types=1); }\n}\nclass A { use T; }\nclass B extends A {}\nclass C extends A { use T; }\n"
+    },
+    "findings": [
+      {
+        "file": "inherited.php",
+        "line": 3,
+        "consumer": "A"
+      },
+      {
+        "file": "inherited.php",
+        "line": 3,
+        "consumer": "C"
+      }
+    ]
+  },
+  {
+    "name": "transitive",
+    "files": {
+      "transitive.php": "<?php\ntrait Inner {\n    function f(): void { declare(strict_types=1); }\n}\ntrait Outer { use Inner; }\nclass A { use Outer; }\nclass B { use Outer; }\nclass C { use Inner; }\n"
+    },
+    "findings": [
+      {
+        "file": "transitive.php",
+        "line": 3,
+        "consumer": "A"
+      },
+      {
+        "file": "transitive.php",
+        "line": 3,
+        "consumer": "B"
+      },
+      {
+        "file": "transitive.php",
+        "line": 3,
+        "consumer": "C"
+      }
+    ]
+  },
+  {
+    "name": "anonymous",
+    "files": {
+      "anonymous.php": "<?php\ntrait T { function f(): void { declare(strict_types=1); } }\n$a = new class { use T; };\n$b = new class { use T; };\n"
+    },
+    "findings": [
+      {
+        "file": "anonymous.php",
+        "line": 2,
+        "consumer": "class@anonymous/anonymous.php:3"
+      },
+      {
+        "file": "anonymous.php",
+        "line": 2,
+        "consumer": "class@anonymous/anonymous.php:4"
+      }
+    ]
+  },
+  {
+    "name": "adaptations",
+    "files": {
+      "adaptations.php": "<?php\ntrait T {\n    function f(): void { declare(strict_types=1); }\n}\ntrait U {\n    function f(): void { declare(strict_types=1); }\n}\nclass A { use T { f as alias; } }\nclass B { use T, U { T::f insteadof U; } }\nclass C { use T, U { T::f insteadof U; U::f as alt; } }\nclass D { use T; function f(): void {} }\n"
+    },
+    "findings": [
+      {
+        "file": "adaptations.php",
+        "line": 3,
+        "consumer": "A"
+      },
+      {
+        "file": "adaptations.php",
+        "line": 3,
+        "consumer": "B"
+      },
+      {
+        "file": "adaptations.php",
+        "line": 3,
+        "consumer": "C"
+      },
+      {
+        "file": "adaptations.php",
+        "line": 6,
+        "consumer": "C"
+      }
+    ]
+  },
+  {
+    "name": "override-alias",
+    "files": {
+      "override-alias.php": "<?php\ntrait T { function f(): void { declare(strict_types=1); } }\nclass C { use T { f as other; } function f(): void {} }\n"
+    },
+    "findings": [
+      {
+        "file": "override-alias.php",
+        "line": 2,
+        "consumer": "C"
+      }
+    ]
+  },
+  {
+    "name": "outer-override",
+    "files": {
+      "outer-override.php": "<?php\ntrait T { function f(): void { declare(strict_types=1); } }\ntrait Outer { use T; function f(): void {} }\nclass C { use Outer; }\n"
+    },
+    "findings": []
+  },
+  {
+    "name": "diamond",
+    "files": {
+      "diamond.php": "<?php\ntrait BaseTrait { function f(): void { declare(strict_types=1); } }\ntrait T1 { use BaseTrait; }\ntrait T2 { use BaseTrait; }\nclass C { use T1, T2; }\n"
+    },
+    "findings": [
+      {
+        "file": "diamond.php",
+        "line": 2,
+        "consumer": "C"
+      },
+      {
+        "file": "diamond.php",
+        "line": 2,
+        "consumer": "C"
+      }
+    ]
+  },
+  {
+    "name": "cross-file",
+    "files": {
+      "classes.php": "<?php\nnamespace App;\nuse Library\\T as Imported;\nclass C { use Imported; }\nclass D { use Imported; }\n",
+      "trait.php": "<?php\nnamespace Library;\ntrait T { function f(): void { declare(strict_types=1); } }\n"
+    },
+    "findings": [
+      {
+        "file": "trait.php",
+        "line": 3,
+        "consumer": "App\\C"
+      },
+      {
+        "file": "trait.php",
+        "line": 3,
+        "consumer": "App\\D"
+      }
+    ]
+  }
+]

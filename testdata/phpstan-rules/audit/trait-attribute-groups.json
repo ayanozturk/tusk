@@ -1,0 +1,1 @@
+"<?php\n#[Other]\n#[\\Attribute]\n/** comment */\ntrait Groups {}\n#[Other, \\Attribute, \\Attribute]\ntrait Repeated {}\n#[\\Attribute(0)]\nTRAIT Capital {}\n#[Other]\ntrait Clean {}\n"

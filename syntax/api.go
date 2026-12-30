@@ -322,6 +322,15 @@ func LowerTraitDeclNode(n *RedNode, file *File) *ast.TraitNode {
 	return lowerTrait(n, file)
 }
 
+// LowerTraitUseClauseNode extracts a direct trait-use clause and its
+// precedence/alias adaptations without lowering the surrounding class body.
+func LowerTraitUseClauseNode(n *RedNode, file *File) *ast.TraitUseNode {
+	if n == nil || n.Kind() != KindUseTraitClause {
+		return nil
+	}
+	return lowerUseTraitClause(n, file)
+}
+
 // LowerClassConstDeclNode lowers a single KindClassConstDecl or KindConstDecl
 // CST node (possibly with multiple comma-separated const names) to its
 // classic []ast.Node ([]*ast.ConstantNode). KindConstDecl (a global,

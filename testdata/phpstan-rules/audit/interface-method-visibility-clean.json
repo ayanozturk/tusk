@@ -1,0 +1,1 @@
+"<?php\nnamespace Contracts;\ninterface Visible {\n    static function hiddenByDefault(): void;\n    public function normal(): int;\n}\nclass HasPrivateMethods {\n    private function helper(): void {}\n    protected static function sharedImpl(): void {}\n}\ntrait PrivateTrait { private function hidden(): void {} }\n"

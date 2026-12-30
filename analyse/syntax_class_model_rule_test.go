@@ -164,13 +164,13 @@ class Derived extends Base {
 			{Message: "Class Foo has abstract method bar() but is not abstract.", Line: 3, Column: 21},
 		},
 		"abstractMethodPrivate": {
-			{Message: "Abstract method Foo::bar() cannot be private.", Line: 3, Column: 22},
+			{Message: "Private method Foo::bar() cannot be abstract.", Line: 3, Column: 5},
 		},
 		"finalMethodOverride": {
 			{Message: "Cannot override final method Base::bar().", Line: 6, Column: 12},
 		},
 		"finalPrivateConstantConflict": {
-			{Message: "Private constant Foo::X cannot be final.", Line: 3, Column: 25},
+			{Message: "Private constant Foo::X() cannot be final as it is never overridden by other classes.", Line: 3, Column: 5},
 		},
 		"finalConstantOverride": {
 			{Message: "Cannot override final constant Base::X.", Line: 6, Column: 11},

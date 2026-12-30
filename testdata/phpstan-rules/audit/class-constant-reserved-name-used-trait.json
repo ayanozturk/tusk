@@ -1,0 +1,1 @@
+"<?php\nnamespace TraitCases;\ntrait Used { const CLASS = 0; }\nfinal class First { use Used; }\nfinal class Second { use Used; }\n"

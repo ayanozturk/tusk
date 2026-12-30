@@ -1,0 +1,1 @@
+"<?php\nnamespace RedefinedWide;\nfunction spread($a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $a, $j): void {}\n"

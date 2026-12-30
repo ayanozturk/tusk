@@ -1,0 +1,1 @@
+"<?php\nif (false) { #[Attribute] trait NeverDeclared {} }\nif (true) { #[Attribute] trait AlwaysDeclared {} }\n"

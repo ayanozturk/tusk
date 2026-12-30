@@ -1,0 +1,1 @@
+"<?php\nnamespace CaseNested;\nfunction example(): void {\n    class Nested { case Wrong; }\n}\nfunction unreachable(): void {\n    return;\n    $value = new class { case Wrong; };\n}\nclass Host {\n    function inner(): void { $value = new class { #[\\Deprecated] case Wrong; }; }\n}\nreturn;\nclass Later { case Wrong; }\n"

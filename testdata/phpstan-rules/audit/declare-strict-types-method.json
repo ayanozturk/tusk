@@ -1,0 +1,1 @@
+"<?php\nclass C { function f(): void {\n    declare(strict_types=1);\n}}\n"

@@ -1,0 +1,1 @@
+"<?php\nnamespace Demo;\nuse function Other\\foo as Attribute;\nuse const Other\\NAME as Marker;\n#[\\Attribute]\nclass C {}\n#[Attribute, Marker]\ntrait Clean { #[\\Attribute] public function method(): void {} }\n$text = '#[Attribute] trait Fiction {}';\n// #[Attribute] trait Comment {}\n"

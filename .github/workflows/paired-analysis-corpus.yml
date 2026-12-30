@@ -1,0 +1,141 @@
+name: Paired PHP analysis corpus
+
+on:
+  pull_request:
+    paths:
+      - 'analyse/**'
+      - 'ast/**'
+      - 'syntax/**'
+      - 'lexer/**'
+      - 'token/**'
+      - 'cmd/analysis-corpus-snapshot/**'
+      - '.github/workflows/paired-analysis-corpus.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      GOWORK: 'off'
+      GOMAXPROCS: '1'
+      GOGC: '100'
+      PAIR_COUNT: '7'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build exact baseline and candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$HEAD"
+          git fetch --depth=1 origin "$BASE"
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          test "$(git -C "$RUNNER_TEMP/base" rev-parse HEAD)" = "$BASE"
+          mkdir -p "$RUNNER_TEMP/paired"
+          go build -o "$RUNNER_TEMP/paired/candidate" ./cmd/analysis-corpus-snapshot
+          (cd "$RUNNER_TEMP/base" && go build -o "$RUNNER_TEMP/paired/base" ./cmd/analysis-corpus-snapshot)
+      - name: Fetch immutable source corpora
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/paired"
+          # Git archives omit export-ignore test fixtures; use exact shallow
+          # tracked checkouts to reproduce the established corpus counts.
+          fetch_corpus() {
+            local project="$1" repo="$2" revision="$3"
+            git init -q "$project"
+            git -C "$project" remote add origin "https://github.com/$repo.git"
+            git -C "$project" fetch --depth=1 origin "$revision"
+            git -C "$project" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$project" rev-parse HEAD)" = "$revision"
+          }
+          fetch_corpus composer composer/composer c311f1fc455dc3f871a36186787c76c92b76dad6
+          fetch_corpus symfony symfony/symfony ae256f91a9cacc470fe77eca87aedd81c65ca55e
+      - name: Compare alternating fresh-process samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/paired"
+          mkdir reports
+          PAIR_CPU=$(python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
+          export PAIR_CPU
+          echo "Paired runs: $PAIR_COUNT, fixed CPU: $PAIR_CPU, GOMAXPROCS=$GOMAXPROCS, GOGC=$GOGC"
+          for corpus in composer symfony; do
+            for ((pair=0; pair<PAIR_COUNT; pair++)); do
+              order="base candidate"
+              if (( pair % 2 )); then order="candidate base"; fi
+              for binary in $order; do
+                name="$corpus-$pair-$binary"
+                /usr/bin/time -f '%e %U %S %M' -o "reports/$name.time" \
+                  taskset --cpu-list "$PAIR_CPU" "./$binary" --workers 1 --root "$PWD/$corpus" --output "reports/$name.json"
+              done
+            done
+            for binary in base candidate; do
+              GODEBUG=gctrace=1 taskset --cpu-list "$PAIR_CPU" "./$binary" --workers 1 --root "$PWD/$corpus" --output "reports/$corpus-profile-$binary.json" --memprofile-after "reports/$corpus-$binary.heap" 2> "reports/$corpus-$binary.gc.txt"
+              go tool pprof -top -sample_index=alloc_space "./$binary" "reports/$corpus-$binary.heap" > "reports/$corpus-$binary.alloc.txt"
+              go tool pprof -top -sample_index=inuse_space "./$binary" "reports/$corpus-$binary.heap" > "reports/$corpus-$binary.live.txt"
+            done
+          done
+          python3 - <<'PY'
+          import json, os, statistics
+          from pathlib import Path
+          out = Path("reports")
+          pairs = int(os.environ["PAIR_COUNT"])
+          result = {"base": os.environ["BASE"], "head": os.environ["HEAD"], "pairs": pairs, "fixed_cpu": int(os.environ["PAIR_CPU"]), "corpora": {}}
+          for corpus, expected_files in (("composer", 532), ("symfony", 10026)):
+              data = {}
+              for variant in ("base", "candidate"):
+                  snapshots, times = [], []
+                  for pair in range(pairs):
+                      prefix = out / f"{corpus}-{pair}-{variant}"
+                      snap = json.loads(prefix.with_suffix(".json").read_text())
+                      filtered = (snap["totalFiles"], sorted(snap.get("parseErrors") or []), snap.get("issues") or {})
+                      snapshots.append(filtered)
+                      times.append(list(map(float, prefix.with_suffix(".time").read_text().split())))
+                  if any(s != snapshots[0] for s in snapshots[1:]):
+                      raise SystemExit(f"{corpus} {variant}: nondeterministic snapshot")
+                  if snapshots[0][0] != expected_files:
+                      raise SystemExit(f"{corpus} {variant}: expected {expected_files} PHP files, got {snapshots[0][0]}")
+                  data[variant] = (snapshots[0], times)
+              base, candidate = data["base"][0], data["candidate"][0]
+              if base[:2] != candidate[:2]:
+                  raise SystemExit(f"{corpus}: parse coverage changed")
+              keys = base[2].keys() | candidate[2].keys()
+              changed = [k for k in sorted(keys) if base[2].get(k, []) != candidate[2].get(k, [])]
+              medians = {}
+              for label, index in (("wall_seconds", 0), ("peak_rss_kib", 3)):
+                  b = [t[index] for t in data["base"][1]]
+                  c = [t[index] for t in data["candidate"][1]]
+                  medians[label] = {"base": statistics.median(b), "candidate": statistics.median(c), "paired_change_percent": statistics.median([(y/x-1)*100 for x,y in zip(b,c)])}
+              b = [t[1]+t[2] for t in data["base"][1]]
+              c = [t[1]+t[2] for t in data["candidate"][1]]
+              medians["cpu_seconds"] = {"base": statistics.median(b), "candidate": statistics.median(c), "paired_change_percent": statistics.median([(y/x-1)*100 for x,y in zip(b,c)])}
+              result["corpora"][corpus] = {
+                  "files": base[0], "parse_errors": len(base[1]), "changed_issue_files": changed,
+                  "raw_samples": {v: data[v][1] for v in data},
+                  "medians": medians,
+                  "issue_differences": {k: {"base": base[2].get(k, []), "candidate": candidate[2].get(k, [])} for k in changed},
+              }
+          (out/"summary.json").write_text(json.dumps(result, indent=2)+"\n")
+          print(json.dumps({name: {k: v for k,v in metrics.items() if k != "issue_differences"} for name, metrics in result["corpora"].items()}, indent=2))
+          if any(metrics["changed_issue_files"] for metrics in result["corpora"].values()):
+              print("::warning::Real corpus issue differences require class-specific PHPStan review. See summary.json.")
+          PY
+      - name: Upload exact paired evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: paired-analysis-corpus
+          path: ${{ runner.temp }}/paired/reports/
+          retention-days: 14

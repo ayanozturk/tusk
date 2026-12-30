@@ -1,0 +1,1 @@
+"<?php\ntrait Outer {\n    public function f(): void {\n        #[Attribute]\n        trait Inner {}\n    }\n}\n"

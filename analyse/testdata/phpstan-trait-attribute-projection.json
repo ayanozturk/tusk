@@ -1,0 +1,75 @@
+[
+  {
+    "name": "direct",
+    "files": {
+      "direct.php": "<?php\ntrait Outer {\n    public function f(): void {\n        #[Attribute]\n        trait Inner {}\n    }\n}\nclass A { use Outer; }\nclass B { use Outer { f as alias; } }\nclass C { use Outer; public function f(): void {} }\n"
+    },
+    "findings": [
+      {
+        "file": "direct.php",
+        "line": 4,
+        "consumer": "A"
+      },
+      {
+        "file": "direct.php",
+        "line": 4,
+        "consumer": "B"
+      }
+    ]
+  },
+  {
+    "name": "diamond",
+    "files": {
+      "diamond.php": "<?php\ntrait Outer {\n    public function f(): void {\n        #[Attribute]\n        trait Inner {}\n    }\n}\ntrait T1 { use Outer; }\ntrait T2 { use Outer; }\nclass C { use T1, T2; }\n"
+    },
+    "findings": [
+      {
+        "file": "diamond.php",
+        "line": 4,
+        "consumer": "C"
+      },
+      {
+        "file": "diamond.php",
+        "line": 4,
+        "consumer": "C"
+      }
+    ]
+  },
+  {
+    "name": "reachability",
+    "files": {
+      "reachability.php": "<?php\ntrait Outer {\n    public function f(): void {\n        if (false) {\n            #[Attribute]\n            trait Never {}\n        }\n        return;\n        #[Attribute]\n        trait AfterReturn {}\n    }\n}\nclass C { use Outer; }\n"
+    },
+    "findings": [
+      {
+        "file": "reachability.php",
+        "line": 5,
+        "consumer": "C"
+      },
+      {
+        "file": "reachability.php",
+        "line": 9,
+        "consumer": "C"
+      }
+    ]
+  },
+  {
+    "name": "cross-file",
+    "files": {
+      "classes.php": "<?php\nnamespace App;\nuse Library\\Outer as Imported;\nclass C { use Imported; }\nclass D { use Imported; }\n",
+      "trait.php": "<?php\nnamespace Library;\nuse Attribute as Marker;\ntrait Outer {\n    public function f(): void {\n        #[Marker]\n        trait Inner {}\n    }\n}\n"
+    },
+    "findings": [
+      {
+        "file": "trait.php",
+        "line": 6,
+        "consumer": "App\\C"
+      },
+      {
+        "file": "trait.php",
+        "line": 6,
+        "consumer": "App\\D"
+      }
+    ]
+  }
+]
