@@ -11,10 +11,11 @@ permissions:
 
 jobs:
   cross-platform-build:
+    name: cross-platform-build (${{ matrix.os }}, ${{ matrix.goarch }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         goarch: [amd64, arm64]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -31,6 +32,61 @@ jobs:
           GOWORK: "off"
           GOARCH: ${{ matrix.goarch }}
         run: go build ./...
+
+  # Both previous macos-latest matrix entries used the same Apple Silicon
+  # runner image. Compile both architectures on one native macOS runner while
+  # preserving the original required check names and individual build outcomes.
+  macos_native_build:
+    name: cross-platform-build (macos-latest, arm64)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    outputs:
+      arm64: ${{ steps.build_arm64.outcome }}
+      amd64: ${{ steps.build_amd64.outcome }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Go
+        id: setup_go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build all packages for Darwin ARM64
+        id: build_arm64
+        env:
+          GOWORK: "off"
+          GOARCH: arm64
+        run: go build ./...
+      - name: Build all packages for Darwin AMD64
+        id: build_amd64
+        # The explicit status check allows this build after an ARM64 failure,
+        # but never treats that failure as success or builds after setup fails.
+        if: ${{ !cancelled() && steps.setup_go.outcome == 'success' }}
+        env:
+          GOWORK: "off"
+          GOARCH: amd64
+        run: go build ./...
+
+  macos_amd64_verification:
+    name: cross-platform-build (macos-latest, amd64)
+    needs: macos_native_build
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify actual native macOS compilation outcomes
+        env:
+          NATIVE_RESULT: ${{ needs.macos_native_build.result }}
+          ARM64_RESULT: ${{ needs.macos_native_build.outputs.arm64 }}
+          AMD64_RESULT: ${{ needs.macos_native_build.outputs.amd64 }}
+        shell: bash
+        run: |
+          printf 'Native macOS job: %s\nDarwin ARM64 build: %s\nDarwin AMD64 build: %s\n' "$NATIVE_RESULT" "$ARM64_RESULT" "$AMD64_RESULT"
+          if [[ "$NATIVE_RESULT" != success || "$ARM64_RESULT" != success || "$AMD64_RESULT" != success ]]; then
+            echo 'Native macOS build did not complete both Go targets successfully.' >&2
+            exit 1
+          fi
 
   test:
     runs-on: ubuntu-latest
