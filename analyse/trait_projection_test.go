@@ -159,6 +159,7 @@ type traitProjectionReferenceReport struct {
 		Messages []struct {
 			Line       int    `json:"line"`
 			Identifier string `json:"identifier"`
+			Message    string `json:"message"`
 		} `json:"messages"`
 	} `json:"files"`
 }
@@ -178,6 +179,11 @@ func traitProjectionReferenceBinary(t *testing.T) string {
 
 func runTraitProjectionReference(t *testing.T, binary, config string, paths []string, level int) []traitProjectionFinding {
 	t.Helper()
+	return runTraitProjectionReferenceRule(t, binary, config, paths, level, "declareStrictTypes.notFirst", "")
+}
+
+func runTraitProjectionReferenceRule(t *testing.T, binary, config string, paths []string, level int, identifier, wantMessage string) []traitProjectionFinding {
+	t.Helper()
 	args := []string{"analyse", "--no-progress", "--no-ansi", "--error-format=json", "--configuration=" + config, fmt.Sprintf("--level=%d", level)}
 	out, err := exec.Command(binary, append(args, paths...)...).Output()
 	var status *exec.ExitError
@@ -195,8 +201,11 @@ func runTraitProjectionReference(t *testing.T, binary, config string, paths []st
 			if message.Identifier == "phpstan.parse" {
 				t.Fatalf("reference parse failure %s:%d", path, message.Line)
 			}
-			if message.Identifier != "declareStrictTypes.notFirst" {
+			if message.Identifier != identifier {
 				continue
+			}
+			if wantMessage != "" && message.Message != wantMessage {
+				t.Fatalf("%s:%d: message %q, want %q", path, message.Line, message.Message, wantMessage)
 			}
 			if !present {
 				t.Fatalf("missing reference consumer context: %s", path)

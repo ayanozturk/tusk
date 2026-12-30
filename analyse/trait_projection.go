@@ -78,11 +78,19 @@ func projectionHasSpelling(source []byte, word string) bool {
 // and use groups. Method bodies are not lowered or retained. Namespace import
 // maps are sequential and isolated across namespace declarations.
 func collectTraitProjectionDecls(filename string, res *syntax.ParseResult) []traitProjectionDecl {
+	return collectTraitProjectionSource(filename, res, nil)
+}
+
+func collectTraitProjectionSource(filename string, res *syntax.ParseResult, sites *[]traitAttributeMethodSite) []traitProjectionDecl {
 	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 {
 		return nil
 	}
-	if !projectionHasSpelling(res.File.Source, "trait") && !projectionHasSpelling(res.File.Source, "use") {
+	hasTrait := projectionHasSpelling(res.File.Source, "trait")
+	if !hasTrait && !projectionHasSpelling(res.File.Source, "use") {
 		return nil
+	}
+	if sites != nil && (!hasTrait || bytes.Index(res.File.Source, []byte("#[")) == -1) {
+		sites = nil
 	}
 	var decls []traitProjectionDecl
 	var walk func(*syntax.GreenNode, int, string, map[string]string)
@@ -121,7 +129,7 @@ func collectTraitProjectionDecls(filename string, res *syntax.ParseResult) []tra
 				// direct use groups contribute to the projection.
 				if child.Kind() == syntax.KindTraitDecl || hasDirectTraitProjectionUse(child) {
 					n := syntax.RedNode{File: res.File, Green: child, Offset: start}
-					decls = append(decls, readTraitProjectionDecl(filename, &n, namespace, aliases))
+					decls = append(decls, readTraitProjectionDecl(filename, &n, namespace, aliases, sites))
 				}
 				// A trait body's nested declarations are contextual, not
 				// independent root consumers. That projection remains separate.
@@ -154,7 +162,7 @@ func hasDirectTraitProjectionUse(g *syntax.GreenNode) bool {
 	return false
 }
 
-func readTraitProjectionDecl(filename string, n *syntax.RedNode, namespace string, aliases map[string]string) traitProjectionDecl {
+func readTraitProjectionDecl(filename string, n *syntax.RedNode, namespace string, aliases map[string]string, sites *[]traitAttributeMethodSite) traitProjectionDecl {
 	decl := traitProjectionDecl{Kind: n.Kind(), Declaration: projectionLocation(filename, n)}
 	if n.Kind() == syntax.KindAnonymousClass {
 		decl.Name = "class@anonymous/" + filename + ":" + strconv.Itoa(n.Pos().Line)
@@ -170,6 +178,7 @@ func readTraitProjectionDecl(filename string, n *syntax.RedNode, namespace strin
 			m := syntax.RedNode{File: n.File, Green: member, Offset: memberOff}
 			switch member.Kind() {
 			case syntax.KindFunctionDecl, syntax.KindMethodDecl:
+				var body syntaxChildRef
 				method := traitProjectionMethod{Owner: decl.Name, Declaration: projectionLocation(filename, &m)}
 				m.ForEachChildDesc(func(part *syntax.GreenNode, partOff int) bool {
 					if method.Name == "" && syntax.IsNameKind(part.Kind()) {
@@ -178,11 +187,15 @@ func readTraitProjectionDecl(filename string, n *syntax.RedNode, namespace strin
 					}
 					if part.Kind() == syntax.KindStatementList {
 						method.HasBody = true
+						body = syntaxChildRef{green: part, offset: partOff}
 					}
 					return true
 				})
 				if method.Name != "" {
 					decl.Methods = append(decl.Methods, method)
+					if sites != nil && decl.Kind == syntax.KindTraitDecl && method.HasBody {
+						appendTraitAttributeMethodSites(sites, filename, n.File, method.Declaration.Start.Offset, body, namespace, aliases)
+					}
 				}
 			case syntax.KindUseTraitClause:
 				use := syntax.LowerTraitUseClauseNode(&m, n.File)
