@@ -3,7 +3,7 @@
 PHPStan analyses trait method bodies in active consuming class contexts,
 not once per trait declaration and not once per inherited class. This
 separate, opt-in projection extracts immutable source-owned class/trait/use
-group and method locations from the lossless CST without retaining ASTs.
+group and method locations from the lossless CST without retaining ASTs. Nontrait classes with no direct trait use do not allocate method metadata; nested consumers are still visited.
 It is not yet connected to production analysis, symbol resolution,
 incremental indexing, or diagnostic publication.
 
@@ -12,9 +12,10 @@ compares originating file/line plus consuming class context and multiplicity.
 It covers direct and transitive imports, aliases and precedence, own method
 overrides (including an alias surviving an override), inherited-only classes,
 anonymous consuming classes, diamond duplicate routes and cross-file
-attribution. Each oracle fixture places a strict-types declaration on the
-originating method's starting line so context projection can be compared
-independently of the still-partial strict-types rule.
+attribution. Each triggering oracle fixture places its strict-types declaration on the
+originating method's starting line. The comparison filters just that explicit
+marker while asserting the clean overriding method still appears in the
+projection, independently of the still-partial strict-types rule.
 
 One route emits one source-method context even if both its original and
 alias names survive. Diamond paths remain separate. Unknown, cyclic,

@@ -117,10 +117,12 @@ func collectTraitProjectionDecls(filename string, res *syntax.ParseResult) []tra
 				n := syntax.RedNode{File: res.File, Green: child, Offset: start}
 				syntax.AppendTypedUseAliases(&n, aliases, nil, nil)
 			case syntax.KindTraitDecl, syntax.KindClassDecl, syntax.KindEnumDecl, syntax.KindAnonymousClass:
-				n := syntax.RedNode{File: res.File, Green: child, Offset: start}
-				decl := readTraitProjectionDecl(filename, &n, namespace, aliases)
-				if decl.Kind == syntax.KindTraitDecl || len(decl.Uses) > 0 {
-					decls = append(decls, decl)
+				// Do not allocate method metadata for the overwhelmingly
+				// common unrelated class. Only traits and classes with
+				// direct use groups contribute to the projection.
+				if child.Kind() == syntax.KindTraitDecl || hasDirectTraitProjectionUse(child) {
+					n := syntax.RedNode{File: res.File, Green: child, Offset: start}
+					decls = append(decls, readTraitProjectionDecl(filename, &n, namespace, aliases))
 				}
 				// A trait body's nested declarations are contextual, not
 				// independent root consumers. That projection remains separate.
@@ -136,6 +138,21 @@ func collectTraitProjectionDecls(filename string, res *syntax.ParseResult) []tra
 	}
 	walk(res.File.Green, 0, "", nil)
 	return decls
+}
+
+func hasDirectTraitProjectionUse(g *syntax.GreenNode) bool {
+	for _, child := range g.Children() {
+		if child.Kind() != syntax.KindMemberList {
+			continue
+		}
+		for _, member := range child.Children() {
+			if member.Kind() == syntax.KindUseTraitClause {
+				return true
+			}
+		}
+		return false
+	}
+	return false
 }
 
 func readTraitProjectionDecl(filename string, n *syntax.RedNode, namespace string, aliases map[string]string) traitProjectionDecl {

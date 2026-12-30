@@ -93,12 +93,28 @@ func TestTraitMethodProjectionAgainstStockFixtures(t *testing.T) {
 					t.Fatalf("duplicated method on same route: %#v", context)
 				}
 				routes[key] = true
+				// Projection includes clean active methods too. The
+				// reference discriminator is the explicit marker in
+				// each triggering fixture's source method declaration.
+				lines := strings.Split(fixture.Files[context.Source.Declaration.File], "\n")
+				line := context.Source.Declaration.Start.Line
+				if line < 1 || line > len(lines) {
+					t.Fatalf("invalid projected method location: %#v", context)
+				}
+				if !strings.Contains(lines[line-1], "declare(strict_types=1)") {
+					continue
+				}
 				got = append(got, traitProjectionFinding{File: context.Source.Declaration.File, Line: context.Source.Declaration.Start.Line, Consumer: context.Consumer})
 			}
 			sortTraitProjectionFindings(got)
 			sortTraitProjectionFindings(fixture.Findings)
 			if !slices.Equal(got, fixture.Findings) {
 				t.Fatalf("got %#v, want %#v", got, fixture.Findings)
+			}
+			if fixture.Name == "outer-override" {
+				if len(contexts) != 1 || contexts[0].Source.Owner != "Outer" || contexts[0].Source.Declaration.Start.Line != 3 {
+					t.Fatalf("clean overriding method did not replace inner origin: %#v", contexts)
+				}
 			}
 			if fixture.Name == "cross-file" {
 				// Indexing sources and selecting consumers are separate.
@@ -211,6 +227,27 @@ func TestPHPStanTraitProjectionReference(t *testing.T) {
 	}
 }
 
+func sparseTraitProjectionSource() []byte {
+	var source strings.Builder
+	source.WriteString("<?php trait T { function f() {} }\n")
+	for i := 0; i < 2000; i++ {
+		fmt.Fprintf(&source, "class Unrelated%d { function f() {} }\n", i)
+	}
+	source.WriteString("class Consumer { use T; }\n")
+	return []byte(source.String())
+}
+
+func TestTraitProjectionSparseMetadata(t *testing.T) {
+	decls := sourceTraitProjection(t, map[string]string{"sparse.php": string(sparseTraitProjectionSource())})
+	if len(decls) != 2 || decls[0].Name != "T" || decls[1].Name != "Consumer" {
+		t.Fatalf("collected unrelated class metadata: %d declarations", len(decls))
+	}
+	contexts, complete := projectTraitMethodContexts(decls, nil)
+	if !complete || len(contexts) != 1 || contexts[0].Consumer != "Consumer" {
+		t.Fatalf("sparse source lost active consumer: %#v", contexts)
+	}
+}
+
 func BenchmarkTraitProjection(b *testing.B) {
 	b.Run("no-trait-source", func(b *testing.B) {
 		var source strings.Builder
@@ -223,6 +260,16 @@ func BenchmarkTraitProjection(b *testing.B) {
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
 			_ = collectTraitProjectionDecls("no-trait.php", parsed)
+		}
+	})
+	b.Run("sparse-source-2000", func(b *testing.B) {
+		parsed := syntax.Parse(sparseTraitProjectionSource())
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			if decls := collectTraitProjectionDecls("sparse.php", parsed); len(decls) != 2 {
+				b.Fatal(len(decls))
+			}
 		}
 	})
 	b.Run("fanout-2000", func(b *testing.B) {
