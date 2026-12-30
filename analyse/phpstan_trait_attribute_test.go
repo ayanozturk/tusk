@@ -62,3 +62,46 @@ func TestPHPStanTraitAttributeRule(t *testing.T) {
 		})
 	}
 }
+
+// The false-positive prefilter case deliberately contains a trait spelling
+// and real attribute but no trait declaration. It exercises the otherwise
+// hot recursive walk without requiring red names or issue spans.
+func TestTraitAttributeNoMatchAllocationBudget(t *testing.T) {
+	source := []byte("<?php\n// trait spelling\n#[Other]\nclass C { public function f(): void { echo 1; } }\n")
+	parsed := syntax.Parse(source)
+	if len(parsed.Diagnostics) != 0 {
+		t.Fatal(parsed.Diagnostics)
+	}
+	allocations := testing.AllocsPerRun(100, func() {
+		var issues []AnalysisIssue
+		appendTraitAttributeIssues("no-match.php", parsed, &issues)
+		if len(issues) != 0 {
+			t.Fatal(issues)
+		}
+	})
+	if allocations > 1 {
+		t.Fatalf("attribute scan without name/issue positions allocated %.1f times", allocations)
+	}
+}
+
+func BenchmarkTraitAttributeDiagnosticPath(b *testing.B) {
+	cases := []struct {
+		name, source string
+	}{
+		{"no-attributes", "<?php\ntrait Plain { public function f(): void { echo 1; } }\n"},
+		{"prefilter-false-positive", "<?php\n// trait spelling\n#[Other]\nclass C { public function f(): void { echo 1; } }\n"},
+		{"direct-match", "<?php\n#[Attribute]\ntrait T {}\n"},
+		{"imported-match", "<?php\nnamespace N;\nuse Attribute as Tag;\n#[Tag]\ntrait T {}\n"},
+	}
+	for _, tc := range cases {
+		b.Run(tc.name, func(b *testing.B) {
+			parsed := syntax.Parse([]byte(tc.source))
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				var issues []AnalysisIssue
+				appendTraitAttributeIssues("bench.php", parsed, &issues)
+			}
+		})
+	}
+}

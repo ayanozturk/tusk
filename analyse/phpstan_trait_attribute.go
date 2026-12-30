@@ -55,12 +55,14 @@ func (c *traitAttributeCheck) walk(g *syntax.GreenNode, offset int, namespace st
 		}
 		start := offset
 		offset += child.Width()
-		node := syntax.RedNode{File: c.file, Green: child, Offset: start}
+		// Keep the common recursive walk allocation-free. Bind a red view only
+		// for node kinds that actually need names or diagnostic positions.
 		switch child.Kind() {
 		case syntax.KindAttributeList:
 			attributes = syntaxChildRef{green: child, offset: start}
 			continue
 		case syntax.KindNamespaceDecl:
+			node := syntax.RedNode{File: c.file, Green: child, Offset: start}
 			name := syntaxNamespaceDeclName(&node)
 			bodyOffset := start
 			bracketed := false
@@ -76,12 +78,14 @@ func (c *traitAttributeCheck) walk(g *syntax.GreenNode, offset int, namespace st
 				namespace, aliases = name, nil
 			}
 		case syntax.KindUseDecl:
+			node := syntax.RedNode{File: c.file, Green: child, Offset: start}
 			if aliases == nil {
 				aliases = make(map[string]string)
 			}
 			syntax.AppendTypedUseAliases(&node, aliases, nil, nil)
 		case syntax.KindTraitDecl:
 			if attributes.green != nil && c.isAttributeClass(attributes, namespace, aliases) {
+				node := syntax.RedNode{File: c.file, Green: child, Offset: start}
 				issue := issueSpanRed(c.filename, &node, level0LanguageCode, traitAttributeMessage)
 				attrNode := syntax.RedNode{File: c.file, Green: attributes.green, Offset: attributes.offset}
 				startPos := attrNode.Pos()
