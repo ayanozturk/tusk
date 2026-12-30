@@ -18,29 +18,34 @@ func appendRedefinedParameterIssues(filename string, res *syntax.ParseResult, is
 	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 || !hasRepeatedParameterCandidate(res.File.Source) {
 		return
 	}
-	appendScopedDeclarationChecks(filename, res, false, true, issues)
+	appendScopedDeclarationChecks(filename, res, false, true, false, issues)
 }
 
-// Both declaration checks share the traversal in production; avoid walking
-// an entire source twice when it contains enum cases and parameter lists.
+// Declaration checks share the traversal in production; avoid repeatedly
+// walking a source containing enum cases, parameter lists and interface properties.
 func appendScopedDeclarationIssues(filename string, res *syntax.ParseResult, issues *[]AnalysisIssue) {
 	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 {
 		return
 	}
 	cases := projectionHasSpelling(res.File.Source, "case")
 	parameters := hasRepeatedParameterCandidate(res.File.Source)
-	if cases || parameters {
-		appendScopedDeclarationChecks(filename, res, cases, parameters, issues)
+	properties := projectionHasSpelling(res.File.Source, "interface") && bytes.IndexByte(res.File.Source, '$') >= 0
+	if cases || parameters || properties {
+		appendScopedDeclarationChecks(filename, res, cases, parameters, properties, issues)
 	}
 }
 
-func appendScopedDeclarationChecks(filename string, res *syntax.ParseResult, cases, parameters bool, issues *[]AnalysisIssue) {
+func appendScopedDeclarationChecks(filename string, res *syntax.ParseResult, cases, parameters, properties bool, issues *[]AnalysisIssue) {
 	walker := declarationScopeWalker{visit: func(g *syntax.GreenNode, offset int, attribute syntaxChildRef) {
 		switch g.Kind() {
 		case syntax.KindClassDecl, syntax.KindInterfaceDecl, syntax.KindAnonymousClass:
 			if cases {
 				owner := syntax.RedNode{File: res.File, Green: g, Offset: offset}
 				appendOutsideEnumMemberCases(filename, &owner, issues)
+			}
+			if properties && g.Kind() == syntax.KindInterfaceDecl {
+				owner := syntax.RedNode{File: res.File, Green: g, Offset: offset}
+				appendInterfacePropertyIssues(filename, &owner, issues)
 			}
 		case syntax.KindFunctionDecl, syntax.KindMethodDecl, syntax.KindClosureExpr, syntax.KindArrowFunctionExpr, syntax.KindPropertyHook:
 			if parameters {

@@ -8,7 +8,7 @@ func appendEnumCaseScopeIssues(filename string, res *syntax.ParseResult, issues 
 	if res == nil || res.File == nil || res.File.Green == nil || len(res.Diagnostics) != 0 || !projectionHasSpelling(res.File.Source, "case") {
 		return
 	}
-	appendScopedDeclarationChecks(filename, res, true, false, issues)
+	appendScopedDeclarationChecks(filename, res, true, false, false, issues)
 }
 
 // The parser retains enum cases even in non-enum member lists. Do not

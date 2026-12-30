@@ -269,3 +269,11 @@ remain outside the supported subset.
 ### Attribute classes on traits
 
 A trait cannot be an Attribute class. The stock `attribute.trait` diagnostic reports one finding for a trait with a resolved, case-insensitive built-in `Attribute` attribute; grouping or duplicate entries do not multiply findings. Ordinary trait declarations are checked independently of consumers and executable reachability; namespace-local names and aliases are resolved first. Declarations nested inside trait methods require consumer-context expansion and remain unimplemented.
+
+### Interface property declarations
+
+`Level0.ClassModel` reports the stock PHP 8.5 interface property checks in
+priority order at each physical declared property, including multi-property
+statements and attributes. Interfaces require abstract hooked properties
+without non-public read visibility, readonly, static, explicit abstract, final
+or final/concrete hooks. Valid getter/setter signatures remain accepted.

@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **2 full / 17 partial / 1 unsupported / 310 unreviewed**
+The ledger records **3 full / 17 partial / 1 unsupported / 309 unreviewed**
 out of **330** stock classes at level 10. The first full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -160,6 +160,13 @@ functions and property hooks have exact controls, including multiline
 attribute groups and wide signatures. Independently analyzed named functions
 after return are reported while unreachable closures are not. Trait-consumer
 projection and uncertain expression/control-flow reachability remain partial.
+
+The full `PHPStan\\Rules\\Properties\\PropertiesInInterfaceRule` mapping checks each
+interface property item at its physical variable line, with the stock ordered
+first violation for missing hooks, read visibility, readonly/static, explicit
+abstract/final, final hooks and hooks with concrete bodies. Valid hooked
+properties and setter-only visibility remain clean; PHP versions before 8.4
+are outside the pinned PHP 8.5 rule-profile contract.
 
 ## No Tusk-only analysis findings during parity work
 

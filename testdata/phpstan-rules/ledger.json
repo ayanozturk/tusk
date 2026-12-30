@@ -1455,6 +1455,378 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Properties\\PropertiesInInterfaceRule",
+      "status": "full",
+      "boundary": "Stock PHPStan 2.4.1 PHP 8.5 profile. Exact ordered first violation for each physical interface property item, hooked/non-hooked, explicit read visibility versus setter visibility, readonly/static/abstract/final, final hooks before concrete bodies, multiple properties, attribute and nested/after-return declarations. Interface properties before PHP 8.4 are outside the pinned PHP 8.5 profile; no trait consumer can add an interface property. Clean class/trait and valid abstract-only hooked interfaces are controls.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces can only include hooked properties.",
+          "identifier": "property.nonHookedInInterface",
+          "lines": [
+            4,
+            6,
+            16,
+            17,
+            24
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces cannot include non-public properties.",
+          "identifier": "property.nonPublicInInterface",
+          "lines": [
+            7,
+            18
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces cannot include readonly hooked properties.",
+          "identifier": "property.readOnlyInInterface",
+          "lines": [
+            8
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Hooked properties cannot be static.",
+          "identifier": "property.hookedStatic",
+          "lines": [
+            9
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Property in interface cannot be explicitly abstract.",
+          "identifier": "property.abstractInInterface",
+          "lines": [
+            11
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces cannot include final properties.",
+          "identifier": "property.finalInInterface",
+          "lines": [
+            10
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Property hook cannot be both abstract and final.",
+          "identifier": "property.abstractFinalHook",
+          "lines": [
+            12
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces cannot include property hooks with bodies.",
+          "identifier": "property.hookBodyInInterface",
+          "lines": [
+            13,
+            14,
+            20
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces can only include hooked properties.",
+          "identifier": "property.nonHookedInInterface",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces cannot include non-public properties.",
+          "identifier": "property.nonPublicInInterface",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces cannot include readonly hooked properties.",
+          "identifier": "property.readOnlyInInterface",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Hooked properties cannot be static.",
+          "identifier": "property.hookedStatic",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Property in interface cannot be explicitly abstract.",
+          "identifier": "property.abstractInInterface",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces cannot include final properties.",
+          "identifier": "property.finalInInterface",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Property hook cannot be both abstract and final.",
+          "identifier": "property.abstractFinalHook",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces cannot include property hooks with bodies.",
+          "identifier": "property.hookBodyInInterface",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-property-after-return.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "Interfaces can only include hooked properties.",
+          "identifier": "property.nonHookedInInterface",
+          "lines": [
+            4
+          ]
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [
