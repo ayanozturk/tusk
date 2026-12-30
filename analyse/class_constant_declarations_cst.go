@@ -136,7 +136,8 @@ func appendClassConstantNames(filename string, decl *syntax.RedNode, attribute s
 			parts := child.Children()
 			reserved := len(parts) == 1 && parts[0].TokenType() == token.T_CLASS
 			if reserved || reportFinalPrivate {
-				appendClassConstantNameIssue(filename, decl.File, child, offset, reserved, reportFinalPrivate, owner, declarationSpan, issues)
+				name := syntax.RedNode{File: decl.File, Green: child, Offset: offset}
+				appendClassConstantNameIssue(filename, &name, reserved, reportFinalPrivate, owner, declarationSpan, issues)
 			}
 		}
 		offset += child.Width()
@@ -155,14 +156,13 @@ func declarationIssueSpan(filename string, decl *syntax.RedNode, attribute synta
 
 // Only actual findings enter this helper. The common declaration path does
 // not build a red view, decode constant names or call the reporting helper.
-func appendClassConstantNameIssue(filename string, file *syntax.File, child *syntax.GreenNode, offset int, reserved, reportFinalPrivate bool, owner string, declarationSpan AnalysisIssue, issues *[]AnalysisIssue) {
-	name := syntax.RedNode{File: file, Green: child, Offset: offset}
+func appendClassConstantNameIssue(filename string, name *syntax.RedNode, reserved, reportFinalPrivate bool, owner string, declarationSpan AnalysisIssue, issues *[]AnalysisIssue) {
 	if reserved {
-		*issues = append(*issues, issueSpanRed(filename, &name, level0ClassModelCode, reservedClassConstantMessage))
+		*issues = append(*issues, issueSpanRed(filename, name, level0ClassModelCode, reservedClassConstantMessage))
 	}
 	if reportFinalPrivate {
 		finding := declarationSpan
-		finding.Message = finalPrivateConstantMessage(owner, syntax.NameText(&name))
+		finding.Message = finalPrivateConstantMessage(owner, syntax.NameText(name))
 		*issues = append(*issues, finding)
 	}
 }
