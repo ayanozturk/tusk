@@ -56,7 +56,7 @@ func checkClassModelIssuesFromParsed(filename string, res *syntax.ParseResult, c
 			if cls == nil {
 				return
 			}
-			appendClassModelOnNodeWithConstantCoverage(filename, cls, ft, ctx, n.Kind() == syntax.KindClassDecl && currentFn == nil, &issues)
+			appendClassModelOnNodeWithConstantCoverage(filename, cls, ft, ctx, n.Kind() == syntax.KindClassDecl && currentFn == nil, true, &issues)
 			for _, prop := range cls.Properties {
 				if tu, ok := prop.(*ast.TraitUseNode); ok {
 					appendClassModelOnNode(filename, tu, ft, ctx, &issues)
@@ -64,9 +64,7 @@ func checkClassModelIssuesFromParsed(filename string, res *syntax.ParseResult, c
 			}
 		case syntax.KindInterfaceDecl:
 			appendClassConstantDeclarationIssues(filename, n, ft, &issues)
-			if iface := syntax.LowerInterfaceDeclNode(n, res.File); iface != nil {
-				appendClassModelOnNode(filename, iface, ft, ctx, &issues)
-			}
+			appendInterfaceClassModelFromCST(filename, n, ft, ctx, &issues)
 		case syntax.KindEnumDecl:
 			appendClassConstantDeclarationIssues(filename, n, ft, &issues)
 			if enm := syntax.LowerEnumDeclNode(n, res.File); enm != nil {
@@ -84,5 +82,6 @@ func checkClassModelIssuesFromParsed(filename string, res *syntax.ParseResult, c
 			}
 		}
 	})
+	appendAbstractPrivateDeclarationIssues(filename, res, &issues)
 	return issues
 }

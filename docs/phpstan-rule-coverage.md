@@ -92,8 +92,8 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **1 full / 15 partial / 1 unsupported / 313 unreviewed**
-out of **330** stock classes at level 10. The full class,
+The ledger records **2 full / 15 partial / 1 unsupported / 312 unreviewed**
+out of **330** stock classes at level 10. The first full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
 positive fixtures for both identifiers. The
@@ -134,6 +134,15 @@ The partial final-private class constant mapping matches named class,
 interface and enum declarations, one finding per constant at the start of
 the statement or its first attribute group. Consumer-scoped trait findings
 and anonymous class display names are not covered by the exact proof.
+
+The full `PHPStan\\Rules\\Methods\\AbstractPrivateMethodRule` mapping checks
+explicit abstract/private methods of named abstract classes and interfaces,
+including attributes and physical declaration lines. The stock rule does not
+report private implicit interface declarations, non-abstract classes or trait
+methods. Exact reference and engine controls cover all stock levels, namespace
+forms, a nested class in a named function, and file-level reachability. Invalid
+named class declarations inside class or trait methods cause an internal
+reference error and are outside the supported analyzable input contract.
 
 ## No Tusk-only analysis findings during parity work
 

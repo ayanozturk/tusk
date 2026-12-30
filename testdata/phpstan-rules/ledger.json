@@ -1122,6 +1122,83 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Methods\\AbstractPrivateMethodRule",
+      "status": "full",
+      "boundary": "Stock PHPStan 2.4.1 PHP 8.5 profile, source-backed declarations for which the reference completes. Exact physical declaration lines and messages at levels 0–10: named abstract classes and explicit abstract-private interface methods, attributes, modifier order/case, bracketed/global namespaces, a class declared in a named function and a file-level declaration after return. Non-abstract classes, implicit-private interface methods, non-private and concrete methods, standalone/consumed traits and ordinary anonymous classes are clean for this identifier. Invalid named class declarations inside a class or trait method cause an internal reference error rather than a rule finding and are outside the analyzable reference scope.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/abstract-private-method-positive.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "() cannot be abstract.",
+          "identifier": "method.abstractPrivate",
+          "lines": [
+            4,
+            5,
+            7,
+            16,
+            17,
+            24,
+            28
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/abstract-private-method-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "() cannot be abstract.",
+          "identifier": "method.abstractPrivate",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/abstract-private-method-unreachable.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "() cannot be abstract.",
+          "identifier": "method.abstractPrivate",
+          "lines": [
+            4
+          ]
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

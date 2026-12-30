@@ -838,7 +838,7 @@ interface BadInterface {
 	for _, expected := range []string{
 		"Class Impossible cannot be both final and abstract",
 		"Class ConcreteWithAbstract has abstract method missing() but is not abstract",
-		"Abstract method BadAbstractMethods::hidden() cannot be private",
+		"Private method BadAbstractMethods::hidden() cannot be abstract",
 		"Abstract method BadAbstractMethods::sealed() cannot be final",
 		"Constructor BadConstructor::__construct() cannot have a return type",
 		"Method BadInterface::hidden() cannot use non-public visibility in interface",

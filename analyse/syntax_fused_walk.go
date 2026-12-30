@@ -81,6 +81,7 @@ func collectFusedFlatCSTDiagnostics(filename string, res *syntax.ParseResult, pa
 	appendUndefinedGotoIssuesFromCST(filename, labels, gotos, &out.language)
 	appendDeclareStrictTypesIssues(filename, res, &out.language)
 	appendTraitAttributeIssues(filename, res, &out.language)
+	appendAbstractPrivateDeclarationIssues(filename, res, &out.language)
 	return out
 }
 
@@ -145,7 +146,7 @@ func runFusedConfiguredCSTWalk(root *syntax.RedNode, rootFt FileTypeContext, o f
 				if cls == nil {
 					break
 				}
-				appendClassModelOnNodeWithConstantCoverage(o.filename, cls, ft, ctx, n.Kind() == syntax.KindClassDecl && currentFn == nil, o.level0)
+				appendClassModelOnNodeWithConstantCoverage(o.filename, cls, ft, ctx, n.Kind() == syntax.KindClassDecl && currentFn == nil, true, o.level0)
 				for _, prop := range cls.Properties {
 					if tu, ok := prop.(*ast.TraitUseNode); ok {
 						appendClassModelOnNode(o.filename, tu, ft, ctx, o.level0)

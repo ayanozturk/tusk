@@ -1,0 +1,1 @@
+"<?php\nnamespace AbstractPrivateUnreachable;\nreturn;\nabstract class Later { abstract private function hidden(): void; }\n"
