@@ -2289,6 +2289,435 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Names\\UsedNamesRule",
+      "status": "full",
+      "boundary": "File-scoped class-like names and class import aliases, including repeated namespace blocks, ASCII case folding, exact attribute and import-item locations, typed and mixed imports, and nested-declaration exclusions. Duplicate imports rejected during reference parsing are outside this rule proof.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-declarations.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare class ",
+          "identifier": "class.nameInUse",
+          "lines": [
+            4,
+            11,
+            28
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-imports.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare class ",
+          "identifier": "class.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-file-scope.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare class ",
+          "identifier": "class.nameInUse",
+          "lines": [
+            6,
+            12
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare class ",
+          "identifier": "class.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-declarations.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare interface ",
+          "identifier": "interface.nameInUse",
+          "lines": [
+            5,
+            25
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-imports.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare interface ",
+          "identifier": "interface.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-file-scope.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare interface ",
+          "identifier": "interface.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare interface ",
+          "identifier": "interface.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-declarations.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare trait ",
+          "identifier": "trait.nameInUse",
+          "lines": [
+            6,
+            15
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-imports.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare trait ",
+          "identifier": "trait.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-file-scope.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare trait ",
+          "identifier": "trait.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare trait ",
+          "identifier": "trait.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-declarations.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare enum ",
+          "identifier": "enum.nameInUse",
+          "lines": [
+            7,
+            16
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-imports.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare enum ",
+          "identifier": "enum.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-file-scope.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare enum ",
+          "identifier": "enum.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot declare enum ",
+          "identifier": "enum.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-declarations.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot use ",
+          "identifier": "use.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-imports.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot use ",
+          "identifier": "use.nameInUse",
+          "lines": [
+            9,
+            15,
+            16,
+            21,
+            24
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-file-scope.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot use ",
+          "identifier": "use.nameInUse",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/used-names-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Symbols",
+          "engineMessageContains": "Cannot use ",
+          "identifier": "use.nameInUse",
+          "lines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [
