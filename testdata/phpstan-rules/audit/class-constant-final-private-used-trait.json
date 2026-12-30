@@ -1,0 +1,1 @@
+"<?php\nnamespace TraitCases;\ntrait Mix { final private const T = 1; }\nclass Alpha { use Mix; }\nclass Beta { use Mix; }\n"

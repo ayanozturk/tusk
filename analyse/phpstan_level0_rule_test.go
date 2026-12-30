@@ -841,7 +841,7 @@ interface BadInterface {
 		"Abstract method BadAbstractMethods::hidden() cannot be private",
 		"Abstract method BadAbstractMethods::sealed() cannot be final",
 		"Constructor BadConstructor::__construct() cannot have a return type",
-		"Interface method BadInterface::hidden() must be public",
+		"Method BadInterface::hidden() cannot use non-public visibility in interface",
 	} {
 		if !hasIssueContaining(issues, level0ClassModelCode, expected) {
 			t.Fatalf("expected %q issue, got %#v", expected, issues)
@@ -1851,7 +1851,7 @@ class Child extends Base {
 	if !hasIssueContaining(issues, level0ClassModelCode, "Cannot override final constant Base::LOCKED") {
 		t.Fatalf("expected final constant override issue, got %#v", issues)
 	}
-	if !hasIssueContaining(issues, level0ClassModelCode, "Private constant Base::SECRET cannot be final") {
+	if !hasIssueContaining(issues, level0ClassModelCode, "Private constant Base::SECRET() cannot be final") {
 		t.Fatalf("expected private final constant issue, got %#v", issues)
 	}
 }
@@ -2100,5 +2100,3 @@ func TestCheckNamedArgumentsPositionalOnlyZeroAllocs(t *testing.T) {
 		t.Fatalf("expected 0 allocs for positional-only checkNamedArguments, got %.1f", allocs)
 	}
 }
-
-

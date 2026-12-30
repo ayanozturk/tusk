@@ -1,0 +1,1 @@
+"<?php\nnamespace Names;\nclass Box {\n    const Before = 0, cLaSs = 1,\n          CLASS = 2;\n    public const string\n        /* comment */ ClAsS = 'x';\n    const Legal = self::class;\n}\ninterface Header { const class = 0; }\nenum State { case Active; const CLASS = 0; }\nnew class() { const class = 0; };\n"

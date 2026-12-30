@@ -905,6 +905,223 @@
           "engineLines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Methods\\MethodVisibilityInInterfaceRule",
+      "status": "partial",
+      "boundary": "Exact private and protected method messages, physical declaration lines and attribute group start, with public/default visibility, concrete class and trait controls at stock levels 0–10. Declarations nested in executable statements or projected trait method contexts remain deferred.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "interface-private-method",
+          "engineCode": "Level0.ClassModel",
+          "identifier": "method.visibility"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/interface-method-visibility.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot use non-public visibility in interface.",
+          "identifier": "method.visibility",
+          "lines": [
+            6,
+            7,
+            8,
+            13,
+            18,
+            22
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-method-visibility-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot use non-public visibility in interface.",
+          "identifier": "method.visibility",
+          "lines": []
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Constants\\ClassAsClassConstantRule",
+      "status": "partial",
+      "boundary": "Exact stock diagnostic for direct named classes, interfaces, enums and top-level anonymous classes, including typed and multiline declarations and repeated case-insensitive names. Consumer-scoped trait diagnostics and classes inside executable declarations remain deferred.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-reserved-name.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "it is reserved for class name fetching.",
+          "identifier": "classConstant.class",
+          "lines": [
+            4,
+            5,
+            7,
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-reserved-name-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "it is reserved for class name fetching.",
+          "identifier": "classConstant.class",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-reserved-name-used-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "it is reserved for class name fetching.",
+          "identifier": "classConstant.class",
+          "lines": [
+            3,
+            3
+          ],
+          "engineLines": []
+        }
+      ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Constants\\FinalPrivateConstantRule",
+      "status": "partial",
+      "boundary": "Exact named class/interface/enum messages, declaration or first attribute line and per-name multiplicity at stock levels 0–10, with final protected/public and nonfinal private controls. PHPStan's consumer-scoped trait findings and anonymous parent/name/source-path formatting remain outside this audited implementation.",
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-final-private.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot be final as it is never overridden by other classes.",
+          "identifier": "classConstant.finalPrivate",
+          "lines": [
+            4,
+            4,
+            9,
+            12,
+            13
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-final-private-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot be final as it is never overridden by other classes.",
+          "identifier": "classConstant.finalPrivate",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/class-constant-final-private-used-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot be final as it is never overridden by other classes.",
+          "identifier": "classConstant.finalPrivate",
+          "lines": [
+            3,
+            3
+          ],
+          "engineLines": []
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

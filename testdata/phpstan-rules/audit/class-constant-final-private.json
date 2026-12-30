@@ -1,0 +1,1 @@
+"<?php\nnamespace Visibility;\nclass Box {\n    #[\\Deprecated(\n        'old',\n    )]\n    PRIVATE FINAL const int A = 1,\n                            B = 2;\n    private\n    final const Another = 3;\n}\ninterface Header { final private const D = 1; }\nenum State { case Active; final private const E1 = 1; }\n"

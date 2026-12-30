@@ -99,6 +99,23 @@ class InitializedInFinally
 }
 ```
 
+#### Interface method visibility
+
+Interface methods form a public contract. A private or protected declaration,
+including an attributed method, reports at the start of that declaration.
+
+```php
+<?php
+interface Reader {
+    protected function read(): string;
+}
+```
+
+Declare the method as public, or omit visibility to use the public default.
+The source-backed check covers named interfaces in file and namespace
+declaration lists; nested executable and trait-consumer declarations are
+not covered by this check.
+
 #### Required method signatures
 
 `Level0.ClassModel` checks native contracts on required interface and
@@ -159,6 +176,25 @@ The matching PHPStan 2.4.1 rule is
 `parameter.variadicNotLast`. Tusk reports once per offending parameter in a
 trait declaration. PHPStan reports the trait's findings in each consuming
 class's context.
+
+#### Reserved class constant name
+
+A class constant cannot be named `class` (including other letter cases).
+`Level0.ClassModel` matches the PHPStan rule
+`PHPStan\Rules\Constants\ClassAsClassConstantRule` (`classConstant.class`)
+at each offending name, including typed and multi-constant declarations.
+Using `Type::class` as a value remains valid. Consumer-scoped trait
+diagnostics are not yet covered.
+
+#### Final private class constants
+
+A private class constant cannot be overridden, so declaring it final is
+invalid. `Level0.ClassModel` matches
+`PHPStan\Rules\Constants\FinalPrivateConstantRule`
+(`classConstant.finalPrivate`) for named classes, interfaces and enums.
+Each offending constant is reported at the statement's start, including an
+initial attribute group when present. Exact reporting for trait consumers
+and anonymous class display names remains incomplete.
 
 ## Coverage and boundaries
 
