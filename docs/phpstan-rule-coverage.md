@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **3 full / 19 partial / 1 unsupported / 307 unreviewed**
+The ledger records **4 full / 19 partial / 1 unsupported / 306 unreviewed**
 out of **330** stock classes at level 10. The first full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed
@@ -180,6 +180,16 @@ mapping reports direct reachable closure captures of `$this`, superglobals
 and names already declared as parameters. By-reference physical start lines
 and repeated occurrences are preserved; ordinary repeated captures are
 clean. Trait consumer projection and complex reachability remain partial.
+
+The full `PHPStan\Rules\Names\UsedNamesRule` mapping checks four
+class-like declaration kinds and import aliases, with exact messages and
+source lines across levels 0–10. Class-like names declared successfully in
+one namespace block still matter in later blocks of that namespace. Import
+aliases reserve names only in their own block. Grouped imports check each
+class item individually, and function and constant imports keep their
+separate name spaces. The check uses PHP's ASCII case folding and reads
+immediate file and namespace statements. The contract covers files that
+reach the stock rule after parsing and name resolution.
 
 ## No Tusk-only analysis findings during parity work
 

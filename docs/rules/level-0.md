@@ -116,6 +116,28 @@ The source-backed check covers named interfaces in file and namespace
 declaration lists; nested executable and trait-consumer declarations are
 not covered by this check.
 
+#### Class-like name and import collisions
+
+`Level0.Symbols` flags a class, interface, trait, enum or class import when
+its local name is already occupied. It compares names using PHP's ASCII
+case folding. Each namespace block has its own import aliases, and class-like
+declarations also carry across blocks of the same namespace in one file.
+Function and constant imports use separate name spaces. The check catches
+ambiguous names before a PHP file is loaded.
+
+```php
+<?php
+namespace App;
+
+use Vendor\JsonWriter as Writer;
+
+class Writer {}
+```
+
+Rename the class or use an alias such as `ImportedWriter`. The
+[rule-class ledger](../phpstan-rule-coverage.md) maps the five stock
+`UsedNamesRule` identifiers and their exact source-line proofs.
+
 #### Required method signatures
 
 `Level0.ClassModel` checks native contracts on required interface and

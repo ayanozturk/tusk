@@ -109,7 +109,7 @@ coverage and [compatibility-1.0.md](docs/compatibility-1.0.md) for Go API and
 index cache notes.
 
 Level 0 includes [variadic parameter order](docs/rules/level-0.md#variadic-parameter-order)
-checks for functions, methods, closures, arrow functions, and property hooks.
+checks and [class-like name and import collisions](docs/rules/level-0.md#class-like-name-and-import-collisions).
 
 Run project-aware static analysis for the files selected by the resolved config:
 

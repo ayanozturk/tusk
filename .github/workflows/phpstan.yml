@@ -23,7 +23,7 @@ permissions:
 jobs:
   differential:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -40,8 +40,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/phpstan"
           "$RUNNER_TEMP/phpstan" --version
           echo "PHPSTAN_VERSION=$version" >> "$GITHUB_ENV"
-      - name: Verify file-whitespace rule class against stock levels 0–10
-        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^TestPHPStanFileWhitespaceReference$' -count=1
+      - name: Verify exact diagnostics for file-scoped rules at levels 0–10
+        run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestPHPStanFileWhitespaceReference|TestUsedNamesRuleReference)$' -count=1
       - name: Compare every level and report stale pins
         shell: bash
         run: |

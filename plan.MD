@@ -26,8 +26,8 @@ General predicate overlap remains open.
 5. [ ] Validate the completed semantic slices with focused unit and differential fixtures, relevant reviewed corpora, snapshot/incremental tests, and pinned plus sibling-development PHP Strom tests. Update capability documentation and release-plan evidence to reflect actual support.
 
 A separate PHPStan rule-class track now has exact source-line evidence for
-the stock file-whitespace and abstract-private method rules, and the partial
-variadic-parameter declaration rule.
+the stock file-whitespace, abstract-private method and file-level name
+collision rules, and the partial variadic-parameter declaration rule.
 Trait diagnostics still differ in how they are grouped by consuming class.
 Broader control-flow-dependent classes and release acceptance remain open.
 

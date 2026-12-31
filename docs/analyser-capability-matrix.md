@@ -51,6 +51,10 @@ both identifiers and line multiplicity across stock levels 0–10 for BOM,
 trailing inline whitespace, namespace/declare containers and clean controls.
 See [Level 0 rules](rules/level-0.md#level0filewhitespace).
 
+`PHPStan\Rules\Names\UsedNamesRule` maps to `Level0.Symbols`. Exact
+proofs cover file- and namespace-level declaration and import collisions for
+all five identifiers at each level. See [Level 0 rules](rules/level-0.md#class-like-name-and-import-collisions).
+
 ## Executable differential coverage
 
 | Capability | Status | Fixture evidence | Engine diagnostic | PHPStan identifier | Current boundary |

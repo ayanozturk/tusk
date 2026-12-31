@@ -1,0 +1,1 @@
+"<?php\nclass FileScope {}\nfunction factory(): object {\n    return new class {};\n}\nclass FILESCOPE {}\nif (false) {\n    class Nested {}\n}\nclass Nested {}\nuse Vendor\\Modifier;\nfinal class MODIFIER {}\n"

@@ -25,6 +25,7 @@ func ensureSharedFileDiagnosticsFromCST(filename string, content []byte, nodes [
 
 	var level0 []AnalysisIssue
 	appendDuplicateClassIssues(filename, ctx, &level0)
+	appendUsedNameIssues(filename, res, &level0)
 
 	var methodVisibility, throwType, phpDoc, missingType, returnType []AnalysisIssue
 	if res != nil && res.File != nil && res.File.Root != nil {
