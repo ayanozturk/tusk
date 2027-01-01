@@ -6,16 +6,17 @@ import (
 	"github.com/ayanozturk/tusk/token"
 )
 
-// Check declaration modifiers before lowering interface members: public methods
-// don't need AST signatures for this class-model check. Type-reference checks
-// still lower the signatures independently through their existing memo path.
-func appendInterfaceClassModelFromCST(filename string, n *syntax.RedNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
+// Check constant modifiers before lowering interface members. The named
+// declaration scan checks method visibility for valid parsed sources, including
+// declarations outside the configured walk. Keep the recovery path for invalid
+// sources, where that scan intentionally does not run.
+func appendInterfaceClassModelFromCST(filename string, n *syntax.RedNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue, includeMethods bool) {
 	name, members := classLikeNameAndMembers(n)
 	appendInterfaceCSTParentIssues(filename, n, ft, ctx, issues)
 	if name.green == nil || members.green == nil {
 		return
 	}
-	appendInterfaceCSTMemberIssues(filename, n, name, members, ft, issues)
+	appendInterfaceCSTMemberIssues(filename, n, name, members, ft, issues, includeMethods)
 }
 
 func appendInterfaceCSTParentIssues(filename string, n *syntax.RedNode, ft FileTypeContext, ctx *AnalysisContext, issues *[]AnalysisIssue) {
@@ -30,7 +31,7 @@ func appendInterfaceCSTParentIssues(filename string, n *syntax.RedNode, ft FileT
 	}
 }
 
-func appendInterfaceCSTMemberIssues(filename string, n *syntax.RedNode, name, members syntaxChildRef, ft FileTypeContext, issues *[]AnalysisIssue) {
+func appendInterfaceCSTMemberIssues(filename string, n *syntax.RedNode, name, members syntaxChildRef, ft FileTypeContext, issues *[]AnalysisIssue, includeMethods bool) {
 	owner := ""
 	var attribute syntaxChildRef
 	offset := members.offset
@@ -38,20 +39,24 @@ func appendInterfaceCSTMemberIssues(filename string, n *syntax.RedNode, name, me
 		if member == nil {
 			continue
 		}
-		if isInterfaceVisibilityMember(member.Kind()) && hasNonPublicDeclarationVisibility(member) {
+		if isInterfaceVisibilityMember(member.Kind(), includeMethods) && hasNonPublicDeclarationVisibility(member) {
 			if owner == "" {
 				owner = constantOwnerDisplayName(n, name, ft)
 			}
 			decl := syntax.RedNode{File: n.File, Green: member, Offset: offset}
 			appendInterfaceCSTMemberIssue(filename, owner, &decl, attribute, issues)
 		}
-		attribute = nextDeclarationAttribute(attribute, member, offset)
+		// Constants retain their individual item spans; only the malformed
+		// method recovery path needs to track preceding attributes.
+		if includeMethods {
+			attribute = nextDeclarationAttribute(attribute, member, offset)
+		}
 		offset += member.Width()
 	}
 }
 
-func isInterfaceVisibilityMember(kind syntax.Kind) bool {
-	return kind == syntax.KindFunctionDecl || kind == syntax.KindMethodDecl || kind == syntax.KindClassConstDecl
+func isInterfaceVisibilityMember(kind syntax.Kind, includeMethods bool) bool {
+	return kind == syntax.KindClassConstDecl || includeMethods && (kind == syntax.KindFunctionDecl || kind == syntax.KindMethodDecl)
 }
 
 func appendInterfaceCSTMemberIssue(filename, owner string, decl *syntax.RedNode, attribute syntaxChildRef, issues *[]AnalysisIssue) {

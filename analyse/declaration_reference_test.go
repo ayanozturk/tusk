@@ -200,12 +200,36 @@ var interfaceMethodVisibilityCases = []declarationCase{
 		{22, "Method GlobalContract::local() cannot use non-public visibility in interface."},
 	}},
 	{"interface-method-visibility-clean", nil},
+	{"interface-method-visibility-nested", []declarationFinding{
+		{4, "Method Contracts\\Duplicates::clash() cannot use non-public visibility in interface."},
+		{7, "Method Contracts\\Duplicates::SECOND() cannot use non-public visibility in interface."},
+		{8, "Method Contracts\\Duplicates::éclair() cannot use non-public visibility in interface."},
+		{12, "Method Contracts\\InsideFunction::test() cannot use non-public visibility in interface."},
+		{16, "Method Contracts\\AfterReturn::marker() cannot use non-public visibility in interface."},
+		{19, "Method Contracts\\FalseBranch::hidden() cannot use non-public visibility in interface."},
+		{23, "Method Contracts\\SwitchBranch::hidden() cannot use non-public visibility in interface."},
+	}},
+	{"interface-method-visibility-nested-clean", nil},
 }
 
 func TestInterfaceMethodVisibilityRule(t *testing.T) {
 	testDeclarationEngine(t, interfaceMethodVisibilityCases, func(i AnalysisIssue) bool {
 		return i.Code == level0ClassModelCode && strings.HasSuffix(i.Message, "() cannot use non-public visibility in interface.")
 	})
+}
+
+func TestInterfaceMethodVisibilityStandalone(t *testing.T) {
+	for _, tc := range interfaceMethodVisibilityCases {
+		t.Run(tc.name, func(t *testing.T) {
+			source := []byte(declarationFixture(t, tc.name))
+			ctx := &AnalysisContext{Resolver: BuildProjectIndex(nil), Content: source}
+			filename := tc.name + ".php"
+			got := declarationEngineFindings(t, filename, CheckClassModelIssuesFromCST(filename, source, ctx), func(i AnalysisIssue) bool {
+				return i.Code == level0ClassModelCode && strings.HasSuffix(i.Message, "() cannot use non-public visibility in interface.")
+			})
+			equalDeclarationFindings(t, 0, got, tc.want)
+		})
+	}
 }
 
 func TestInterfaceMethodVisibilityReference(t *testing.T) {
@@ -248,7 +272,7 @@ func BenchmarkInterfaceClassModelPublicDeclarations(b *testing.B) {
 		b.ReportAllocs()
 		var issues []AnalysisIssue
 		for b.Loop() {
-			appendInterfaceClassModelFromCST("bench.php", node, FileTypeContext{}, ctx, &issues)
+			appendInterfaceClassModelFromCST("bench.php", node, FileTypeContext{}, ctx, &issues, true)
 		}
 		if len(issues) > 0 {
 			b.Fatal(issues)

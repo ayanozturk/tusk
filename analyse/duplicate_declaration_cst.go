@@ -8,13 +8,15 @@ import (
 // Direct named class-like declarations share three separate symbol spaces.
 // Constants and enum cases collide; properties are case-sensitive and method
 // names use PHP's ASCII case folding. Promoted properties are checked after
-// all explicit properties, regardless of source order.
+// all explicit properties, regardless of source order. The same method pass
+// checks interface visibility, avoiding a separate signature scan.
 type duplicateMemberCheck struct {
 	filename                       string
 	owner                          *syntax.RedNode
 	name                           syntaxChildRef
 	namespace                      string
 	display                        string
+	interfaceVisibility            bool
 	constants, properties, methods parameterNameSet
 	issues                         *[]AnalysisIssue
 }
@@ -24,7 +26,7 @@ func appendDuplicateNamedMembers(filename string, owner *syntax.RedNode, namespa
 	if name.green == nil || members.green == nil {
 		return
 	}
-	c := duplicateMemberCheck{filename: filename, owner: owner, name: name, namespace: namespace, issues: issues}
+	c := duplicateMemberCheck{filename: filename, owner: owner, name: name, namespace: namespace, issues: issues, interfaceVisibility: owner.Kind() == syntax.KindInterfaceDecl}
 	c.checkPropertiesAndConstants(members)
 	c.checkMethods(members)
 }
@@ -113,6 +115,9 @@ func (c *duplicateMemberCheck) checkMethod(decl *syntax.RedNode, attribute synta
 	if name == "" {
 		return
 	}
+	if c.interfaceVisibility && hasNonPublicDeclarationVisibility(decl.Green) {
+		*c.issues = append(*c.issues, declarationIssueSpan(c.filename, decl, attribute, interfaceMethodVisibilityMessage(c.displayName(), name)))
+	}
 	key := asciiFoldMethodName(name)
 	if key == "__construct" {
 		c.checkPromotedProperties(decl)
@@ -183,10 +188,14 @@ func hasPromotionModifier(param *syntax.GreenNode) bool {
 	return false
 }
 
-func (c *duplicateMemberCheck) report(n *syntax.RedNode, attribute syntaxChildRef, kind, name string) {
+func (c *duplicateMemberCheck) displayName() string {
 	if c.display == "" {
 		c.display = constantOwnerDisplayName(c.owner, c.name, FileTypeContext{Namespace: c.namespace})
 	}
-	message := "Cannot redeclare " + kind + " " + c.display + "::" + name + "."
+	return c.display
+}
+
+func (c *duplicateMemberCheck) report(n *syntax.RedNode, attribute syntaxChildRef, kind, name string) {
+	message := "Cannot redeclare " + kind + " " + c.displayName() + "::" + name + "."
 	*c.issues = append(*c.issues, declarationIssueSpan(c.filename, n, attribute, message))
 }
