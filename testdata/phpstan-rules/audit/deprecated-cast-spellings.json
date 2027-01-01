@@ -1,0 +1,1 @@
+"<?php\nfunction examples(string $text, int $state): array {\n    $a = (integer) $text;\n    $b = (BoOlEaN) $text;\n    $c = ( double ) $state;\n    switch ($state) {\n        case 1: return [(binary) $text];\n    }\n    return [$a, $b, $c];\n}\n"

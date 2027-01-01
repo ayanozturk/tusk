@@ -92,7 +92,7 @@ fractional full-credit to partial rules. This is a conservative completion
 ledger, not an estimate of the percentage of all PHP programs analysed
 correctly.
 
-The ledger records **4 full / 20 partial / 1 unsupported / 305 unreviewed**
+The ledger records **4 full / 21 partial / 0 unsupported / 305 unreviewed**
 out of **330** stock classes at level 10. The first full class,
 `PHPStan\Rules\Whitespace\FileWhitespaceRule`, maps `Level0.FileWhitespace`
 to both `whitespace.bom` and `whitespace.fileEnd`. The crosswalk uses reviewed

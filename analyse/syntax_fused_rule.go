@@ -49,6 +49,7 @@ func ensureSharedFileDiagnosticsFromCST(filename string, content []byte, nodes [
 
 		flat := collectFusedFlatCSTDiagnostics(filename, res, ctx.PathMappings)
 		level0 = append(level0, flat.language...)
+		appendDeprecatedCastIssues(filename, res, ctx.PHPVersion, &level0)
 		ctx.level0PropertyCallableIssues = flat.propertyCallable
 		ctx.emptyStatementIssues = flat.emptyStatement
 	}

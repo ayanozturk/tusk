@@ -32,6 +32,7 @@ type entry struct {
 
 type proof struct {
 	File, EngineCode, EngineMessageContains, Identifier string
+	EnginePHPVersion                                    string
 	Levels, Lines                                       []int
 	EngineLines                                         *[]int
 }
@@ -99,6 +100,10 @@ func manifestDir(level int) string {
 }
 
 func engineLines(path string, level *int, code, contains string) ([]int, error) {
+	return engineLinesForPHPVersion(path, level, code, contains, "")
+}
+
+func engineLinesForPHPVersion(path string, level *int, code, contains, version string) ([]int, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -113,6 +118,7 @@ func engineLines(path string, level *int, code, contains string) ([]int, error) 
 	}
 	ctx := snap.NewAnalysisContext()
 	ctx.AnalysisLevel = level
+	ctx.PHPVersion = version
 	ctx.Content = content
 	ctx.Parsed = parsed
 	needle := strings.ToLower(contains)

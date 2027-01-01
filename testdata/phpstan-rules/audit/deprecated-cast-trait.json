@@ -1,0 +1,1 @@
+"<?php\ntrait OldCast {\n    function value(string $text): int { return (integer) $text; }\n}\nclass One { use OldCast; }\nclass Two { use OldCast; }\n"

@@ -1,0 +1,1 @@
+"<?php\nfunction standard(string $text, int $state): array {\n    return [(int) $text, (bool) $text, (float) $state, (string) $text, (array) $text, (object) $state];\n}\n"

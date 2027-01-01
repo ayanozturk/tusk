@@ -296,18 +296,101 @@
     },
     {
       "class": "PHPStan\\Rules\\Cast\\DeprecatedCastRule",
-      "status": "unsupported",
-      "boundary": "Confirmed missing PHP 8.5 nonstandard cast deprecation in reference profile; no matching analyzer implementation reviewed.",
+      "status": "partial",
+      "boundary": "Explicit PHP 8.5 analysis context: four native nonstandard spellings, case and whitespace, direct and nested switch source locations. Earlier PHP targets remain silent. The default CLI PHP target remains 8.3; trait methods require consumer projection and are deliberately omitted.",
       "proofs": [
         {
           "file": "testdata/phpstan-rules/audit/deprecated-cast.php",
           "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
             10
           ],
-          "engineCode": "",
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "cast is deprecated in PHP 8.5.",
+          "enginePHPVersion": "8.5",
           "identifier": "cast.deprecated",
           "lines": [
             4
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/deprecated-cast-spellings.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "cast is deprecated in PHP 8.5.",
+          "enginePHPVersion": "8.5",
+          "identifier": "cast.deprecated",
+          "lines": [
+            3,
+            4,
+            5,
+            7
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/deprecated-cast-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "cast is deprecated in PHP 8.5.",
+          "enginePHPVersion": "8.5",
+          "identifier": "cast.deprecated",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/deprecated-cast-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.Language",
+          "engineMessageContains": "cast is deprecated in PHP 8.5.",
+          "enginePHPVersion": "8.5",
+          "identifier": "cast.deprecated",
+          "lines": [
+            3,
+            3
           ],
           "engineLines": []
         }
