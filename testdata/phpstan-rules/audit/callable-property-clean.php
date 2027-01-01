@@ -7,5 +7,5 @@ class Clean {
     public $docOnly;
     public \Closure $closure;
     public (A&B)|null $dnf;
-    public function accepts(callable $ordinary): void {}
+    public function accepts(callable $ordinary): void { $ordinary(); }
 }
