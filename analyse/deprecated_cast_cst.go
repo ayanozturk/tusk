@@ -63,30 +63,34 @@ func hasFoldedPrefix(candidate []byte, spelling string) bool {
 
 func walkDeprecatedCastIssues(filename string, res *syntax.ParseResult, issues *[]AnalysisIssue) {
 	node := syntax.RedNode{File: res.File}
-	var walk func(g *syntax.GreenNode, offset int)
-	walk = func(g *syntax.GreenNode, offset int) {
-		if g == nil || g.Kind() == syntax.KindTraitDecl {
-			// Trait diagnostics are consumer-scoped; do not report an
-			// unprojected declaration as a stock finding.
-			return
-		}
-		node.Green, node.Offset = g, offset
-		if g.Kind() == syntax.KindCastExpr {
-			if message := deprecatedCastMessage(syntax.CastTypeName(&node)); message != "" {
-				*issues = append(*issues, issueSpanRed(filename, &node, level0LanguageCode, message))
-			}
-		}
-		for _, child := range g.Children() {
-			if child == nil {
-				continue
-			}
-			if !child.IsToken() {
-				walk(child, offset)
-			}
-			offset += child.Width()
-		}
+	walkDeprecatedCastNode(filename, &node, res.File.Root.Green, res.File.Root.Offset, issues)
+}
+
+func walkDeprecatedCastNode(filename string, node *syntax.RedNode, g *syntax.GreenNode, offset int, issues *[]AnalysisIssue) {
+	if g == nil || g.Kind() == syntax.KindTraitDecl {
+		// Trait diagnostics are consumer-scoped; do not report an
+		// unprojected declaration as a stock finding.
+		return
 	}
-	walk(res.File.Root.Green, res.File.Root.Offset)
+	node.Green, node.Offset = g, offset
+	if g.Kind() == syntax.KindCastExpr {
+		appendDeprecatedCastFinding(filename, node, issues)
+	}
+	for _, child := range g.Children() {
+		if child == nil {
+			continue
+		}
+		if !child.IsToken() {
+			walkDeprecatedCastNode(filename, node, child, offset, issues)
+		}
+		offset += child.Width()
+	}
+}
+
+func appendDeprecatedCastFinding(filename string, node *syntax.RedNode, issues *[]AnalysisIssue) {
+	if message := deprecatedCastMessage(syntax.CastTypeName(node)); message != "" {
+		*issues = append(*issues, issueSpanRed(filename, node, level0LanguageCode, message))
+	}
 }
 
 func deprecatedCastMessage(spelling string) string {

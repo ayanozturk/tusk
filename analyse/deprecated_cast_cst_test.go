@@ -29,45 +29,67 @@ func TestDeprecatedCastVersionAndLocations(t *testing.T) {
 	if len(parsed.Diagnostics) != 0 {
 		t.Fatalf("parse diagnostics: %v", parsed.Diagnostics)
 	}
-	if got := syntax.Print(parsed.File.Root); got != string(src) {
+	if syntax.Print(parsed.File.Root) != string(src) {
 		t.Fatal("mixed-case casts failed lossless print")
 	}
 	snap, err := NewSemanticSnapshot(map[string][]ast.Node{"proof.php": nodes}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantLines := []int{3, 4, 5, 7}
-	wantMessages := []string{
-		"Non-standard (integer) cast is deprecated in PHP 8.5. Use (int) instead.",
-		"Non-standard (boolean) cast is deprecated in PHP 8.5. Use (bool) instead.",
-		"Non-standard (double) cast is deprecated in PHP 8.5. Use (float) instead.",
-		"Non-standard (binary) cast is deprecated in PHP 8.5. Use (string) instead.",
-	}
-	for _, version := range []string{"", "8.2", "8.3", "8.4", "8.5", "8.5.1"} {
-		t.Run(version, func(t *testing.T) {
+	for _, tc := range []struct {
+		version      string
+		wantFindings bool
+	}{
+		{"", false},
+		{"8.2", false},
+		{"8.3", false},
+		{"8.4", false},
+		{"8.5", true},
+		{"8.5.1", true},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
 			ctx := snap.NewAnalysisContext()
-			ctx.Content, ctx.Parsed, ctx.PHPVersion = src, parsed, version
-			var got []AnalysisIssue
-			for _, i := range RunAnalysisRulesWithContext("proof.php", nodes, ctx) {
-				if i.Code == level0LanguageCode && strings.Contains(i.Message, "cast is deprecated in PHP 8.5.") {
-					got = append(got, i)
-				}
-			}
-			if !strings.HasPrefix(version, "8.5") {
-				if len(got) != 0 {
-					t.Fatalf("unexpected diagnostic: %+v", got)
-				}
-				return
-			}
-			if len(got) != len(wantLines) {
-				t.Fatalf("diagnostics: %+v", got)
-			}
-			for i, issue := range got {
-				if issue.Line != wantLines[i] || issue.Message != wantMessages[i] {
-					t.Errorf("diagnostic %d: %+v", i, issue)
-				}
-			}
+			ctx.Content, ctx.Parsed, ctx.PHPVersion = src, parsed, tc.version
+			findings := deprecatedCastFindings(RunAnalysisRulesWithContext("proof.php", nodes, ctx))
+			assertDeprecatedCastFindings(t, findings, tc.wantFindings)
 		})
+	}
+}
+
+func deprecatedCastFindings(issues []AnalysisIssue) []AnalysisIssue {
+	var got []AnalysisIssue
+	for _, i := range issues {
+		if i.Code == level0LanguageCode && strings.Contains(i.Message, "cast is deprecated in PHP 8.5.") {
+			got = append(got, i)
+		}
+	}
+	return got
+}
+
+func assertDeprecatedCastFindings(t *testing.T, got []AnalysisIssue, wantFindings bool) {
+	t.Helper()
+	if !wantFindings {
+		if len(got) != 0 {
+			t.Fatalf("unexpected diagnostic: %+v", got)
+		}
+		return
+	}
+	want := []struct {
+		line    int
+		message string
+	}{
+		{3, "Non-standard (integer) cast is deprecated in PHP 8.5. Use (int) instead."},
+		{4, "Non-standard (boolean) cast is deprecated in PHP 8.5. Use (bool) instead."},
+		{5, "Non-standard (double) cast is deprecated in PHP 8.5. Use (float) instead."},
+		{7, "Non-standard (binary) cast is deprecated in PHP 8.5. Use (string) instead."},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("diagnostics: %+v", got)
+	}
+	for i, issue := range got {
+		if issue.Line != want[i].line || issue.Message != want[i].message {
+			t.Errorf("diagnostic %d: %+v", i, issue)
+		}
 	}
 }
 
