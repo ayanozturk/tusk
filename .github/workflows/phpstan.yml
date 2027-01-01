@@ -21,25 +21,42 @@ permissions:
   contents: read
 
 jobs:
-  differential:
+  reference:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      digest: ${{ steps.release.outputs.digest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - name: Resolve and verify the latest stable release
+      - name: Resolve the latest stable release
+        id: release
         shell: bash
         run: |
           release=$(curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 https://api.github.com/repos/phpstan/phpstan/releases/latest)
           version=$(jq -er '.tag_name | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' <<< "$release")
           digest=$(jq -er '.assets[] | select(.name == "phpstan.phar") | .digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$release")
-          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "https://github.com/phpstan/phpstan/releases/download/$version/phpstan.phar" -o "$RUNNER_TEMP/phpstan"
-          echo "${digest#sha256:}  $RUNNER_TEMP/phpstan" | sha256sum --check
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  fixture-differential:
+    needs: reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PHPSTAN_VERSION: ${{ needs.reference.outputs.version }}
+      PHPSTAN_DIGEST: ${{ needs.reference.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Download and verify the resolved release
+        shell: bash
+        run: |
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "https://github.com/phpstan/phpstan/releases/download/$PHPSTAN_VERSION/phpstan.phar" -o "$RUNNER_TEMP/phpstan"
+          echo "${PHPSTAN_DIGEST#sha256:}  $RUNNER_TEMP/phpstan" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/phpstan"
           "$RUNNER_TEMP/phpstan" --version
-          echo "PHPSTAN_VERSION=$version" >> "$GITHUB_ENV"
       - name: Verify exact diagnostics for file-scoped rules at levels 0–10
         run: TUSK_PHPSTAN_BIN="$RUNNER_TEMP/phpstan" go test ./analyse -run '^(TestPHPStanFileWhitespaceReference|TestUsedNamesRuleReference)$' -count=1
       - name: Compare every level and report stale pins
@@ -59,6 +76,26 @@ jobs:
             status=1
           fi
           exit "$status"
+
+  rule-inventory:
+    needs: reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PHPSTAN_VERSION: ${{ needs.reference.outputs.version }}
+      PHPSTAN_DIGEST: ${{ needs.reference.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Download and verify the resolved release
+        shell: bash
+        run: |
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "https://github.com/phpstan/phpstan/releases/download/$PHPSTAN_VERSION/phpstan.phar" -o "$RUNNER_TEMP/phpstan"
+          echo "${PHPSTAN_DIGEST#sha256:}  $RUNNER_TEMP/phpstan" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/phpstan"
+          "$RUNNER_TEMP/phpstan" --version
       - name: Verify the pinned rule-class inventory and exact evidence
         shell: bash
         run: |
@@ -67,3 +104,22 @@ jobs:
           "$RUNNER_TEMP/rule-coverage" -registry-phar "$RUNNER_TEMP/phpstan.phar" > "$RUNNER_TEMP/rule-registry.json"
           diff -u <(jq -S . testdata/phpstan-rules/registry.json) <(jq -S . "$RUNNER_TEMP/rule-registry.json")
           "$RUNNER_TEMP/rule-coverage" -phpstan-bin "$RUNNER_TEMP/phpstan"
+
+  # Preserve the existing differential check as a fail-closed aggregate, not
+  # merely a successful upstream dependency. A skipped, cancelled or failed
+  # proof job must fail this check as well.
+  differential:
+    needs: [reference, fixture-differential, rule-inventory]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every reference proof job to succeed
+        shell: bash
+        env:
+          REFERENCE_RESULT: ${{ needs.reference.result }}
+          FIXTURE_RESULT: ${{ needs.fixture-differential.result }}
+          INVENTORY_RESULT: ${{ needs.rule-inventory.result }}
+        run: |
+          printf 'Reference: %s\nFixture differential: %s\nRule inventory: %s\n' "$REFERENCE_RESULT" "$FIXTURE_RESULT" "$INVENTORY_RESULT"
+          [[ "$REFERENCE_RESULT" == success && "$FIXTURE_RESULT" == success && "$INVENTORY_RESULT" == success ]]
