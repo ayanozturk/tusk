@@ -113,6 +113,9 @@ func validateProof(root string, item entry, p proof) error {
 	if !filepath.IsLocal(p.File) || p.Identifier == "" || len(p.Levels) == 0 {
 		return fmt.Errorf("incomplete proof for %s", item.Class)
 	}
+	if p.EnginePHPVersion != "" && p.EnginePHPVersion != "8.5" {
+		return fmt.Errorf("invalid pinned engine PHP profile for %s", item.Class)
+	}
 	if item.Status == fullStatus && (p.EngineCode == "" || (p.EngineLines != nil && !slices.Equal(*p.EngineLines, p.Lines))) {
 		return fmt.Errorf("proof for full class %s must match the reference", item.Class)
 	}
@@ -383,7 +386,7 @@ func (r *proofRun) close() {
 }
 
 func (r *proofRun) verifyProofAtLevel(class, path string, p proof, level int) error {
-	engine, err := engineLines(path, &level, p.EngineCode, p.EngineMessageContains)
+	engine, err := engineLinesForPHPVersion(path, &level, p.EngineCode, p.EngineMessageContains, p.EnginePHPVersion)
 	if err != nil {
 		return err
 	}

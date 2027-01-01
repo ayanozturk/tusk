@@ -31,6 +31,8 @@ collision rules, and the partial variadic-parameter declaration rule.
 The partial native callable-property rule now matches reviewed physical source
 locations, including commented type arms and promoted parameters. Trait
 diagnostics still differ in how they are grouped by consuming class.
+The partial PHP 8.5 cast deprecation rule is available through the explicit
+analysis context; CLI target selection and trait projection remain open.
 Broader control-flow-dependent classes and release acceptance remain open.
 
 ## First milestone acceptance

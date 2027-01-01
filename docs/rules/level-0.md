@@ -40,6 +40,15 @@ after the closing tag is part of the response:
 <?php echo 1;
 ```
 
+### PHP 8.5 nonstandard casts
+
+With an explicit Go analysis context PHP version of 8.5, `Level0.Language`
+reports the four deprecated native cast spellings: `integer`, `boolean`,
+`double`, and `binary`. Case and whitespace do not change the warning.
+Earlier PHP targets, including the CLI's existing default 8.3 profile, do
+not emit this warning. Trait consumer projection remains unsupported for
+this diagnostic.
+
 ### `Level0.PropertyCallableType`
 
 **What it checks:** Flags native callable property declarations, including nullable and union arms separated by comments, and promoted properties. Source-backed ordinary findings point to each variable item; promoted findings point to the parameter start. AST-only callers retain their existing spans. Trait consumer projection and qualified owner wording are not covered.

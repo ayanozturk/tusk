@@ -247,7 +247,7 @@ func (p *Parser) isCastStart() bool {
 	case token.T_ARRAY, token.T_CALLABLE, token.T_UNSET:
 		return true
 	case token.T_STRING:
-		switch p.peekLit(1) {
+		switch strings.ToLower(p.peekLit(1)) {
 		case "int", "integer", "bool", "boolean", "float", "double", "real",
 			"string", "binary", "unset", "object", "void":
 			return true
