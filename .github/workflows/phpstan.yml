@@ -31,10 +31,28 @@ jobs:
       - name: Resolve the latest stable release
         id: release
         shell: bash
+        env:
+          RELEASE_API_TOKEN: ${{ github.token }}
         run: |
-          release=$(curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 https://api.github.com/repos/phpstan/phpstan/releases/latest)
-          version=$(jq -er '.tag_name | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' <<< "$release")
-          digest=$(jq -er '.assets[] | select(.name == "phpstan.phar") | .digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$release")
+          # Authenticate only the public release metadata request. Do not
+          # follow redirects with this credential or share it with downloads.
+          test -n "$RELEASE_API_TOKEN"
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          status=$(printf 'Authorization: Bearer %s\n' "$RELEASE_API_TOKEN" |
+            curl --disable --silent --show-error --proto '=https' --max-redirs 0 \
+              --retry 3 --retry-max-time 60 --max-time 30 \
+              --header @- --header 'Accept: application/vnd.github+json' \
+              --output "$response" \
+              --write-out '%{http_code}%{stderr}GitHub release metadata HTTP %{http_code}; rate limit remaining %header{x-ratelimit-remaining}\n' \
+              https://api.github.com/repos/phpstan/phpstan/releases/latest)
+          unset RELEASE_API_TOKEN
+          if [[ "$status" != 200 ]]; then
+            echo "::error::GitHub release metadata request did not return HTTP 200"
+            exit 1
+          fi
+          version=$(jq -er '.tag_name | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' "$response")
+          digest=$(jq -er '.assets[] | select(.name == "phpstan.phar") | .digest | select(test("^sha256:[a-f0-9]{64}$"))' "$response")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
