@@ -64,7 +64,7 @@ func checkClassModelIssuesFromParsed(filename string, res *syntax.ParseResult, c
 			}
 		case syntax.KindInterfaceDecl:
 			appendClassConstantDeclarationIssues(filename, n, ft, &issues)
-			appendInterfaceClassModelFromCST(filename, n, ft, ctx, &issues)
+			appendInterfaceClassModelFromCST(filename, n, ft, ctx, &issues, !validDeclarationSource(res))
 		case syntax.KindEnumDecl:
 			appendClassConstantDeclarationIssues(filename, n, ft, &issues)
 			if enm := syntax.LowerEnumDeclNode(n, res.File); enm != nil {

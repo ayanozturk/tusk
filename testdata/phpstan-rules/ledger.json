@@ -992,7 +992,7 @@
     {
       "class": "PHPStan\\Rules\\Methods\\MethodVisibilityInInterfaceRule",
       "status": "partial",
-      "boundary": "Exact private and protected method messages, physical declaration lines and attribute group start, with public/default visibility, concrete class and trait controls at stock levels 0–10. Declarations nested in executable statements or projected trait method contexts remain deferred.",
+      "boundary": "Exact non-public method diagnostics on named interfaces, including namespaced declarations nested in functions, after return, conditional and switch statements. Original method spelling, mixed-case modifiers, repeated methods, multiline attributes and public/default visibility controls are covered at levels 0–10. Consumer-scoped trait methods in an invalid interface trait-use declaration still need projection.",
       "samples": [
         {
           "level": 0,
@@ -1048,6 +1048,77 @@
           "engineMessageContains": "cannot use non-public visibility in interface.",
           "identifier": "method.visibility",
           "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-method-visibility-nested.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot use non-public visibility in interface.",
+          "identifier": "method.visibility",
+          "lines": [
+            4,
+            7,
+            8,
+            12,
+            16,
+            19,
+            23
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-method-visibility-nested-clean.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot use non-public visibility in interface.",
+          "identifier": "method.visibility",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/interface-method-visibility-trait.json",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.ClassModel",
+          "engineMessageContains": "cannot use non-public visibility in interface.",
+          "identifier": "method.visibility",
+          "lines": [
+            4
+          ],
+          "engineLines": []
         }
       ]
     },

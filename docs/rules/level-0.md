@@ -122,8 +122,9 @@ interface Reader {
 
 Declare the method as public, or omit visibility to use the public default.
 The source-backed check covers named interfaces in file and namespace
-declaration lists; nested executable and trait-consumer declarations are
-not covered by this check.
+declaration lists as well as declarations inside functions, after return,
+and in conditional and switch statements. Methods projected into an
+interface from an invalid trait-use declaration are not covered.
 
 #### Class-like name and import collisions
 

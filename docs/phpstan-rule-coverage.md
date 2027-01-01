@@ -121,8 +121,10 @@ nothing for an unused trait and once per consuming class otherwise.
 The partial interface method-visibility mapping uses exact private and
 protected messages and physical declaration lines, including multiline
 attribute groups. Public/default visibility, classes and actual trait
-methods remain clean for this rule. Nested interface declarations under
-executable statements and projected trait method contexts are not claimed.
+methods remain clean for this rule. Nested named declarations inside functions, after return, conditional and
+switch statements now use the same declaration scan as the direct cases.
+A private trait method projected into an interface that illegally uses a
+trait still reports in the reference but is not claimed by this mapping.
 
 The partial reserved class-constant name mapping checks each declaration
 name, effectively case-insensitively, without treating `Type::class` in

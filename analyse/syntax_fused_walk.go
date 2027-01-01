@@ -154,7 +154,7 @@ func runFusedConfiguredCSTWalk(root *syntax.RedNode, rootFt FileTypeContext, o f
 				}
 			case syntax.KindInterfaceDecl:
 				appendClassConstantDeclarationIssues(o.filename, n, ft, o.level0)
-				appendInterfaceClassModelFromCST(o.filename, n, ft, ctx, o.level0)
+				appendInterfaceClassModelFromCST(o.filename, n, ft, ctx, o.level0, !validDeclarationSource(res))
 			case syntax.KindEnumDecl:
 				appendClassConstantDeclarationIssues(o.filename, n, ft, o.level0)
 				if enm := syntax.LowerEnumDeclNode(n, res.File); enm != nil {
