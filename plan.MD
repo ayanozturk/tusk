@@ -28,7 +28,9 @@ General predicate overlap remains open.
 A separate PHPStan rule-class track now has exact source-line evidence for
 the stock file-whitespace, abstract-private method and file-level name
 collision rules, and the partial variadic-parameter declaration rule.
-Trait diagnostics still differ in how they are grouped by consuming class.
+The partial native callable-property rule now matches reviewed physical source
+locations, including commented type arms and promoted parameters. Trait
+diagnostics still differ in how they are grouped by consuming class.
 Broader control-flow-dependent classes and release acceptance remain open.
 
 ## First milestone acceptance

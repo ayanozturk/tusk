@@ -1,73 +1,63 @@
 package analyse
 
 import (
-	"fmt"
-
 	"github.com/ayanozturk/tusk/syntax"
+	"github.com/ayanozturk/tusk/token"
 )
 
-// appendPropertyCallableTypeIssueFromCST is the CST-native analogue of
-// appendPropertyCallableTypeIssue for KindPropertyDecl: reads the shared type
-// text + variable names without LowerPropertyDeclNode.
-//
-// Span parity with the Lower* path: single-name decls use the whole property
-// decl span; multi-name decls use each variable token span.
-func appendPropertyCallableTypeIssueFromCST(filename string, propDecl *syntax.RedNode, issues *[]AnalysisIssue) {
-	if propDecl == nil || propDecl.Kind() != syntax.KindPropertyDecl {
-		return
+// The parser canonically tokenizes callable (including mixed case) as
+// T_CALLABLE. Only a primitive or a direct nullable/union arm represents
+// the native type: do not search named types, intersections or signatures.
+func directNativeCallableType(g *syntax.GreenNode) bool {
+	children := g.Children()
+	switch g.Kind() {
+	case syntax.KindPrimitiveType:
+		return len(children) == 1 && children[0].TokenType() == token.T_CALLABLE
+	case syntax.KindNullableType, syntax.KindUnionType:
+		for _, child := range children {
+			if child != nil && child.Kind() == syntax.KindPrimitiveType && directNativeCallableType(child) {
+				return true
+			}
+		}
 	}
-	typ := syntax.PropertyDeclType(propDecl)
-	if typ == nil {
-		return
-	}
-	raw := syntax.TypeText(typ)
-	if !typeContainsNativeCallable(raw) {
-		return
-	}
-	vars := syntax.PropertyDeclVariables(propDecl)
-	if len(vars) == 0 {
-		return
-	}
-	if len(vars) == 1 {
-		name := syntax.VariableName(vars[0])
-		*issues = append(*issues, issueSpanRed(filename, propDecl, level0PropertyCallableTypeCode,
-			fmt.Sprintf("Property $%s cannot have callable in its type declaration.", name)))
-		return
-	}
-	for _, v := range vars {
-		name := syntax.VariableName(v)
-		start, end := syntax.RawSpanPositions(v)
-		*issues = append(*issues, AnalysisIssue{
-			Filename:  filename,
-			Line:      start.Line,
-			Column:    start.Column,
-			EndLine:   end.Line,
-			EndColumn: end.Column,
-			Code:      level0PropertyCallableTypeCode,
-			Message:   fmt.Sprintf("Property $%s cannot have callable in its type declaration.", name),
-		})
-	}
+	return false
 }
 
-// appendPromotedParamCallableTypeIssueFromCST is the CST-native analogue of
-// appendPropertyCallableTypeIssue for promoted KindParam (constructor
-// property promotion). Non-promoted params are ignored, matching the AST path.
+func declarationHasNativeCallable(g *syntax.GreenNode) bool {
+	for _, child := range g.Children() {
+		if child != nil && syntax.IsTypeKind(child.Kind()) {
+			return directNativeCallableType(child)
+		}
+	}
+	return false
+}
+
+func appendPropertyCallableTypeIssueFromCST(filename string, propDecl *syntax.RedNode, issues *[]AnalysisIssue) {
+	if propDecl.Kind() != syntax.KindPropertyDecl || !declarationHasNativeCallable(propDecl.Green) {
+		return
+	}
+	// A property's report starts at its physical item, even for a single
+	// item. This excludes declaration modifiers and attached trivia.
+	propDecl.ForEachChildDesc(func(g *syntax.GreenNode, offset int) bool {
+		if g.TokenType() == token.T_VARIABLE && g.Kind() == syntax.KindToken {
+			v := syntax.RedNode{File: propDecl.File, Green: g, Offset: offset}
+			*issues = append(*issues, issueSpanRed(filename, &v, level0PropertyCallableTypeCode,
+				callablePropertyMessage(syntax.VariableName(&v))))
+		}
+		return true
+	})
+}
+
 func appendPromotedParamCallableTypeIssueFromCST(filename string, param *syntax.RedNode, issues *[]AnalysisIssue) {
-	if param == nil || param.Kind() != syntax.KindParam {
+	if param.Kind() != syntax.KindParam || !syntax.ParamIsPromoted(param) || !declarationHasNativeCallable(param.Green) {
 		return
 	}
-	if !syntax.ParamIsPromoted(param) {
-		return
-	}
-	typ := syntax.ParamType(param)
-	if typ == nil {
-		return
-	}
-	raw := syntax.TypeText(typ)
-	if !typeContainsNativeCallable(raw) {
-		return
-	}
+	// The promoted property's reference location is the parameter start,
+	// not the variable item as it is for an ordinary property.
 	name := syntax.VariableName(syntax.ParamVariable(param))
-	*issues = append(*issues, issueSpanRed(filename, param, level0PropertyCallableTypeCode,
-		fmt.Sprintf("Property $%s cannot have callable in its type declaration.", name)))
+	*issues = append(*issues, issueSpanRed(filename, param, level0PropertyCallableTypeCode, callablePropertyMessage(name)))
+}
+
+func callablePropertyMessage(name string) string {
+	return "Property $" + name + " cannot have callable in its type declaration."
 }

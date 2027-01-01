@@ -42,9 +42,9 @@ after the closing tag is part of the response:
 
 ### `Level0.PropertyCallableType`
 
-**What it checks:** Flags native callable property declarations, including nullable, union, and promoted properties.
+**What it checks:** Flags native callable property declarations, including nullable and union arms separated by comments, and promoted properties. Source-backed ordinary findings point to each variable item; promoted findings point to the parameter start. AST-only callers retain their existing spans. Trait consumer projection and qualified owner wording are not covered.
 
-**Why it helps:** Native callable properties have runtime and initialization constraints that are easy to overlook; use a Closure property or an explicit method API when that is the intent.
+**Why it helps:** PHP does not allow callable as a native property type. Use a Closure property or an explicit method API when that is the intent.
 
 **Example that reports:**
 

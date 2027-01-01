@@ -2718,6 +2718,152 @@
           "lines": []
         }
       ]
+    },
+    {
+      "class": "PHPStan\\Rules\\Properties\\InvalidCallablePropertyTypeRule",
+      "status": "partial",
+      "boundary": "Exact source lines for ordinary items, attributes, modifier/type trivia, a DNF callable arm and promoted parameters in the reviewed stock fixtures. Tusk keeps its unqualified diagnostic wording, legacy AST-only spans and existing traversal boundaries. Trait consumer projection is not equivalent: the stock rule emits two consumer findings at the shared declaration and none in the unused trait; Tusk emits one finding per physical trait declaration.",
+      "samples": [
+        {
+          "level": 0,
+          "case": "property-native-callable",
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType"
+        },
+        {
+          "level": 0,
+          "case": "property-nullable-callable",
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType"
+        },
+        {
+          "level": 0,
+          "case": "property-union-callable",
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType"
+        },
+        {
+          "level": 0,
+          "case": "property-promoted-callable",
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType"
+        }
+      ],
+      "proofs": [
+        {
+          "file": "testdata/phpstan-rules/audit/callable-property-locations.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType",
+          "lines": [
+            5,
+            7,
+            8,
+            9,
+            10,
+            12
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/callable-property-attributed.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType",
+          "lines": [
+            8
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/callable-property-dnf.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType",
+          "lines": [
+            6
+          ]
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/callable-property-clean.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType",
+          "lines": []
+        },
+        {
+          "file": "testdata/phpstan-rules/audit/callable-property-traits.php",
+          "levels": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "engineCode": "Level0.PropertyCallableType",
+          "identifier": "property.callableType",
+          "lines": [
+            7,
+            7
+          ],
+          "engineLines": [
+            4,
+            7
+          ]
+        }
+      ]
     }
   ],
   "legacyExtraFindings": [

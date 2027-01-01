@@ -58,15 +58,15 @@ class C {
 
 	want := map[string][]wantIssue{
 		"typedPropertyCallable": {
-			{Message: "Property $handler cannot have callable in its type declaration.", Line: 3, Column: 5},
-			{Message: "Property $maybeHandler cannot have callable in its type declaration.", Line: 4, Column: 5},
+			{Message: "Property $handler cannot have callable in its type declaration.", Line: 3, Column: 21},
+			{Message: "Property $maybeHandler cannot have callable in its type declaration.", Line: 4, Column: 22},
 		},
 		"unionTypeWithCallable": {
-			{Message: "Property $handler cannot have callable in its type declaration.", Line: 3, Column: 5},
+			{Message: "Property $handler cannot have callable in its type declaration.", Line: 3, Column: 28},
 		},
 		"multiPropertyOneCallable": {
-			{Message: "Property $a cannot have callable in its type declaration.", Line: 3, Column: 20},
-			{Message: "Property $b cannot have callable in its type declaration.", Line: 3, Column: 24},
+			{Message: "Property $a cannot have callable in its type declaration.", Line: 3, Column: 21},
+			{Message: "Property $b cannot have callable in its type declaration.", Line: 3, Column: 25},
 		},
 		"promotedConstructorParam": {
 			{Message: "Property $handler cannot have callable in its type declaration.", Line: 3, Column: 33},
