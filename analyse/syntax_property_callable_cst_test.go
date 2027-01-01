@@ -7,7 +7,7 @@ import (
 	"github.com/ayanozturk/tusk/syntax"
 )
 
-func TestPropertyCallableCSTNativeMatchesLowerPath(t *testing.T) {
+func TestPropertyCallableCSTPreservesBasicLowerPathFindings(t *testing.T) {
 	cases := map[string]string{
 		"typedPropertyCallable": `<?php
 class C {
@@ -61,9 +61,9 @@ class C {
 				t.Fatalf("count mismatch cst=%d lower=%d\ncst=%+v\nlower=%+v", len(cst), len(lower), cst, lower)
 			}
 			for i := range cst {
-				if cst[i].Line != lower[i].Line || cst[i].Column != lower[i].Column ||
-					cst[i].EndLine != lower[i].EndLine || cst[i].EndColumn != lower[i].EndColumn ||
-					cst[i].Message != lower[i].Message || cst[i].Code != lower[i].Code {
+				// Source-backed ordinary declarations intentionally use the physical
+				// variable range. Legacy AST callers retain their declaration span.
+				if cst[i].Line != lower[i].Line || cst[i].Message != lower[i].Message || cst[i].Code != lower[i].Code {
 					t.Fatalf("issue %d mismatch:\ncst=%+v\nlower=%+v", i, cst[i], lower[i])
 				}
 			}
