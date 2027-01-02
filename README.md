@@ -142,6 +142,20 @@ analysis_level: 0
 
 The analyzer parses each selected file once, builds one immutable project snapshot, and emits diagnostics in deterministic source order. Exit code `0` means clean, `1` means analysis or parser findings, and `2` means an invocation, configuration, discovery, or file-read failure.
 
+#### Stock PHPStan rule-class parity
+
+**Snapshot:** PHPStan 2.4.1; 330 distinct stock rule classes across levels 0–10. The class ledger is the source of truth. This is not a percentage of PHP programs analysed correctly.
+
+| Class status | Classes | Share of 330 |
+| --- | ---: | ---: |
+| Full | 4 | 1.2% |
+| Partial | 21 | 6.4% |
+| Unsupported | 0 | 0.0% |
+| Unreviewed | 305 | 92.4% |
+| **Total** | **330** | **100%** |
+
+These are registered PHPStan class counts, not diagnostic-fixture executions. The 1,196 pinned fixture executions are separate regression evidence and are not the parity denominator. Keep this compact snapshot in sync with the canonical [PHPStan rule-class compatibility ledger](docs/phpstan-rule-coverage.md), updating both in the same PR whenever the reference, registry or class statuses change.
+
 #### Analysis rules by PHPStan level
 
 The counts below are registered engine rules, not PHPStan error-identifier counts. A single engine rule can cover several PHPStan identifiers through one shared traversal. “Cumulative” reflects the rules enabled when `analysis_level` is set to that level. Unlevelled rules run only when `analysis_level` is omitted.
